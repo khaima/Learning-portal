@@ -97,6 +97,7 @@ const PAGES = {
   "content-usage": { label: "Usage", icon: "activity", needs: ["library.usage.view"], filters: true, heading: "Content usage", purpose: "Which resources are opened, by whom, when and for how long." },
   training: { label: "Training register", icon: "star", needs: ["trainings.manage", "intelligence.view"], purpose: "Training sessions and who attended." },
   forms: { label: "Forms", icon: "form", needs: ["forms.manage", "forms.responses.view"], purpose: "Send forms to staff, and read their responses." },
+  consents: { label: "Consent forms", icon: "check", needs: ["forms.responses.view"], purpose: "Signed media consent forms recorded by field officers: who agreed to what, and until when." },
   "field-visits": { label: "Field visits", icon: "pin", needs: ["field_reports.view.all"], filters: ["county", "school", "term"], purpose: "Every visit filed in your area, newest first." },
   "field-officers": { label: "Field officers", icon: "pin", needs: ["users.placement.assign"], purpose: "Which schools each field officer supports. Assign, add or take away." },
   kobo: { label: "KoboToolbox", icon: "survey", needs: ["kobo.configure", "kobo.manage", "kobo.review", "kobo.results.view"], badge: "koboReview", purpose: "Connect KoboToolbox, choose the surveys to collect, and review submissions." },
@@ -186,7 +187,7 @@ export const WORKSPACES = {
       ]),
       entry("teaching", "Teaching & learning", "cap", [c("assignments"), c("results"), c("training")]),
       entry("content", "Content library", "book", [c("content", { label: "Library" }), c("content-usage"), c("subjects")]),
-      entry("forms", "Forms", "form", [c("forms")]),
+      entry("forms", "Forms", "form", [c("forms"), c("consents")]),
       entry("analytics", "Dashboards & reports", "chart", [c("learning"), c("teacher-development"), c("digital-resources"), c("reports", { label: "Reports" })]),
     ],
   },
@@ -200,7 +201,7 @@ export const WORKSPACES = {
         c("overview"), c("mel-reports"), c("reports", { label: "Exports" }), ...AREA_DASHBOARDS(),
       ]),
       entry("surveys", "Data & surveys", "survey", [c("survey-results"), c("kobo", { label: "Kobo review", purpose: "Kobo submissions waiting for a decision before they are counted." }),
-        c("data-quality"), c("forms", { label: "Form responses", purpose: "The forms sent to staff, and their responses." })], { badge: "koboReview" }),
+        c("data-quality"), c("forms", { label: "Form responses", purpose: "The forms sent to staff, and their responses." }), c("consents")], { badge: "koboReview" }),
       entry("schools", "Schools", "school", [
         c("school-profiles"), c("teachers"), c("learners"), c("field-visits"), c("classes", { hidden: true }),
       ]),
@@ -223,6 +224,7 @@ export const WORKSPACES = {
       entry("surveys", "Surveys & forms", "survey", [
         { page: "kobo-surveys", label: "Kobo surveys", icon: "survey", needs: ["kobo.surveys.fill"], purpose: "The field surveys assigned to you." },
         { page: "forms", label: "Forms", icon: "form", purpose: "Forms the Education Team has sent you to fill in." },
+        { page: "consents", label: "Consent forms", icon: "check", needs: ["field_reports.create"], purpose: "Record an adult's signed media consent with them, on this device." },
       ]),
       entry("reports", "Reports", "download", [{ page: "activity", label: "Reports", icon: "download", purpose: "Download your visits and forms as Excel, CSV or PDF." }]),
     ],

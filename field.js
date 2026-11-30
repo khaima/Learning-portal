@@ -60,6 +60,11 @@ async function main() {
         startFromLink();
       }
       if (page === "teachers") adminUi().then((m) => m.renderTeachers($("#tchBody"))).catch(pageFailed($("#tchBody")));
+      if (page === "consents" && !$("#consentBody").dataset.ready) {
+        $("#consentBody").dataset.ready = "1";
+        import("./consent-ui.js").then((m) => m.renderConsentCapture($("#consentBody"), { user }))
+          .catch((err) => { delete $("#consentBody").dataset.ready; pageFailed($("#consentBody"))(err); });
+      }
       // My schools: the portal's one Schools module, with only the schools assigned to this officer.
       if (page === "schools") {
         const startVisit = (s, { inList = false } = {}) => `<a class="btn ${inList ? "btn-outline" : "btn-primary"} q-small" href="#visits?start=${encodeURIComponent(s.id)}">Start visit</a>`;
