@@ -133,7 +133,7 @@ const TODAY = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 const CONSENT_BODY = {
   template: "media-adults-2027", fullName: "Mary Wanjiru", role: "Parent", place: "Aitong women's group", uses: ["donor_updates"],
   agreed: true, signedOn: "2026-11-01", language: "Kiswahili", signatureKind: "drawn",
-  signature: "${PNG}",
+  signature: "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==",
 };
 const consentRecord = () => ({
   id: "cns_1", template: "media-adults-2027", full_name: "Mary Wanjiru", role: "Parent", phone: null, place: "Aitong Primary (NRK-001)",

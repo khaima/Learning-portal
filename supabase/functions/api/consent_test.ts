@@ -11,7 +11,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { addYears, readConsent, readSignature } from "./consent.ts";
 import { call, freshWorld, SCHOOL, SCHOOL_C, twoCounties } from "./test_world.ts";
 
-const PNG = "${PNG}";
+const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
 const form = (over: Record<string, unknown> = {}) => ({
   template: "media-adults-2027", fullName: "Mary Wanjiru", role: "Parent", phone: "+254 712 345 678", place: "Aitong women's group",
   uses: ["news_media", "donor_updates"], agreed: true, signedOn: "2026-11-01", language: "Kiswahili", signatureKind: "drawn", signature: PNG,
