@@ -24,10 +24,10 @@ Deno.test("consent: five years on, and 29 February in a year without one", () =>
 });
 
 Deno.test("consent: a signed form is read in the form's own order, with its expiry", () => {
-  const r = readConsent(form(), "2026-11-30");
-  assert("consent" in r);
-  assertEquals(r.consent.uses, ["donor_updates", "news_media"]);
-  assertEquals([r.consent.expiresOn, r.consent.signature.type, r.consent.signature.kind], ["2031-11-01", "image/png", "drawn"]);
+  const r = readConsent(form(), "2026-11-30").consent;
+  assert(r, "saved");
+  assertEquals(r.uses, ["donor_updates", "news_media"]);
+  assertEquals([r.expiresOn, r.signature.type, r.signature.kind], ["2031-11-01", "image/png", "drawn"]);
 });
 
 Deno.test("consent: what stops a form being saved", () => {
