@@ -129,6 +129,19 @@ async function startedWork(submit = false): Promise<Ids> {
 /** Today in Kenya — the day a register is for. */
 const TODAY = new Date(Date.now() + 3 * 3600e3).toISOString().slice(0, 10);
 
+/** One adult's signed consent form (consent.ts), and one already in the archive. */
+const CONSENT_BODY = {
+  template: "media-adults-2027", fullName: "Mary Wanjiru", role: "Parent", place: "Aitong women's group", uses: ["donor_updates"],
+  agreed: true, signedOn: "2026-11-01", language: "Kiswahili", signatureKind: "drawn",
+  signature: "${PNG}",
+};
+const consentRecord = () => ({
+  id: "cns_1", template: "media-adults-2027", full_name: "Mary Wanjiru", role: "Parent", phone: null, place: "Aitong Primary (NRK-001)",
+  school_id: "sch_1", county: "Narok", uses: ["donor_updates"], agreed: true, signature_path: "cns_1/signature.png", signature_kind: "drawn",
+  signed_on: "2026-11-01", language: "English", expires_on: "2031-11-01", explained_by: "field_officer-id", explained_by_name: "field_officer person",
+  withdrawn_at: null,
+});
+
 const ROUTES: RouteSpec[] = [
   // Only someone whose account predates school codes still picks a school.
   r("PUT", "/me/school", ["teacher", "school_leader"], { schoolId: "sch_1" }, undefined, {
@@ -183,6 +196,10 @@ const ROUTES: RouteSpec[] = [
   r("POST", "/forms/:id/response-upload", ["field_officer", "school_leader", "teacher"], { name: "a.pdf" }, "/forms/form_1/response-upload", { setup: (db, role) => { Object.assign(db.forms[0], { audience: role, kind: "file" }); } }),
   r("GET", "/responses", [...ANALYSTS, "field_officer", "school_leader", "teacher"]),
   r("POST", "/responses", ["field_officer", "school_leader", "teacher"], { formId: "form_1", answers: [{ questionId: "q1", value: "x" }] }, undefined, { setup: (db, role) => { db.forms[0].audience = role; } }),
+  // Consent forms: field officers record them; the Education Team and M&E read the archive; the Education Team records a withdrawal.
+  r("GET", "/consents", [...ANALYSTS, "field_officer"]),
+  r("POST", "/consents", ["field_officer"], CONSENT_BODY),
+  r("POST", "/consents/:id/withdraw", FORM_MANAGERS, { note: "Phoned the office" }, "/consents/cns_1/withdraw", { setup: (db) => { db.consent_records.push(consentRecord()); } }),
   r("GET", "/subjects", [...STAFF]),
   r("POST", "/subjects", CONTENT, { name: "Music" }),
   r("POST", "/classes/:id/subjects", CLASS_MANAGERS, { subjectId: "english" }, "/classes/cls_1/subjects"),

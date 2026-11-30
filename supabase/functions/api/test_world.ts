@@ -220,6 +220,11 @@ export function fakeAdmin(db: Db, users: Record<string, { id: string; email: str
         }),
         createSignedUrl: () => Promise.resolve({ data: { signedUrl: "https://signed" }, error: null }),
         createSignedUploadUrl: () => Promise.resolve({ data: { token: "t", signedUrl: "https://up" }, error: null }),
+        // A file saved by the API itself (a consent signature): listed like any other.
+        upload: (path: string) => {
+          (db.storage_files ??= []).push({ bucket, folder: path.split("/").slice(0, -1).join("/"), name: path.split("/").pop() });
+          return Promise.resolve({ data: { path }, error: null });
+        },
         // Recorded, so a test can see what was removed (history_test.ts: nothing, on a delete).
         remove: (paths: string[]) => { ((db as unknown as { __storage_removed?: string[] }).__storage_removed ??= []).push(...paths); return Promise.resolve({ data: [], error: null }); },
       }),
@@ -338,6 +343,7 @@ export function freshWorld() {
     forms: [{ id: "form_1", title: "Survey", audience: "teacher", kind: "questions", questions: [{ id: "q1", prompt: "How?", type: "text" }], files: [] }],
     responses: [],
     field_reports: [],
+    consent_records: [],
     kobo_config: [],
     kobo_forms: [{ id: "kb_1", asset_uid: "aAbCdEfGh123", title: "Kobo", active: true }],
     kobo_submissions: [],
