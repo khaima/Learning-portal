@@ -218,7 +218,7 @@ async function main() {
   const startVisitBtn = $("#startVisitBtn");
 
   visitTypeSelect.innerHTML =
-    `<option value="" disabled selected>Select visit type</option>` +
+    `<option value="" disabled selected>Select programme</option>` +
     VISIT_TYPES.map((v) => `<option>${esc(v)}</option>`).join("");
 
   let currentVisit = null;
@@ -250,11 +250,11 @@ async function main() {
     const forms = visitForms(visitType, school.county);
     el.hidden = false;
     el.innerHTML = forms.length
-      ? `<div class="visit-forms-head"><b>Forms for ${esc(visitType)} visits</b><span class="count">${forms.length}</span></div>
+      ? `<div class="visit-forms-head"><b>${esc(visitType)} forms</b><span class="count">${forms.length}</span></div>
          <ul class="visit-forms-list">${forms.map((f) =>
-           `<li><span class="form-tag">${esc(FORM_KIND_LABEL[f.kind] || "Questions")}</span>${esc(f.title)}</li>`).join("")}</ul>
-         <p class="field-hint">You'll fill these in during the visit.</p>`
-      : `<p class="field-hint" style="margin:0">No forms for ${esc(visitType)} visits in ${esc(school.county)} yet — you can still log the visit.</p>`;
+           `<li><label class="visit-form-pick"><input type="checkbox" data-pick-form value="${esc(f.id)}" checked><span class="form-tag">${esc(FORM_KIND_LABEL[f.kind] || "Questions")}</span>${esc(f.title)}</label></li>`).join("")}</ul>
+         <p class="field-hint">Tick the forms you'll fill in on this visit. Any you untick stay under "Forms to finish" for this visit.</p>`
+      : `<p class="field-hint" style="margin:0">No ${esc(visitType)} forms for ${esc(school.county)} yet — you can still log the visit.</p>`;
   }
 
   function resetWizard() {
@@ -460,11 +460,13 @@ async function main() {
     const school = directory.schools.find((s) => s.id === schoolSelect.value);
     if (!school) return;
     clearDraft(); // a new visit replaces any draft the officer chose not to resume
+    // Only the forms left ticked: the rest stay under "Forms to finish".
+    const picked = new Set([...$("#visitFormsPreview").querySelectorAll("[data-pick-form]:checked")].map((i) => i.value));
     openVisit({
       clientRef: newVisitRef(),
       schoolId: school.id, school: `${school.name} (${school.code})`, county: school.county,
       visitType: visitTypeSelect.value, startedAt: new Date(),
-      forms: visitForms(visitTypeSelect.value, school.county),
+      forms: visitForms(visitTypeSelect.value, school.county).filter((f) => picked.has(f.id)),
     });
   });
 

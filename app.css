@@ -1138,6 +1138,8 @@ a.btn.form-open{ margin-bottom:.2rem; }
 .visit-forms-list{ list-style:none; margin:0; padding:0; display:grid; gap:.35rem; }
 .visit-forms-list li{ display:flex; align-items:center; gap:.5rem; font-size:var(--text-body); }
 .visit-forms-list .form-tag{ background:var(--paper-raised); }
+.visit-form-pick{ display:flex; align-items:center; gap:.5rem; cursor:pointer; }
+.visit-form-pick input{ width:1.1rem; height:1.1rem; flex:none; accent-color:var(--brand, currentColor); }
 #visitFormsFill{ margin:.9rem 0; }
 #visitFormsFill:empty{ display:none; }
 .visit-form{ border:1px solid var(--line); border-radius:var(--radius-md); padding:.9rem 1rem; margin-bottom:.7rem; background:var(--paper-raised); }
