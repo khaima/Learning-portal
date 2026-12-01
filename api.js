@@ -73,6 +73,7 @@ export async function rawRequest(method, path, body, { idempotencyKey, timeoutMs
         "Content-Type": "application/json",
         ...(idempotencyKey ? { "Idempotency-Key": idempotencyKey } : {}),
         ...(await authHeader()),
+        ...(viewAsRole() && !learnerToken() ? { "X-HPF-View-As": viewAsRole() } : {}),
       },
       body: body === undefined ? undefined : JSON.stringify(body),
       signal: ctrl?.signal,
@@ -145,7 +146,7 @@ export function freshness(path) {
 
 export async function apiGet(path) {
   const owner = currentOwner();
-  if (!owner || !KEEP_OFFLINE.some((re) => re.test(path))) return fromServer(path, await request("GET", path));
+  if (!owner || viewAsRole() || !KEEP_OFFLINE.some((re) => re.test(path))) return fromServer(path, await request("GET", path));
   const cached = await getCached(owner, path);
   // Changes made here that haven't synced yet are part of the page: keep showing them.
   if (cached && isDirty(path)) return fromDevice(path, cached);
@@ -180,3 +181,23 @@ export async function offlineCopy(path) {
 }
 
 export const apiSend = (method, path, body) => request(method, path, body);
+
+/* Switching view (nav.js): an administrator seeing the portal as a teacher,
+   school head or learner, or working as a field officer, sends
+   X-HPF-View-As with every request from this browser tab; the API decides
+   what that allows. Nothing read meanwhile is kept for offline use. */
+const VIEW_AS_KEY = "hpf_view_as";
+export function viewAsRole() {
+  try { return sessionStorage.getItem(VIEW_AS_KEY) || ""; } catch { return ""; }
+}
+/** Where Switch back returns to. */
+export function viewAsBack() {
+  try { return sessionStorage.getItem(`${VIEW_AS_KEY}_back`) || ""; } catch { return ""; }
+}
+export function setViewAs(role, back = "") {
+  try {
+    if (!role) { sessionStorage.removeItem(VIEW_AS_KEY); return; }
+    sessionStorage.setItem(VIEW_AS_KEY, role);
+    if (back) sessionStorage.setItem(`${VIEW_AS_KEY}_back`, back);
+  } catch { /* private browsing: the switch can't be kept */ }
+}

@@ -18,7 +18,7 @@
 import { getAuth, rememberableStorage, SESSION_KEY, storedStaffUserId } from "./supabase.js";
 import { setOwner, unsentCount, forgetThisDevice, isNetworkError } from "./sync.js";
 import { getMeta, setMeta } from "./offline.js";
-import { ApiError, rawRequest, learnerToken, setLearnerToken } from "./api.js";
+import { ApiError, rawRequest, learnerToken, setLearnerToken, setViewAs, viewAsRole } from "./api.js";
 import { SUPABASE_URL, SUPABASE_PUBLISHABLE_KEY } from "./config.js";
 import { friendlyError, confirmDialog } from "./util.js";
 import { workspacePage } from "./navigation.js";
@@ -196,8 +196,13 @@ export async function getProfile({ force } = {}) {
     cachedProfile = res.needsOnboarding
       ? { needsOnboarding: true, email: res.email }
       : res.profile;
-    await rememberProfile(cachedProfile);
+    if (!viewAsRole()) await rememberProfile(cachedProfile); // never keep someone else's profile as this device's
   } catch (err) {
+    // A switched view the API no longer allows (no such person in the area, or not an administrator): back to their own.
+    if (viewAsRole() && err instanceof ApiError && [400, 403, 404].includes(err.status)) {
+      setViewAs("");
+      return getProfile({ force: true });
+    }
     if (unreachable(err)) return (cachedProfile = await profileOnThisDevice());
     if (err instanceof ApiError && err.status === 401 && learnerToken()) {
       setLearnerToken(null); // stale learner session
@@ -240,6 +245,7 @@ export async function signOut() {
   await forgetThisDevice();
   const lt = learnerToken();
   cachedProfile = null;
+  setViewAs("");
   if (lt) {
     await rawRequest("POST", "/learner/logout", { token: lt }).catch(() => {});
     setLearnerToken(null);

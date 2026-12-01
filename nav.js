@@ -23,7 +23,7 @@ import * as sync from "./sync.js";
 import { mountSyncStatus, openSyncPanel } from "./sync-ui.js";
 import { mountBell } from "./notify-ui.js";
 import { ICON, menuFor, ROLE_WORKSPACE, WORKSPACES, workspacesFor } from "./navigation.js";
-import { rawRequest } from "./api.js";
+import { rawRequest, setViewAs, viewAsBack } from "./api.js";
 
 // Online / offline, last sync and what's waiting — on every dashboard; the
 // Sync center opens from it (and from a "Sync center" link where there is one).
@@ -296,6 +296,65 @@ function mountAccountMenu() {
   });
 }
 
+/* ---- switching view (Super Admin and Admin; POST /me/view-as) ----
+   From the menu under their name an administrator can see the portal as a
+   teacher, school head or learner — a sample person in their area, viewing
+   only — or work as a field officer in their own name, without signing out.
+   While switched, a banner on every page says so, with Switch back. The
+   switch lasts for this browser tab only. */
+const VIEW_AS = [
+  ["teacher", "View as a teacher", "teacher.html", "a teacher"],
+  ["school_leader", "View as a school head", "leader.html", "a school head"],
+  ["learner", "View as a learner", "learner.html", "a learner"],
+  ["field_officer", "Work as a field officer", "field.html", "a field officer"],
+];
+async function switchView(role) {
+  try {
+    await rawRequest("POST", "/me/view-as", { role });
+  } catch (err) {
+    toast("Couldn't switch", err?.message || "Check your connection and try again.", "error");
+    return;
+  }
+  if (role) {
+    setViewAs(role, location.pathname.split("/").pop() + location.hash);
+    location.href = VIEW_AS.find(([r]) => r === role)[2];
+  } else {
+    const back = viewAsBack() || "index.html";
+    setViewAs("");
+    location.href = back;
+  }
+}
+function mountViewAs(user) {
+  const va = user.viewingAs;
+  const menu = $("#sideMenu");
+  if (!va && ["super_admin", "admin"].includes(user.role) && menu && !menu.querySelector("[data-view-as]")) {
+    const box = document.createElement("div");
+    box.className = "side-menu-links";
+    box.dataset.viewAs = "";
+    box.innerHTML = VIEW_AS.map(([role, label]) =>
+      `<button type="button" class="side-menu-link" data-switch-to="${role}">${iconSvg(role === "field_officer" ? "pin" : "user")}${escText(label)}</button>`).join("");
+    const links = menu.querySelector("[data-account-links]");
+    if (links) links.after(box);
+    else menu.prepend(box);
+    box.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-switch-to]");
+      if (b) switchView(b.dataset.switchTo);
+    });
+  }
+  if (va && !$(".view-as-banner")) {
+    const what = VIEW_AS.find(([r]) => r === va.role)?.[3] || va.role;
+    const bar = document.createElement("div");
+    bar.className = "view-as-banner";
+    bar.setAttribute("role", "status");
+    bar.innerHTML = (va.self
+      ? `<span><b>Working as ${escText(what)}</b> in your own name, ${escText(va.by)}: what you fill in is recorded as you.</span>`
+      : `<span><b>Viewing as ${escText(what)}</b>: ${escText(user.fullName)}, a sample from your area. Viewing only: nothing can be changed here.</span>`)
+      + `<button type="button" class="btn btn-outline q-small" data-switch-back>Switch back</button>`;
+    document.body.prepend(bar);
+    bar.querySelector("[data-switch-back]").addEventListener("click", () => switchView(null));
+  }
+}
+
 export function mountNavigation(user, { workspace, onPage } = {}) {
   wireDashMode(); // Dark/Light for the dashboards, before the first one draws (dash-mode.js)
   const wsId = workspace || ROLE_WORKSPACE[user.role];
@@ -331,6 +390,7 @@ export function mountNavigation(user, { workspace, onPage } = {}) {
   const sideMeta = $("#sideMeta");
   if (sideMeta) sideMeta.textContent = identityLine(user);
   mountAccountMenu();
+  mountViewAs(user);
 
   // ---- My profile is on every dashboard
   const main = $(".app-main");
