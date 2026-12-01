@@ -142,6 +142,21 @@ const consentRecord = () => ({
   withdrawn_at: null,
 });
 
+/** A Form 3 withdrawal request (made by phone, so no signature), and one already recorded. */
+const WITHDRAWAL_BODY = {
+  requesterName: "Grace Naserian", requesterKind: "parent", receivedOn: "2026-11-30", channel: "phone",
+  subjectName: "Tom Lemayian", place: "Aitong women's group", scope: "all", uses: [],
+};
+const withdrawalRecord = () => ({
+  id: "wdr_1", template: "media-withdrawal-2027", template_version: 1, requester_name: "Grace Naserian", requester_kind: "parent",
+  received_on: "2026-11-30", channel: "phone", subject_name: "Tom Lemayian", place: "Aitong Primary (NRK-001)", school_id: "sch_1", county: "Narok",
+  scope: "all", uses: ["donor_updates", "web_social", "fundraising", "news_media"], recorded_by: "field_officer-id", recorded_by_name: "field_officer person",
+});
+const WORDING_BODY = {
+  title: "Media Consent Form – Adults", intro: "HPF would like to use photos.", agree: "Yes, I agree.",
+  uses: [{ key: "donor_updates", label: "Donor updates" }, { key: "web_social", label: "Website" }, { key: "fundraising", label: "Fundraising" }, { key: "news_media", label: "Media" }],
+};
+
 const ROUTES: RouteSpec[] = [
   // Only someone whose account predates school codes still picks a school.
   r("PUT", "/me/school", ["teacher", "school_leader"], { schoolId: "sch_1" }, undefined, {
@@ -199,6 +214,12 @@ const ROUTES: RouteSpec[] = [
   // Consent forms: field officers record them; the Education Team and M&E read the archive; the Education Team records a withdrawal.
   r("GET", "/consents", [...ANALYSTS, "field_officer"]),
   r("POST", "/consents", ["field_officer"], CONSENT_BODY),
+  // The forms' wording: everyone who fills them in or reads them sees it; the Education Team publishes it.
+  r("GET", "/consents/forms", [...ANALYSTS, "field_officer"]),
+  r("POST", "/consents/forms/:template", FORM_MANAGERS, WORDING_BODY, "/consents/forms/media-adults-2027"),
+  // Form 3: field officers and the Education Team record withdrawals; the Education Team completes them.
+  r("POST", "/consent-withdrawals", [...FORM_MANAGERS, "field_officer"], WITHDRAWAL_BODY),
+  r("PATCH", "/consent-withdrawals/:id", FORM_MANAGERS, { identityVerifiedBy: "Jane Akinyi" }, "/consent-withdrawals/wdr_1", { setup: (db) => { db.consent_withdrawals.push(withdrawalRecord()); } }),
   r("POST", "/consents/:id/withdraw", FORM_MANAGERS, { note: "Phoned the office" }, "/consents/cns_1/withdraw", { setup: (db) => { db.consent_records.push(consentRecord()); } }),
   r("GET", "/subjects", [...STAFF]),
   r("POST", "/subjects", CONTENT, { name: "Music" }),

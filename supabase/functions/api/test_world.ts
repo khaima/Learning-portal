@@ -344,6 +344,8 @@ export function freshWorld() {
     responses: [],
     field_reports: [],
     consent_records: [],
+    consent_withdrawals: [],
+    consent_form_versions: [],
     kobo_config: [],
     kobo_forms: [{ id: "kb_1", asset_uid: "aAbCdEfGh123", title: "Kobo", active: true }],
     kobo_submissions: [],

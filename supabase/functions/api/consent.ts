@@ -96,3 +96,104 @@ export function readConsent(b: Record<string, unknown>, today: string) {
     },
   };
 }
+
+/* ------------------------------------------------------------ the forms' wording */
+
+/** Form 3, Media Consent Withdrawal Form (2027). */
+export const WITHDRAWAL_TEMPLATE = "media-withdrawal-2027";
+/** The uses every form asks about; their wording can change, never which they are. */
+export const USE_KEYS = ["donor_updates", "web_social", "fundraising", "news_media"] as const;
+const TEXT_FIELDS = ["forWhom", "instructions", "intro", "agree", "infoTitle", "infoIntro", "contact", "footer"] as const;
+const word = (v: unknown, max: number) => (typeof v === "string" ? v.trim().slice(0, max) : "");
+
+/** The wording an Education Team member publishes for a form: words only. The
+    fields people fill in, which uses a form asks about and how long consent
+    lasts stay as the form is built. */
+export function readWording(template: string, raw: unknown) {
+  const consent = template in CONSENT_TEMPLATES;
+  if (!consent && template !== WITHDRAWAL_TEMPLATE) return { error: "That isn't one of HPF's consent forms" };
+  const b = (raw && typeof raw === "object" ? raw : {}) as Record<string, unknown>;
+  const title = word(b.title, 200);
+  if (!title) return { error: "The form needs a title" };
+  const content: Record<string, unknown> = { title };
+  for (const k of TEXT_FIELDS) content[k] = word(b[k], 2000);
+  if (!content.intro) return { error: "The form needs its opening words" };
+  if (consent && !content.agree) return { error: "The form needs the words people agree to" };
+  const given = (Array.isArray(b.uses) ? b.uses : []) as Record<string, unknown>[];
+  const uses = USE_KEYS.map((key) => {
+    const u = given.find((x) => x?.key === key) ?? {};
+    return { key, label: word(u.label, 120), detail: word(u.detail, 300) };
+  });
+  if (uses.some((u) => !u.label)) return { error: "Every use needs a name" };
+  content.uses = uses;
+  const rows = (Array.isArray(b.info) ? b.info : []) as unknown[];
+  content.info = rows.map((r) => (Array.isArray(r) ? [word(r[0], 200), word(r[1], 2000)] : ["", ""]))
+    .filter(([h, x]) => h || x).slice(0, 20);
+  content.next = ((Array.isArray(b.next) ? b.next : []) as unknown[]).map((x) => word(x, 2000)).filter(Boolean).slice(0, 10);
+  return { content };
+}
+
+/* ------------------------------------------------------------ Form 3: withdrawals */
+
+export const REQUESTER_KINDS = ["parent", "guardian", "self"] as const;
+export const CHANNELS = ["in_person", "phone", "writing"] as const;
+const isDay = (v: unknown, today: string) => typeof v === "string" && DATE_RE.test(v) && v <= today && v >= "2020-01-01";
+
+/** One withdrawal request as filled in, checked. Signed by the person, or —
+    for a request made in person or by phone — recorded by the HPF staff
+    member saving it. */
+export function readWithdrawal(b: Record<string, unknown>, today: string) {
+  const requesterName = text(b.requesterName, 200);
+  if (requesterName.length < 2) return { error: "Write the full name of the person withdrawing consent" };
+  const requesterKind = String(b.requesterKind ?? "");
+  if (!(REQUESTER_KINDS as readonly string[]).includes(requesterKind)) return { error: "Tick parent, guardian or the person themselves" };
+  const phone = text(b.phone, 30) || null;
+  if (phone && !/^\+?[0-9 ()-]{7,30}$/.test(phone)) return { error: "The phone number looks wrong, e.g. +254 712 345 678" };
+  if (!isDay(b.receivedOn, today)) return { error: "The date the request was received must be today or earlier" };
+  const channel = String(b.channel ?? "");
+  if (!(CHANNELS as readonly string[]).includes(channel)) return { error: "Tick how the request was made: in person, by phone or in writing" };
+  const subjectName = text(b.subjectName, 200);
+  if (subjectName.length < 2) return { error: "Write whose content it is: the child's or adult's full name" };
+  const scope = b.scope === "all" ? "all" : "some";
+  const asked = [...new Set((Array.isArray(b.uses) ? b.uses : []).map(String))];
+  if (asked.some((u) => !(USE_KEYS as readonly string[]).includes(u))) return { error: "One of the uses isn't on the form" };
+  if (scope === "some" && !asked.length) return { error: "Tick all uses, or the uses being withdrawn" };
+  const signature = b.signature ? readSignature(b.signature) : null;
+  if (b.signature && !signature) return { error: "Ask them to sign again: the signature didn't come through" };
+  if (signature && !isDay(b.signedOn, today)) return { error: "The date they signed must be today or earlier" };
+  if (!signature && channel === "writing") return { error: "A written request needs their signature or thumbprint" };
+  return {
+    withdrawal: {
+      requesterName, requesterKind, phone, receivedOn: String(b.receivedOn), channel, subjectName,
+      subjectGrade: text(b.subjectGrade, 60) || null, place: text(b.place, 200), contentMentioned: text(b.contentMentioned, 1000) || null,
+      scope, uses: scope === "all" ? [...USE_KEYS] : USE_KEYS.filter((u) => asked.includes(u)),
+      consentId: b.consentId ? String(b.consentId) : null,
+      signature: signature ? { ...signature, kind: b.signatureKind === "thumbprint" ? "thumbprint" as const : "drawn" as const } : null,
+      signedOn: signature ? String(b.signedOn) : null,
+    },
+  };
+}
+
+/** The staff box, as the Education Team completes it: only what was sent changes. */
+export function readWithdrawalStaff(b: Record<string, unknown>, today: string) {
+  const out: Record<string, string | null> = {};
+  const names: Record<string, string> = {
+    identityVerifiedBy: "identity_verified_by", contentFound: "content_found", databaseUpdatedBy: "database_updated_by", representative: "representative",
+  };
+  const days: Record<string, string> = {
+    identityVerifiedOn: "identity_verified_on", removalCompletedOn: "removal_completed_on", confirmationSentOn: "confirmation_sent_on",
+  };
+  for (const [k, col] of Object.entries(names)) if (k in b) out[col] = text(b[k], k === "contentFound" ? 2000 : 120) || null;
+  for (const [k, col] of Object.entries(days)) {
+    if (!(k in b)) continue;
+    if (b[k] && !isDay(b[k], today)) return { error: "Dates must be today or earlier" };
+    out[col] = b[k] ? String(b[k]) : null;
+  }
+  if ("confirmationMethod" in b) {
+    const m = String(b.confirmationMethod ?? "");
+    if (m && m !== "letter" && m !== "sms") return { error: "Confirmation goes by letter or SMS" };
+    out.confirmation_method = m || null;
+  }
+  if (!Object.keys(out).length) return { error: "Nothing to change" };
+  return { changes: out };
+}

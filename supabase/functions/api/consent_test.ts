@@ -8,7 +8,7 @@
  *   deno test --allow-env --allow-read --config deno.json consent_test.ts
  */
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { addYears, readConsent, readSignature } from "./consent.ts";
+import { addYears, readConsent, readSignature, readWithdrawal, readWithdrawalStaff, readWording } from "./consent.ts";
 import { call, freshWorld, SCHOOL, SCHOOL_C, twoCounties } from "./test_world.ts";
 
 const PNG = "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==";
@@ -99,4 +99,74 @@ Deno.test("consent: a parent's form covers one to three children, and lasts thre
   const saved = res.json.consent;
   assertEquals([saved.template, saved.children.map((k: { name: string }) => k.name), saved.recordsCheckedBy, saved.expiresOn],
     ["media-parents-2027", ["Tom Lemayian", "Ann Sein"], "Head teacher", "2029-11-01"]);
+});
+
+Deno.test("consent wording: words only, the uses fixed, and each publish a new version", async () => {
+  const wording = (over: Record<string, unknown> = {}) => ({
+    title: "Media Consent Form – Adults", intro: "HPF would like to use photos.", agree: "Yes, I agree.",
+    uses: [{ key: "donor_updates", label: "Donor updates" }, { key: "web_social", label: "Website" }, { key: "fundraising", label: "Fundraising" }, { key: "news_media", label: "Media" }, { key: "billboards", label: "Billboards" }],
+    info: [["Who we are", "HPF Kenya."], ["", ""]], ...over,
+  });
+  const r = readWording("media-adults-2027", wording()).content;
+  assert(r, "read");
+  assertEquals((r.uses as { key: string }[]).map((u) => u.key), ["donor_updates", "web_social", "fundraising", "news_media"], "no new uses");
+  assertEquals(r.info, [["Who we are", "HPF Kenya."]], "empty rows are left out");
+  const why = (tpl: string, over: Record<string, unknown>) => {
+    const x = readWording(tpl, wording(over));
+    return "error" in x ? x.error : "saved";
+  };
+  assertEquals(why("media-adults-2027", { agree: "" }), "The form needs the words people agree to");
+  assertEquals(why("media-withdrawal-2027", { agree: "" }), "saved", "a withdrawal has nothing to agree to");
+  assertEquals(why("media-adults-2027", { uses: [{ key: "donor_updates", label: "Donor updates" }] }), "Every use needs a name");
+  assertEquals(why("payroll", {}), "That isn't one of HPF's consent forms");
+
+  freshWorld();
+  const first = await call("POST", "/consents/forms/media-adults-2027", "tok_education_team", wording());
+  assertEquals([first.status, first.json.version?.version], [200, 2], "version 1 is the built-in wording");
+  assertEquals((await call("POST", "/consents/forms/media-adults-2027", "tok_education_team", wording())).json.version.version, 3);
+  assertEquals((await call("GET", "/consents/forms", "tok_field_officer")).json.versions.map((v: { version: number }) => v.version), [2, 3]);
+  assertEquals((await call("POST", "/consents", "tok_field_officer", form({ templateVersion: 3 }))).json.consent.templateVersion, 3);
+  assertEquals((await call("POST", "/consents", "tok_field_officer", form({ templateVersion: 7 }))).status, 400, "not published");
+});
+
+Deno.test("withdrawal: what a request needs", () => {
+  const req = (over: Record<string, unknown> = {}) => ({
+    requesterName: "Grace Naserian", requesterKind: "parent", receivedOn: "2026-11-30", channel: "phone",
+    subjectName: "Tom Lemayian", subjectGrade: "Grade 4", place: "Aitong", scope: "some", uses: ["news_media"], ...over,
+  });
+  const why = (over: Record<string, unknown>) => {
+    const x = readWithdrawal(req(over), "2026-12-01");
+    return "error" in x ? x.error : "saved";
+  };
+  assertEquals(why({}), "saved", "by phone, recorded by staff: no signature needed");
+  assertEquals(why({ channel: "writing" }), "A written request needs their signature or thumbprint");
+  assertEquals(why({ channel: "writing", signature: PNG, signedOn: "2026-11-30" }), "saved");
+  assertEquals(why({ uses: [] }), "Tick all uses, or the uses being withdrawn");
+  assertEquals(readWithdrawal(req({ scope: "all", uses: [] }), "2026-12-01").withdrawal?.uses, ["donor_updates", "web_social", "fundraising", "news_media"]);
+  assertEquals(why({ requesterKind: "aunt" }), "Tick parent, guardian or the person themselves");
+  assertEquals(readWithdrawalStaff({ removalCompletedOn: "2027-01-01" }, "2026-12-01").error, "Dates must be today or earlier");
+});
+
+Deno.test("withdrawal: recorded by an officer or the Education Team, marks the signed form, and the staff box is completed", async () => {
+  const db = freshWorld();
+  const some = (await call("POST", "/consents", "tok_field_officer", form())).json.consent.id;
+  const all = (await call("POST", "/consents", "tok_field_officer", form({ fullName: "Peter Ole Sankale" }))).json.consent.id;
+  const req = (over: Record<string, unknown>) => ({
+    requesterName: "Mary Wanjiru", requesterKind: "self", receivedOn: "2026-11-30", channel: "phone",
+    subjectName: "Mary Wanjiru", place: "Aitong women's group", scope: "some", uses: ["news_media"], ...over,
+  });
+  const a = await call("POST", "/consent-withdrawals", "tok_field_officer", req({ consentId: some }));
+  assertEquals(a.status, 200, JSON.stringify(a.json));
+  assertEquals(db.consent_records.find((r) => r.id === some)?.uses_withdrawn, ["news_media"]);
+  const b = await call("POST", "/consent-withdrawals", "tok_education_team", req({ consentId: all, scope: "all", uses: [] }));
+  assertEquals(b.status, 200, JSON.stringify(b.json));
+  assert(db.consent_records.find((r) => r.id === all)?.withdrawn_at, "withdrawn whole");
+  assertEquals((await call("POST", "/consent-withdrawals", "tok_me", req({}))).status, 403);
+
+  const id = b.json.withdrawal.id;
+  assertEquals((await call("PATCH", `/consent-withdrawals/${id}`, "tok_field_officer", { identityVerifiedBy: "Jane" })).status, 403);
+  const done = await call("PATCH", `/consent-withdrawals/${id}`, "tok_education_team", { identityVerifiedBy: "Jane Akinyi", identityVerifiedOn: "2026-11-30", confirmationMethod: "sms" });
+  assertEquals([done.json.withdrawal.identityVerifiedBy, done.json.withdrawal.confirmationMethod, done.json.withdrawal.removalCompletedOn], ["Jane Akinyi", "sms", null]);
+  assertEquals((await call("GET", "/consents", "tok_field_officer")).json.withdrawals.map((w: { id: string }) => w.id), [a.json.withdrawal.id], "an officer sees the ones they recorded");
+  assertEquals((await call("GET", "/consents", "tok_education_team")).json.withdrawals.length, 2);
 });

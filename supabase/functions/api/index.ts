@@ -41,7 +41,7 @@ import { checkEmbeddable, cleanTopic } from "./embed.ts";
 export { __setFrameFetchForTests } from "./embed.ts";
 import { buildImpact, GENDERS, type ImpactInput } from "./impact.ts";
 import { buildAdminResults, type ReportingTerm } from "./admin_impact.ts";
-import { readConsent } from "./consent.ts";
+import { readConsent, readWithdrawal, readWithdrawalStaff, readWording, WITHDRAWAL_TEMPLATE } from "./consent.ts";
 import { buildInsights, type MelReporting, type SchoolTargets } from "./insights.ts";
 import { prepareReadings } from "./readings.ts";
 import { buildMelCoverage } from "./coverage.ts";
@@ -3475,6 +3475,7 @@ const mapConsent = async (r: Record<string, any>) => {
     schoolId: r.school_id ?? null, county: r.county ?? null, uses: r.uses ?? [], signedOn: r.signed_on, language: r.language,
     expiresOn: r.expires_on, explainedBy: r.explained_by_name, enteredAt: r.created_at,
     children: r.children ?? [], recordsCheckedBy: r.records_checked_by ?? null,
+    templateVersion: r.template_version ?? 1, usesWithdrawn: r.uses_withdrawn ?? [],
     signatureKind: r.signature_kind, signatureUrl: data?.signedUrl ?? null,
     withdrawnAt: r.withdrawn_at ?? null, withdrawnBy: r.withdrawn_by_name ?? null, withdrawnNote: r.withdrawn_note ?? null,
   };
@@ -3490,7 +3491,12 @@ app.get("/consents", requirePermission("forms.responses.view", "field_reports.cr
   // The archive's readers: everything in their area. A field officer: the forms they recorded.
   const reader = actorCan(c, "forms.responses.view");
   const rows = (data ?? []).filter((r) => (reader ? consentInArea(c, r) : r.explained_by === p.id));
-  return c.json({ consents: await Promise.all(rows.map(mapConsent)) });
+  // Form 3 withdrawals, the same way: everything in the area, or the ones this person recorded.
+  const { data: wds, error: wErr } = await selectAll(() =>
+    admin.from("consent_withdrawals").select("*").order("created_at", { ascending: false }).order("id"));
+  if (wErr) return c.json({ error: wErr.message }, 500);
+  const mine = (wds ?? []).filter((w) => (reader ? consentInArea(c, w) : w.recorded_by === p.id));
+  return c.json({ consents: await Promise.all(rows.map(mapConsent)), withdrawals: await Promise.all(mine.map(mapWithdrawal)) });
 });
 
 app.post("/consents", requirePermission("field_reports.create"), async (c) => {
@@ -3499,6 +3505,13 @@ app.post("/consents", requirePermission("field_reports.create"), async (c) => {
   const checked = readConsent(b, eatDay());
   if ("error" in checked) return c.json({ error: checked.error }, 400);
   const v = checked.consent;
+  // The wording they signed: the version on the officer's screen (1 is built in).
+  const templateVersion = Number(b.templateVersion ?? 1);
+  if (!(Number.isInteger(templateVersion) && templateVersion >= 1)) return c.json({ error: "That version of the form isn't published" }, 400);
+  if (templateVersion > 1) {
+    const { data: ver } = await admin.from("consent_form_versions").select("version").eq("template", v.template).eq("version", templateVersion).maybeSingle();
+    if (!ver) return c.json({ error: "That version of the form isn't published" }, 400);
+  }
   let school: School | null = null;
   if (b.schoolId) {
     school = await loadSchool(b.schoolId);
@@ -3515,7 +3528,7 @@ app.post("/consents", requirePermission("field_reports.create"), async (c) => {
     id, template: v.template, full_name: v.fullName, role: v.role, phone: v.phone,
     place: school ? `${school.name} (${school.code})` : v.place, school_id: school?.id ?? null, county: school?.county ?? (p.county || null),
     uses: v.uses, agreed: true, signature_path: path, signature_kind: v.signature.kind,
-    children: v.children, records_checked_by: v.checkedBy,
+    children: v.children, records_checked_by: v.checkedBy, template_version: templateVersion,
     signed_on: v.signedOn, language: v.language, expires_on: v.expiresOn, explained_by: p.id, explained_by_name: p.fullName,
   }).select().single();
   if (error) return c.json({ error: error.message }, 400);
@@ -3536,6 +3549,117 @@ app.post("/consents/:id/withdraw", requirePermission("forms.manage"), async (c) 
   if (error) return c.json({ error: error.message }, 400);
   await audit(c, "consent.withdrawn", "consent", r.id, { note });
   return c.json({ consent: await mapConsent(data) });
+});
+
+/* The forms' wording, as the Education Team publishes it: every published
+   version (version 1 of each form is built into the portal), so a signed
+   form always reads as it did when it was signed. */
+app.get("/consents/forms", requirePermission("forms.responses.view", "field_reports.create", "forms.manage"), async (c) => {
+  const { data, error } = await selectAll(() => admin.from("consent_form_versions").select("*").order("template").order("version"));
+  if (error) return c.json({ error: error.message }, 500);
+  return c.json({
+    versions: (data ?? []).map((v) => ({
+      template: v.template, version: v.version, content: v.content, publishedAt: v.published_at, publishedBy: v.published_by_name,
+    })),
+  });
+});
+
+app.post("/consents/forms/:template", requirePermission("forms.manage"), async (c) => {
+  const template = c.req.param("template");
+  const checked = readWording(template, await c.req.json().catch(() => ({})));
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const { data: had } = await admin.from("consent_form_versions").select("version").eq("template", template);
+  const version = Math.max(1, ...(had ?? []).map((v) => Number(v.version))) + 1;
+  const p = c.get("actor");
+  const { data, error } = await admin.from("consent_form_versions")
+    .insert({ template, version, content: checked.content, published_by: p.id, published_by_name: p.fullName }).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "consent_form.published", "consent_form", template, { version });
+  return c.json({ version: { template, version, content: data.content, publishedAt: data.published_at, publishedBy: data.published_by_name } });
+});
+
+/* Form 3: a request to withdraw consent, recorded by a field officer or the
+   Education Team. Naming the signed form it withdraws marks that form: all
+   uses — withdrawn; some — those uses withdrawn. The Education Team then
+   completes the staff box as the removal goes ahead. Nothing is deleted. */
+const mapWithdrawal = async (w: Record<string, any>) => {
+  const signed = w.signature_path ? (await admin.storage.from(CONSENT_BUCKET).createSignedUrl(String(w.signature_path), 3600)).data : null;
+  return {
+    id: w.id, template: w.template, templateVersion: w.template_version ?? 1,
+    requesterName: w.requester_name, requesterKind: w.requester_kind, phone: w.phone ?? null, receivedOn: w.received_on, channel: w.channel,
+    subjectName: w.subject_name, subjectGrade: w.subject_grade ?? null, place: w.place, schoolId: w.school_id ?? null, county: w.county ?? null,
+    contentMentioned: w.content_mentioned ?? null, scope: w.scope, uses: w.uses ?? [], consentId: w.consent_id ?? null,
+    signatureKind: w.signature_kind ?? null, signatureUrl: signed?.signedUrl ?? null, signedOn: w.signed_on ?? null,
+    recordedBy: w.recorded_by_name, enteredAt: w.created_at,
+    identityVerifiedBy: w.identity_verified_by ?? null, identityVerifiedOn: w.identity_verified_on ?? null, contentFound: w.content_found ?? null,
+    removalCompletedOn: w.removal_completed_on ?? null, confirmationSentOn: w.confirmation_sent_on ?? null, confirmationMethod: w.confirmation_method ?? null,
+    databaseUpdatedBy: w.database_updated_by ?? null, representative: w.representative ?? null, updatedAt: w.updated_at ?? null, updatedBy: w.updated_by_name ?? null,
+  };
+};
+
+app.post("/consent-withdrawals", requirePermission("field_reports.create", "forms.manage"), async (c) => {
+  const p = c.get("actor");
+  const b = await c.req.json().catch(() => ({}));
+  const checked = readWithdrawal(b, eatDay());
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const v = checked.withdrawal;
+  const templateVersion = Number(b.templateVersion ?? 1);
+  if (!(Number.isInteger(templateVersion) && templateVersion >= 1)) return c.json({ error: "That version of the form isn't published" }, 400);
+  if (templateVersion > 1) {
+    const { data: ver } = await admin.from("consent_form_versions").select("version").eq("template", WITHDRAWAL_TEMPLATE).eq("version", templateVersion).maybeSingle();
+    if (!ver) return c.json({ error: "That version of the form isn't published" }, 400);
+  }
+  let school: School | null = null;
+  if (b.schoolId) {
+    school = await loadSchool(b.schoolId);
+    if (!school) return c.json({ error: "That school isn't in the portal" }, 400);
+    if (!inScope(c, school.id)) return c.json({ error: "That school isn't one of your schools" }, 403);
+  } else if (!v.place) {
+    return c.json({ error: "Choose the school, or write the location" }, 400);
+  }
+  let consent: Record<string, any> | null = null;
+  if (v.consentId) {
+    consent = (await admin.from("consent_records").select("*").eq("id", v.consentId).maybeSingle()).data;
+    if (!consent || !consentInArea(c, consent)) return c.json({ error: "That signed consent form wasn't found" }, 404);
+  }
+  const id = rid("wdr");
+  let path: string | null = null;
+  if (v.signature) {
+    path = `${id}/signature.${v.signature.ext}`;
+    const { error: stored } = await admin.storage.from(CONSENT_BUCKET).upload(path, v.signature.bytes, { contentType: v.signature.type, upsert: false });
+    if (stored) return c.json({ error: stored.message }, 500);
+  }
+  const { data, error } = await admin.from("consent_withdrawals").insert({
+    id, template: WITHDRAWAL_TEMPLATE, template_version: templateVersion,
+    requester_name: v.requesterName, requester_kind: v.requesterKind, phone: v.phone, received_on: v.receivedOn, channel: v.channel,
+    subject_name: v.subjectName, subject_grade: v.subjectGrade, content_mentioned: v.contentMentioned, scope: v.scope, uses: v.uses,
+    place: school ? `${school.name} (${school.code})` : v.place, school_id: school?.id ?? consent?.school_id ?? null,
+    county: school?.county ?? consent?.county ?? (p.county || null), consent_id: consent?.id ?? null,
+    signature_path: path, signature_kind: v.signature?.kind ?? null, signed_on: v.signedOn,
+    recorded_by: p.id, recorded_by_name: p.fullName,
+  }).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  // The signed form it names: withdrawn whole, or those uses withdrawn.
+  if (consent && !consent.withdrawn_at) {
+    await admin.from("consent_records").update(v.scope === "all"
+      ? { withdrawn_at: new Date().toISOString(), withdrawn_by: p.id, withdrawn_by_name: p.fullName, withdrawn_note: `Form 3 withdrawal ${id}` }
+      : { uses_withdrawn: [...new Set([...(consent.uses_withdrawn ?? []), ...v.uses])] }).eq("id", consent.id);
+  }
+  await audit(c, "consent.withdrawal_recorded", "consent_withdrawal", id, { scope: v.scope, uses: v.uses, consentId: consent?.id ?? null });
+  return c.json({ withdrawal: await mapWithdrawal(data) });
+});
+
+app.patch("/consent-withdrawals/:id", requirePermission("forms.manage"), async (c) => {
+  const { data: w } = await admin.from("consent_withdrawals").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!w || !consentInArea(c, w)) return c.json({ error: "Withdrawal not found" }, 404);
+  const checked = readWithdrawalStaff(await c.req.json().catch(() => ({})), eatDay());
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const p = c.get("actor");
+  const { data, error } = await admin.from("consent_withdrawals")
+    .update({ ...checked.changes, updated_at: new Date().toISOString(), updated_by_name: p.fullName }).eq("id", w.id).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "consent.withdrawal_updated", "consent_withdrawal", w.id, { fields: Object.keys(checked.changes) });
+  return c.json({ withdrawal: await mapWithdrawal(data) });
 });
 
 // ---------------------------------------------------------------- assignments, submissions, results
