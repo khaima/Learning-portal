@@ -3460,8 +3460,9 @@ app.post("/responses", requirePermission("forms.respond"), async (c) => {
 });
 
 // ---------------------------------------------------------------- consent forms
-// A field officer records an adult's consent with them on a phone or
-// tablet: one signed record per adult (consent.ts checks it). The signature
+// A field officer records consent with the signer on a phone or tablet —
+// an adult for themselves (Form 2), or a parent or guardian for up to three
+// children (Form 1): one signed record per form (consent.ts checks it). The signature
 // is a file in the private "consents" bucket, shown only through a link
 // that expires within the hour. The Education Team and M&E read every
 // record in their area; the Education Team records a withdrawal when
@@ -3473,6 +3474,7 @@ const mapConsent = async (r: Record<string, any>) => {
     id: r.id, template: r.template, fullName: r.full_name, role: r.role, phone: r.phone ?? null, place: r.place,
     schoolId: r.school_id ?? null, county: r.county ?? null, uses: r.uses ?? [], signedOn: r.signed_on, language: r.language,
     expiresOn: r.expires_on, explainedBy: r.explained_by_name, enteredAt: r.created_at,
+    children: r.children ?? [], recordsCheckedBy: r.records_checked_by ?? null,
     signatureKind: r.signature_kind, signatureUrl: data?.signedUrl ?? null,
     withdrawnAt: r.withdrawn_at ?? null, withdrawnBy: r.withdrawn_by_name ?? null, withdrawnNote: r.withdrawn_note ?? null,
   };
@@ -3513,6 +3515,7 @@ app.post("/consents", requirePermission("field_reports.create"), async (c) => {
     id, template: v.template, full_name: v.fullName, role: v.role, phone: v.phone,
     place: school ? `${school.name} (${school.code})` : v.place, school_id: school?.id ?? null, county: school?.county ?? (p.county || null),
     uses: v.uses, agreed: true, signature_path: path, signature_kind: v.signature.kind,
+    children: v.children, records_checked_by: v.checkedBy,
     signed_on: v.signedOn, language: v.language, expires_on: v.expiresOn, explained_by: p.id, explained_by_name: p.fullName,
   }).select().single();
   if (error) return c.json({ error: error.message }, 400);

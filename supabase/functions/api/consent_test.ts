@@ -73,3 +73,30 @@ Deno.test("consent: only at the officer's own schools, and a withdrawal is recor
   assertEquals((await call("POST", `/consents/${id}/withdraw`, "tok_education_team", {})).status, 409);
   assertEquals((await call("GET", "/consents", "tok_education_team")).json.consents.length, 1, "kept, marked withdrawn");
 });
+
+Deno.test("consent: a parent's form covers one to three children, and lasts three years", async () => {
+  const parent = (over: Record<string, unknown> = {}) => form({
+    template: "media-parents-2027", fullName: "Grace Naserian", role: "Mother", checkedBy: "Head teacher",
+    children: [{ name: "Tom Lemayian", grade: "Grade 4", agrees: "yes" }, { name: "Ann Sein", grade: "PP2", agrees: "under7" }, { name: "", grade: "" }],
+    ...over,
+  });
+  const r = readConsent(parent(), "2026-11-30").consent;
+  assert(r, "saved");
+  assertEquals([r.expiresOn, r.children.length, r.children[1].agrees, r.checkedBy], ["2029-11-01", 2, "under7", "Head teacher"], "empty rows are left out");
+  const why = (over: Record<string, unknown>) => {
+    const x = readConsent(parent(over), "2026-11-30");
+    return "error" in x ? x.error : "saved";
+  };
+  assertEquals(why({ children: [] }), "Write the child's full name");
+  assertEquals(why({ children: [1, 2, 3, 4].map((n) => ({ name: `Child ${n}`, grade: "Grade 4" })) }), "One form covers up to 3 children");
+  assertEquals(why({ children: [{ name: "", grade: "Grade 4" }] }), "Write each child's full name");
+  assertEquals(why({ role: "" }), "Write how they're related to the child, e.g. mother or guardian");
+  assertEquals(readConsent(form({ children: [{ name: "Tom" }] }), "2026-11-30").consent?.children, [], "an adult's form covers no children");
+
+  freshWorld();
+  const res = await call("POST", "/consents", "tok_field_officer", parent({ schoolId: SCHOOL.id, place: "" }));
+  assertEquals(res.status, 200, JSON.stringify(res.json));
+  const saved = res.json.consent;
+  assertEquals([saved.template, saved.children.map((k: { name: string }) => k.name), saved.recordsCheckedBy, saved.expiresOn],
+    ["media-parents-2027", ["Tom Lemayian", "Ann Sein"], "Head teacher", "2029-11-01"]);
+});

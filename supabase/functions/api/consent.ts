@@ -2,18 +2,26 @@
  * Consent forms — pure, no database (POST /consents; consent-ui.js).
  *
  * A template is a paper consent form as HPF wrote it: the uses HPF asks
- * for (each one the adult may cross out) and how long consent lasts. A
- * record is one adult's signed form, checked here before anything is
- * saved: who they are, the uses they agree to (at least one), the box they
- * ticked, the day they signed (not in the future), the language it was
- * explained in, and the signature — drawn on screen (PNG) or a photo of a
- * thumbprint (JPEG), no bigger than 400 KB.
+ * for (each one the signer may cross out), how long consent lasts, and
+ * whether it is a parent's form for their children. A record is one
+ * signed form, checked here before anything is saved: who signed, the
+ * children it covers (a parent's form: one to three, each with their grade
+ * and, for a child of 7 or over, whether they agree), the uses agreed (at
+ * least one), the box they ticked, the day they signed (not in the
+ * future), the language it was explained in, and the signature — drawn on
+ * screen (PNG) or a photo of a thumbprint (JPEG), no bigger than 400 KB.
  */
 
-export const CONSENT_TEMPLATES: Record<string, { title: string; uses: readonly string[]; years: number }> = {
+export const CONSENT_TEMPLATES: Record<string, { title: string; uses: readonly string[]; years: number; children: boolean }> = {
+  // Form 1, Media Consent Form – Parents and Guardians (2027): 3 years, or until the child turns 18.
+  "media-parents-2027": { title: "Media Consent Form – Parents and Guardians", uses: ["donor_updates", "web_social", "fundraising", "news_media"], years: 3, children: true },
   // Form 2, Media Consent Form – Adults (2027).
-  "media-adults-2027": { title: "Media Consent Form – Adults", uses: ["donor_updates", "web_social", "fundraising", "news_media"], years: 5 },
+  "media-adults-2027": { title: "Media Consent Form – Adults", uses: ["donor_updates", "web_social", "fundraising", "news_media"], years: 5, children: false },
 };
+
+/** What HPF staff noted for a child of 7 or over: whether they agree too ("" when not noted). */
+export const CHILD_AGREES = ["yes", "no", "under7"] as const;
+export const MAX_CHILDREN = 3;
 
 export const MAX_SIGNATURE_BYTES = 400_000;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
@@ -52,10 +60,22 @@ export function readConsent(b: Record<string, unknown>, today: string) {
   const fullName = text(b.fullName, 200);
   if (fullName.length < 2) return { error: "Write the person's full name" };
   const role = text(b.role, 100);
-  if (!role) return { error: "Write the person's role, e.g. teacher or parent" };
+  if (!role) return { error: t.children ? "Write how they're related to the child, e.g. mother or guardian" : "Write the person's role, e.g. teacher or parent" };
   const phone = text(b.phone, 30) || null;
   if (phone && !/^\+?[0-9 ()-]{7,30}$/.test(phone)) return { error: "The phone number looks wrong, e.g. +254 712 345 678" };
   const place = text(b.place, 200);
+  const children = t.children
+    ? (Array.isArray(b.children) ? b.children as Record<string, unknown>[] : []).map((k) => ({
+      name: text(k?.name, 200), grade: text(k?.grade, 30),
+      agrees: (CHILD_AGREES as readonly string[]).includes(String(k?.agrees)) ? String(k?.agrees) : "",
+    })).filter((k) => k.name || k.grade)
+    : [];
+  if (t.children) {
+    if (!children.length) return { error: "Write the child's full name" };
+    if (children.length > MAX_CHILDREN) return { error: `One form covers up to ${MAX_CHILDREN} children` };
+    if (children.some((k) => k.name.length < 2)) return { error: "Write each child's full name" };
+  }
+  const checkedBy = t.children ? text(b.checkedBy, 120) || null : null;
   const asked = [...new Set((Array.isArray(b.uses) ? b.uses : []).map(String))];
   if (asked.some((u) => !t.uses.includes(u))) return { error: "One of the uses isn't on this form" };
   if (!asked.length) return { error: "Tick at least one use. If they agree to none, don't record a consent." };
@@ -69,7 +89,7 @@ export function readConsent(b: Record<string, unknown>, today: string) {
   if (!signature) return { error: kind === "thumbprint" ? "Take the thumbprint photo again: it didn't come through" : "Ask them to sign in the box" };
   return {
     consent: {
-      template, fullName, role, phone, place,
+      template, fullName, role, phone, place, children, checkedBy,
       uses: t.uses.filter((u) => asked.includes(u)), // in the form's own order
       signedOn, language, expiresOn: addYears(signedOn, t.years),
       signature: { ...signature, kind },
