@@ -23,7 +23,7 @@ import * as sync from "./sync.js";
 import { mountSyncStatus, openSyncPanel } from "./sync-ui.js";
 import { mountBell } from "./notify-ui.js";
 import { ICON, menuFor, ROLE_WORKSPACE, WORKSPACES, workspacesFor } from "./navigation.js";
-import { rawRequest, setViewAs, viewAsBack } from "./api.js";
+import { rawRequest, setViewAs, viewAsBack, viewAsRole } from "./api.js";
 
 // Online / offline, last sync and what's waiting — on every dashboard; the
 // Sync center opens from it (and from a "Sync center" link where there is one).
@@ -303,10 +303,11 @@ function mountAccountMenu() {
    While switched, a banner on every page says so, with Switch back. The
    switch lasts for this browser tab only. */
 const VIEW_AS = [
-  ["teacher", "View as a teacher", "teacher.html", "a teacher"],
-  ["school_leader", "View as a school head", "leader.html", "a school head"],
-  ["learner", "View as a learner", "learner.html", "a learner"],
-  ["field_officer", "Work as a field officer", "field.html", "a field officer"],
+  // [role, page, "viewing as …", the name in the list, what it allows]
+  ["teacher", "teacher.html", "a teacher", "Teacher", "Viewing only"],
+  ["school_leader", "leader.html", "a school head", "School head", "Viewing only"],
+  ["learner", "learner.html", "a learner", "Learner", "Viewing only"],
+  ["field_officer", "field.html", "a field officer", "Field officer", "Fill in forms in your own name"],
 ];
 async function switchView(role) {
   try {
@@ -316,33 +317,41 @@ async function switchView(role) {
     return;
   }
   if (role) {
-    setViewAs(role, location.pathname.split("/").pop() + location.hash);
-    location.href = VIEW_AS.find(([r]) => r === role)[2];
+    // Switch back returns to where they were before the first switch.
+    setViewAs(role, viewAsRole() ? "" : location.pathname.split("/").pop() + location.hash);
+    location.href = VIEW_AS.find(([r]) => r === role)[1];
   } else {
     const back = viewAsBack() || "index.html";
     setViewAs("");
     location.href = back;
   }
 }
+/** The Switch view button at the top of every page: a list of the views to go to. */
 function mountViewAs(user) {
   const va = user.viewingAs;
-  const menu = $("#sideMenu");
-  if (!va && ["super_admin", "admin"].includes(user.role) && menu && !menu.querySelector("[data-view-as]")) {
-    const box = document.createElement("div");
-    box.className = "side-menu-links";
-    box.dataset.viewAs = "";
-    box.innerHTML = VIEW_AS.map(([role, label]) =>
-      `<button type="button" class="side-menu-link" data-switch-to="${role}">${iconSvg(role === "field_officer" ? "pin" : "user")}${escText(label)}</button>`).join("");
-    const links = menu.querySelector("[data-account-links]");
-    if (links) links.after(box);
-    else menu.prepend(box);
+  const host = $(".app-top-actions");
+  if ((va || ["super_admin", "admin"].includes(user.role)) && host && !host.querySelector(".view-switch")) {
+    const now = VIEW_AS.find(([r]) => r === va?.role);
+    const box = document.createElement("details");
+    box.className = "view-switch";
+    box.innerHTML = `<summary class="btn btn-outline q-small" aria-label="Switch view${now ? `: now ${escText(now[3])}` : ""}">${iconSvg("users")}<span>${now ? escText(now[3]) : "Switch view"}</span><span aria-hidden="true">▾</span></summary>
+      <div class="view-switch-menu">
+        <p class="view-switch-head">Go to</p>
+        ${va ? `<button type="button" data-switch-to="">${iconSvg("home")}<span><b>My own view</b><small>Back to where you were</small></span></button>` : ""}
+        ${VIEW_AS.map(([role, , , name, note]) => `<button type="button" data-switch-to="${role}"${role === va?.role ? ' aria-current="true" disabled' : ""}>${iconSvg(role === "field_officer" ? "pin" : "user")}<span><b>${escText(name)}</b><small>${escText(role === va?.role ? "You are here" : note)}</small></span></button>`).join("")}
+      </div>`;
+    host.prepend(box);
     box.addEventListener("click", (e) => {
       const b = e.target.closest("[data-switch-to]");
-      if (b) switchView(b.dataset.switchTo);
+      if (b && !b.disabled) switchView(b.dataset.switchTo || null);
+    });
+    document.addEventListener("click", (e) => { if (!box.contains(e.target)) box.open = false; });
+    box.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") { box.open = false; box.querySelector("summary").focus(); }
     });
   }
   if (va && !$(".view-as-banner")) {
-    const what = VIEW_AS.find(([r]) => r === va.role)?.[3] || va.role;
+    const what = VIEW_AS.find(([r]) => r === va.role)?.[2] || va.role;
     const bar = document.createElement("div");
     bar.className = "view-as-banner";
     bar.setAttribute("role", "status");

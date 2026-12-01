@@ -3036,3 +3036,17 @@ html[data-dash="light"] .dash-mode .dm-moon{ display:none; }
 .view-as-banner{ position:sticky; top:0; z-index:100; display:flex; flex-wrap:wrap; gap:.5rem 1rem; align-items:center; justify-content:center; padding:.5rem 1rem; background:#FFF3C4; color:#3D3000; border-bottom:1px solid #E5C44A; font-size:.9rem; text-align:center; }
 .view-as-banner .btn{ background:#fff; color:#3D3000; border-color:#C9A227; }
 button.side-menu-link{ width:100%; border:0; background:none; font:inherit; color:inherit; text-align:left; cursor:pointer; }
+
+/* Switch view: the button at the top of the page and its list of views. */
+.view-switch{ position:relative; }
+.view-switch > summary{ list-style:none; display:inline-flex; align-items:center; gap:.35rem; cursor:pointer; }
+.view-switch > summary::-webkit-details-marker{ display:none; }
+.view-switch > summary .icon, .view-switch-menu .icon{ width:16px; height:16px; flex:none; }
+.view-switch-menu{ position:absolute; right:0; top:calc(100% + .35rem); z-index:120; min-width:16rem; padding:.4rem; background:var(--paper-raised); color:var(--ink); border:1px solid var(--line); border-radius:var(--radius-md); box-shadow:0 8px 24px rgba(0,0,0,.16); }
+.view-switch-head{ margin:.2rem .55rem .35rem; font-size:.72rem; font-weight:700; letter-spacing:.05em; text-transform:uppercase; opacity:.7; }
+.view-switch-menu button{ display:flex; gap:.6rem; align-items:flex-start; width:100%; padding:.5rem .6rem; border:0; border-radius:8px; background:none; color:inherit; font:inherit; text-align:left; cursor:pointer; }
+.view-switch-menu button .icon{ margin-top:.15rem; }
+.view-switch-menu button:hover:not(:disabled), .view-switch-menu button:focus-visible{ background:var(--brand-soft); }
+.view-switch-menu button:disabled{ opacity:.6; cursor:default; }
+.view-switch-menu small{ display:block; font-size:.75rem; opacity:.75; }
+@media (max-width:560px){ .view-switch > summary span:not([aria-hidden]){ display:none; } }
