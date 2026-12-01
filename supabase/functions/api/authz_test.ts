@@ -157,6 +157,16 @@ const WORDING_BODY = {
   uses: [{ key: "donor_updates", label: "Donor updates" }, { key: "web_social", label: "Website" }, { key: "fundraising", label: "Fundraising" }, { key: "news_media", label: "Media" }],
 };
 
+/** A form the Education Team designed: its design, published as version 1, and one filled in. */
+const DESIGN = {"title":"Photo day register","formNo":"Form 4 · 2027","intro":"Who is in the photos.","sections":[{"title":"Your details","fields":[{"id":"name","type":"text","label":"Full name","required":true},{"id":"kind","type":"choice","label":"You are","options":["Parent","Teacher"]}]}],"staff":[{"id":"checked_by","type":"text","label":"Checked by"}]};
+const DESIGNED = { title: "Photo day register", formNo: "Form 4 · 2027", instructions: "", intro: "Who is in the photos.", footer: "", agree: null, signature: null, page2: null,
+  sections: [{ title: "Your details", fields: [{ id: "name", type: "text", label: "Full name", required: true }, { id: "kind", type: "choice", label: "You are", options: ["Parent", "Teacher"], required: false }] }],
+  staff: [{ id: "checked_by", type: "text", label: "Checked by", required: false }] };
+const designedForm = (db: Db, status = "published") => {
+  db.custom_forms.push({ id: "cfm_1", status, draft: DESIGN, created_by_name: "education_team person", created_at: new Date().toISOString() });
+  if (status === "published") db.custom_form_versions.push({ form_id: "cfm_1", version: 1, definition: DESIGNED, published_by_name: "education_team person" });
+};
+
 const ROUTES: RouteSpec[] = [
   // Only someone whose account predates school codes still picks a school.
   r("PUT", "/me/school", ["teacher", "school_leader"], { schoolId: "sch_1" }, undefined, {
@@ -219,6 +229,18 @@ const ROUTES: RouteSpec[] = [
   r("POST", "/consents/forms/:template", FORM_MANAGERS, WORDING_BODY, "/consents/forms/media-adults-2027"),
   // Form 3: field officers and the Education Team record withdrawals; the Education Team completes them.
   r("POST", "/consent-withdrawals", [...FORM_MANAGERS, "field_officer"], WITHDRAWAL_BODY),
+  // Forms the Education Team designs: they draft, publish and archive them and complete the staff box; field officers fill them in.
+  r("GET", "/custom-forms", [...ANALYSTS, "field_officer"]),
+  r("POST", "/custom-forms", FORM_MANAGERS, { definition: DESIGN }),
+  r("PUT", "/custom-forms/:id", FORM_MANAGERS, { definition: DESIGN }, "/custom-forms/cfm_1", { setup: (db) => designedForm(db, "draft") }),
+  r("POST", "/custom-forms/:id/publish", FORM_MANAGERS, {}, "/custom-forms/cfm_1/publish", { setup: (db) => designedForm(db, "draft") }),
+  r("POST", "/custom-forms/:id/archive", FORM_MANAGERS, { archived: true }, "/custom-forms/cfm_1/archive", { setup: (db) => designedForm(db) }),
+  r("POST", "/custom-forms/:id/submissions", ["field_officer"], { answers: { name: "Grace Naserian", kind: "Parent" } }, "/custom-forms/cfm_1/submissions", { setup: (db) => designedForm(db) }),
+  r("GET", "/custom-form-submissions", [...ANALYSTS, "field_officer"]),
+  r("PATCH", "/custom-form-submissions/:id", FORM_MANAGERS, { staff: { checked_by: "Jane Akinyi" } }, "/custom-form-submissions/cfs_1", { setup: (db) => {
+    designedForm(db);
+    db.custom_form_submissions.push({ id: "cfs_1", form_id: "cfm_1", version: 1, answers: { name: "Grace Naserian" }, place: "Aitong Primary (NRK-001)", school_id: "sch_1", county: "Narok", submitted_by: "field_officer-id", submitted_by_name: "field_officer person", staff: {} });
+  } }),
   r("PATCH", "/consent-withdrawals/:id", FORM_MANAGERS, { identityVerifiedBy: "Jane Akinyi" }, "/consent-withdrawals/wdr_1", { setup: (db) => { db.consent_withdrawals.push(withdrawalRecord()); } }),
   r("POST", "/consents/:id/withdraw", FORM_MANAGERS, { note: "Phoned the office" }, "/consents/cns_1/withdraw", { setup: (db) => { db.consent_records.push(consentRecord()); } }),
   r("GET", "/subjects", [...STAFF]),

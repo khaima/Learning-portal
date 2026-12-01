@@ -42,6 +42,7 @@ export { __setFrameFetchForTests } from "./embed.ts";
 import { buildImpact, GENDERS, type ImpactInput } from "./impact.ts";
 import { buildAdminResults, type ReportingTerm } from "./admin_impact.ts";
 import { readConsent, readWithdrawal, readWithdrawalStaff, readWording, WITHDRAWAL_TEMPLATE } from "./consent.ts";
+import { readDefinition, readStaff, readSubmission } from "./custom_forms.ts";
 import { buildInsights, type MelReporting, type SchoolTargets } from "./insights.ts";
 import { prepareReadings } from "./readings.ts";
 import { buildMelCoverage } from "./coverage.ts";
@@ -3660,6 +3661,170 @@ app.patch("/consent-withdrawals/:id", requirePermission("forms.manage"), async (
   if (error) return c.json({ error: error.message }, 400);
   await audit(c, "consent.withdrawal_updated", "consent_withdrawal", w.id, { fields: Object.keys(checked.changes) });
   return c.json({ withdrawal: await mapWithdrawal(data) });
+});
+
+// ---------------------------------------------------------------- forms the Education Team designs
+// Laid out like the consent forms (custom_forms.ts checks them). The
+// Education Team drafts a form, publishes it as a version, and archives it
+// when it is no longer used; field officers see published forms and fill
+// them in; each filled-in form keeps its version. Nothing is deleted.
+const MAX_DRAFT = 200_000;
+// deno-lint-ignore no-explicit-any
+const mapCustomForm = (f: Record<string, any>, versions: Record<string, any>[], withDraft: boolean) => ({
+  id: f.id, status: f.status, createdBy: f.created_by_name, createdAt: f.created_at, updatedAt: f.updated_at, updatedBy: f.updated_by_name ?? null,
+  draft: withDraft ? f.draft : undefined,
+  versions: versions.filter((v) => v.form_id === f.id).sort((a, b) => a.version - b.version)
+    .map((v) => ({ version: v.version, definition: v.definition, publishedAt: v.published_at, publishedBy: v.published_by_name })),
+});
+async function loadCustomForm(id: string) {
+  const [{ data: form }, { data: versions }] = await Promise.all([
+    admin.from("custom_forms").select("*").eq("id", id).maybeSingle(),
+    admin.from("custom_form_versions").select("*").eq("form_id", id),
+  ]);
+  return form ? { form, versions: versions ?? [] } : null;
+}
+// deno-lint-ignore no-explicit-any
+const draftOf = (b: any) => (b?.definition && typeof b.definition === "object" && JSON.stringify(b.definition).length <= MAX_DRAFT ? b.definition : null);
+
+app.get("/custom-forms", requirePermission("forms.responses.view", "field_reports.create", "forms.manage"), async (c) => {
+  const [{ data: forms, error }, { data: versions }] = await Promise.all([
+    selectAll(() => admin.from("custom_forms").select("*").order("created_at").order("id")),
+    selectAll(() => admin.from("custom_form_versions").select("*").order("form_id").order("version")),
+  ]);
+  if (error) return c.json({ error: error.message }, 500);
+  // The Education Team: every form and its draft. Readers: whatever was published. Field officers: what is in use.
+  const manager = actorCan(c, "forms.manage"), reader = actorCan(c, "forms.responses.view");
+  const shown = (forms ?? []).filter((f) => manager || (reader ? f.status !== "draft" : f.status === "published"));
+  return c.json({ forms: shown.map((f) => mapCustomForm(f, versions ?? [], manager)) });
+});
+
+app.post("/custom-forms", requirePermission("forms.manage"), async (c) => {
+  const draft = draftOf(await c.req.json().catch(() => ({})));
+  if (!draft) return c.json({ error: "Send the form's design" }, 400);
+  const p = c.get("actor");
+  const { data, error } = await admin.from("custom_forms").insert({
+    id: rid("cfm"), status: "draft", draft, created_by: p.id, created_by_name: p.fullName, updated_by_name: p.fullName,
+  }).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "custom_form.created", "custom_form", data.id, {});
+  return c.json({ form: mapCustomForm(data, [], true) });
+});
+
+app.put("/custom-forms/:id", requirePermission("forms.manage"), async (c) => {
+  const found = await loadCustomForm(c.req.param("id"));
+  if (!found) return c.json({ error: "Form not found" }, 404);
+  const draft = draftOf(await c.req.json().catch(() => ({})));
+  if (!draft) return c.json({ error: "Send the form's design" }, 400);
+  const { data, error } = await admin.from("custom_forms")
+    .update({ draft, updated_at: new Date().toISOString(), updated_by_name: c.get("actor").fullName }).eq("id", found.form.id).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  return c.json({ form: mapCustomForm(data, found.versions, true) });
+});
+
+app.post("/custom-forms/:id/publish", requirePermission("forms.manage"), async (c) => {
+  const found = await loadCustomForm(c.req.param("id"));
+  if (!found) return c.json({ error: "Form not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const draft = draftOf(b) ?? found.form.draft;
+  const checked = readDefinition(draft);
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const p = c.get("actor");
+  const version = Math.max(0, ...found.versions.map((v) => Number(v.version))) + 1;
+  const { error: vErr } = await admin.from("custom_form_versions")
+    .insert({ form_id: found.form.id, version, definition: checked.definition, published_by: p.id, published_by_name: p.fullName });
+  if (vErr) return c.json({ error: vErr.message }, 400);
+  const { data, error } = await admin.from("custom_forms")
+    .update({ status: "published", draft, updated_at: new Date().toISOString(), updated_by_name: p.fullName }).eq("id", found.form.id).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "custom_form.published", "custom_form", found.form.id, { version });
+  const versions = [...found.versions, { form_id: found.form.id, version, definition: checked.definition, published_at: new Date().toISOString(), published_by_name: p.fullName }];
+  return c.json({ form: mapCustomForm(data, versions, true) });
+});
+
+app.post("/custom-forms/:id/archive", requirePermission("forms.manage"), async (c) => {
+  const found = await loadCustomForm(c.req.param("id"));
+  if (!found) return c.json({ error: "Form not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const status = b.archived === false ? (found.versions.length ? "published" : "draft") : "archived";
+  const { data, error } = await admin.from("custom_forms")
+    .update({ status, updated_at: new Date().toISOString(), updated_by_name: c.get("actor").fullName }).eq("id", found.form.id).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "custom_form.archived", "custom_form", found.form.id, { status });
+  return c.json({ form: mapCustomForm(data, found.versions, true) });
+});
+
+// deno-lint-ignore no-explicit-any
+const mapCustomSubmission = async (s: Record<string, any>) => {
+  const signed = s.signature_path ? (await admin.storage.from(CONSENT_BUCKET).createSignedUrl(String(s.signature_path), 3600)).data : null;
+  return {
+    id: s.id, formId: s.form_id, version: s.version, answers: s.answers ?? {}, agreed: !!s.agreed,
+    signatureKind: s.signature_kind ?? null, signatureUrl: signed?.signedUrl ?? null, signedOn: s.signed_on ?? null,
+    place: s.place, schoolId: s.school_id ?? null, county: s.county ?? null, submittedBy: s.submitted_by_name, enteredAt: s.created_at,
+    staff: s.staff ?? {}, staffUpdatedAt: s.staff_updated_at ?? null, staffUpdatedBy: s.staff_updated_by_name ?? null,
+  };
+};
+
+app.post("/custom-forms/:id/submissions", requirePermission("field_reports.create"), async (c) => {
+  const found = await loadCustomForm(c.req.param("id"));
+  if (!found || found.form.status !== "published" || !found.versions.length) return c.json({ error: "Form not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  // The version on the officer's screen: one that was published (the latest when none is said).
+  const latest = Math.max(...found.versions.map((v) => Number(v.version)));
+  const version = b.version == null ? latest : Number(b.version);
+  const def = found.versions.find((v) => Number(v.version) === version)?.definition;
+  if (!def) return c.json({ error: "That version of the form isn't published" }, 400);
+  const checked = readSubmission(def, b, eatDay());
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const v = checked.submission;
+  const p = c.get("actor");
+  let school: School | null = null;
+  if (v.schoolId) {
+    school = await loadSchool(v.schoolId);
+    if (!school) return c.json({ error: "That school isn't in the portal" }, 400);
+    if (!inScope(c, school.id)) return c.json({ error: "That school isn't one of your assigned schools" }, 403);
+  }
+  const id = rid("cfs");
+  let path: string | null = null;
+  if (v.signature) {
+    path = `${id}/signature.${v.signature.ext}`;
+    const { error: stored } = await admin.storage.from(CONSENT_BUCKET).upload(path, v.signature.bytes, { contentType: v.signature.type, upsert: false });
+    if (stored) return c.json({ error: stored.message }, 500);
+  }
+  const { data, error } = await admin.from("custom_form_submissions").insert({
+    id, form_id: found.form.id, version, answers: v.answers, agreed: v.agreed,
+    signature_path: path, signature_kind: v.signature?.kind ?? null, signed_on: v.signedOn,
+    place: school ? `${school.name} (${school.code})` : v.place, school_id: school?.id ?? null, county: school?.county ?? (p.county || null),
+    submitted_by: p.id, submitted_by_name: p.fullName,
+  }).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "custom_form.filled_in", "custom_form_submission", id, { formId: found.form.id, version });
+  return c.json({ submission: await mapCustomSubmission(data) });
+});
+
+app.get("/custom-form-submissions", requirePermission("forms.responses.view", "field_reports.create"), async (c) => {
+  const p = c.get("actor");
+  const { data, error } = await selectAll(() =>
+    admin.from("custom_form_submissions").select("*").order("created_at", { ascending: false }).order("id"));
+  if (error) return c.json({ error: error.message }, 500);
+  // Readers: everything in their area. A field officer: the forms they filled in.
+  const reader = actorCan(c, "forms.responses.view");
+  const rows = (data ?? []).filter((s) => (reader ? consentInArea(c, s) : s.submitted_by === p.id));
+  return c.json({ submissions: await Promise.all(rows.map(mapCustomSubmission)) });
+});
+
+app.patch("/custom-form-submissions/:id", requirePermission("forms.manage"), async (c) => {
+  const { data: s } = await admin.from("custom_form_submissions").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!s || !consentInArea(c, s)) return c.json({ error: "Form not found" }, 404);
+  const { data: ver } = await admin.from("custom_form_versions").select("definition").eq("form_id", s.form_id).eq("version", s.version).maybeSingle();
+  const b = await c.req.json().catch(() => ({}));
+  const checked = readStaff(ver?.definition ?? {}, b.staff ?? {}, eatDay());
+  if ("error" in checked) return c.json({ error: checked.error }, 400);
+  const { data, error } = await admin.from("custom_form_submissions")
+    .update({ staff: checked.staff, staff_updated_at: new Date().toISOString(), staff_updated_by_name: c.get("actor").fullName })
+    .eq("id", s.id).select().single();
+  if (error) return c.json({ error: error.message }, 400);
+  await audit(c, "custom_form.staff_completed", "custom_form_submission", s.id, { fields: Object.keys(checked.staff) });
+  return c.json({ submission: await mapCustomSubmission(data) });
 });
 
 // ---------------------------------------------------------------- assignments, submissions, results
