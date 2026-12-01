@@ -563,6 +563,8 @@ type Vars = {
   signedInAt: number;
   /** For the Server-Timing header: how the sign-in was checked, and how long it took. */
   authTiming: string;
+  /** Switching view (X-HPF-View-As): what an administrator is seeing the portal as, and who they are. */
+  viewAs: { role: string; self: boolean; by: string };
 };
 
 export const app = new Hono<{ Variables: Vars }>().basePath("/api");
@@ -585,7 +587,7 @@ app.use(
       if (/^https:\/\/learning-portal-[a-z0-9-]+-hpf1\.vercel\.app$/.test(origin)) return origin;
       return null;
     },
-    allowHeaders: ["authorization", "content-type", "idempotency-key"],
+    allowHeaders: ["authorization", "content-type", "idempotency-key", "x-hpf-view-as"],
     exposeHeaders: ["idempotent-replay"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
   }),
@@ -1083,6 +1085,73 @@ function sessionSignedInAt(jwt: string): number {
    (two visits, two hand-ins). A key belongs to the account, method and
    path that first used it. Server errors (5xx) aren't kept, so those are
    retried for real. */
+/* ---- switching view (Super Admin and Admin) ----
+   An administrator can see the portal as a teacher, school head or learner,
+   or work as a field officer, without signing out (X-HPF-View-As; each switch
+   goes through POST /me/view-as, which writes it to the audit log). A
+   teacher, head or learner is a sample person in the administrator's area,
+   and viewing only: nothing can be changed or recorded in their name. A
+   field officer is the administrator themself, with a field officer's pages
+   and permissions in their own area, so what they fill in is in their own
+   name — and while they work as one, they hold none of their administrator
+   permissions. Anyone else sending the header is refused. */
+const VIEW_AS_ROLES = ["teacher", "school_leader", "learner", "field_officer"] as const;
+const VIEW_AS_FROM = ["super_admin", "admin"];
+const VIEW_AS_LABEL: Record<string, string> = { teacher: "teacher", school_leader: "school head", learner: "learner", field_officer: "field officer" };
+
+/** The person an administrator sees when viewing as a role: the first, by name, in their area. */
+async function viewAsSample(scope: PlaceScope, role: string): Promise<{ id: string; name: string } | null> {
+  if (role === "learner") {
+    const { data } = await selectAll(() => admin.from("learners").select("id, full_name, school_id, enrollment_status").order("full_name").order("id"));
+    const l = (data ?? []).find((x) => (x.enrollment_status ?? ACTIVE) === ACTIVE && inPlaceScope(scope, x.school_id));
+    return l ? { id: String(l.id), name: String(l.full_name) } : null;
+  }
+  const { data } = await selectAll(() =>
+    admin.from("profiles").select("id, full_name, role, status, school_id, county, must_change_password").eq("role", role).order("full_name").order("id"));
+  const p = (data ?? []).find((x) => (x.status ?? "active") === "active" && !x.must_change_password && x.school_id && inPlaceScope(scope, x.school_id, x.county));
+  return p ? { id: String(p.id), name: String(p.full_name) } : null;
+}
+
+app.use("*", async (c, next) => {
+  const asked = c.req.header("x-hpf-view-as");
+  if (!asked || c.get("actorKind") !== "staff") return next();
+  if (new URL(c.req.url).pathname.endsWith("/me/view-as")) return next(); // switching is done as yourself
+  const me = await loadStaffProfile(c.get("userId"));
+  if (!me || (me.status ?? "active") !== "active" || !VIEW_AS_FROM.includes(me.role)) return c.json({ error: "Only administrators can switch views." }, 403);
+  if (!(VIEW_AS_ROLES as readonly string[]).includes(asked)) return c.json({ error: "Unknown view" }, 400);
+  if (asked === "field_officer") {
+    c.set("viewAs", { role: asked, self: true, by: me.full_name });
+    return next();
+  }
+  if (!["GET", "HEAD"].includes(c.req.method)) {
+    return c.json({ error: "You're viewing only. Switch back to your own view to make changes.", viewOnly: true }, 403);
+  }
+  let access;
+  try {
+    access = await loadAccess(me);
+  } catch {
+    return c.json({ error: "Could not check your access just now — try again." }, 503);
+  }
+  const sample = await viewAsSample(access.scope, asked);
+  if (!sample) return c.json({ error: `There's no ${VIEW_AS_LABEL[asked]} in your area to view as.` }, 404);
+  c.set("viewAs", { role: asked, self: false, by: me.full_name });
+  if (asked === "learner") {
+    c.set("actorKind", "learner");
+    c.set("learnerId", sample.id);
+  } else {
+    c.set("userId", sample.id);
+  }
+  return next();
+});
+/** /me while switched: who is really looking, and — working as a field officer — the field officer's role and permissions. */
+// deno-lint-ignore no-explicit-any
+function withViewAs(c: any, profile: Record<string, unknown>) {
+  const va = c.get("viewAs");
+  if (!va) return profile;
+  const own = va.self ? { role: va.role, permissions: [...effectivePermissions(va.role)], grants: [], needsSchool: false } : {};
+  return { ...profile, ...own, viewingAs: { role: va.role, self: va.self, by: va.by } };
+}
+
 const IDEMPOTENCY_KEY_RE = /^[A-Za-z0-9_-]{8,80}$/;
 const IDEMPOTENCY_KEEP_MS = 30 * 864e5;
 // Replies that hold a secret (a temporary password, an invitation link) are never stored for replay.
@@ -1195,9 +1264,11 @@ async function resolveActor(c: any): Promise<Response | null> {
     return c.json({ error: "Could not check your access just now — try again." }, 503);
   }
   const { grants, scope } = access;
+  // Working as a field officer (X-HPF-View-As): the administrator, with a field officer's permissions only, in their own area.
+  const asOfficer = c.get("viewAs")?.self ? c.get("viewAs").role : null;
   c.set("actor", {
-    id: p.id, role: p.role, fullName: p.full_name, grade: p.grade, school: p.school, county: p.county, schoolId: p.school_id ?? null,
-    permissions: effectivePermissions(p.role, grants), grants, scope,
+    id: p.id, role: asOfficer ?? p.role, fullName: p.full_name, grade: p.grade, school: p.school, county: p.county, schoolId: p.school_id ?? null,
+    permissions: asOfficer ? effectivePermissions(asOfficer) : effectivePermissions(p.role, grants), grants: asOfficer ? [] : grants, scope,
   });
   return null;
 }
@@ -1279,7 +1350,7 @@ app.get("/me", async (c) => {
       l.class_id ? admin.from("classes").select("name, grade").eq("id", l.class_id).maybeSingle() : { data: null },
       l.current_teacher_id ? admin.from("profiles").select("full_name").eq("id", l.current_teacher_id).maybeSingle() : { data: null },
     ]);
-    return c.json({ profile: { ...mapLearnerSelf(l), className: cls.data?.name ?? null, teacherName: teacher.data?.full_name ?? null } });
+    return c.json({ profile: withViewAs(c, { ...mapLearnerSelf(l), className: cls.data?.name ?? null, teacherName: teacher.data?.full_name ?? null }) });
   }
   const reads = accessReads(c.get("userId"));
   reads.catch(() => {}); // not awaited for an account that isn't active
@@ -1291,7 +1362,28 @@ app.get("/me", async (c) => {
   } catch {
     return c.json({ error: "Could not check your access just now — try again." }, 503);
   }
-  return c.json({ profile: mapProfile(profile, access) });
+  return c.json({ profile: withViewAs(c, mapProfile(profile, access)) });
+});
+
+/* Switching view: start (a role) or end (null). Each is written to the audit log. */
+app.post("/me/view-as", requireStaff(), async (c) => {
+  const p = c.get("actor");
+  if (!VIEW_AS_FROM.includes(p.role)) return c.json({ error: "Only administrators can switch views." }, 403);
+  const b = await c.req.json().catch(() => ({}));
+  if (b.role == null || b.role === "") {
+    await audit(c, "view_as.ended", "profile", p.id, {});
+    return c.json({ viewAs: null });
+  }
+  const role = String(b.role);
+  if (!(VIEW_AS_ROLES as readonly string[]).includes(role)) return c.json({ error: "Unknown view" }, 400);
+  let as: string | null = null;
+  if (role !== "field_officer") {
+    const sample = await viewAsSample(scopeOf(c), role);
+    if (!sample) return c.json({ error: `There's no ${VIEW_AS_LABEL[role]} in your area to view as.` }, 404);
+    as = sample.name;
+  }
+  await audit(c, "view_as.started", "profile", p.id, { role, as });
+  return c.json({ viewAs: { role, as, self: role === "field_officer" } });
 });
 
 /* ---- passwords ----

@@ -224,6 +224,8 @@ const ROUTES: RouteSpec[] = [
   // Consent forms: field officers record them; the Education Team and M&E read the archive; the Education Team records a withdrawal.
   r("GET", "/consents", [...ANALYSTS, "field_officer"]),
   r("POST", "/consents", ["field_officer"], CONSENT_BODY),
+  // Switching view: the Super Admin and the Admin (each switch in the audit log).
+  r("POST", "/me/view-as", ["super_admin", "admin"], { role: "teacher" }),
   // The forms' wording: everyone who fills them in or reads them sees it; the Education Team publishes it.
   r("GET", "/consents/forms", [...ANALYSTS, "field_officer"]),
   r("POST", "/consents/forms/:template", FORM_MANAGERS, WORDING_BODY, "/consents/forms/media-adults-2027"),
