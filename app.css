@@ -2996,6 +2996,24 @@ html[data-dash="light"] .dash-mode .dm-moon{ display:none; }
 .cf-erow-1{ grid-template-columns:1fr auto; }
 .cf-preview:not(:empty){ margin-top:1rem; padding-top:1rem; border-top:1px dashed var(--line); }
 @media (max-width:560px){ .cf-erow{ grid-template-columns:1fr; } }
+.cf-grid td:first-child, .cf-grid td:nth-child(2){ width:auto; }
+.cf-grid td:first-child input{ width:100%; }
+.cf-tablewrap{ margin:.2rem 0 .8rem; }
+.cf-table-label{ margin:.4rem 0 .3rem; font-size:.9rem; }
+.cf-formrow{ display:flex; justify-content:space-between; align-items:center; gap:.6rem; flex-wrap:wrap; padding:.7rem .9rem; margin-bottom:.5rem; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--paper-raised); }
+.cf-formrow .field-hint{ display:block; margin-top:.15rem; }
+.cb-new{ margin-bottom:.9rem; }
+.cb-builder{ display:grid; grid-template-columns:minmax(0, 1fr) minmax(0, 1.15fr); gap:1.2rem; align-items:start; margin-top:.6rem; }
+.cb-preview{ position:sticky; top:1rem; max-height:calc(100vh - 2rem); overflow:auto; }
+.cb-edit .field label{ display:block; }
+.cb-edit .field input, .cb-edit .field textarea, .cb-edit select{ width:100%; }
+.cb-edit .consent-actions select, .cb-field-head select{ width:auto; }
+.cb-field{ margin-bottom:.5rem; padding:.5rem .6rem; border:1px dashed var(--line); border-radius:var(--radius-md); }
+.cb-field-head{ display:flex; flex-wrap:wrap; gap:.4rem .8rem; align-items:center; margin-bottom:.3rem; }
+.cb-req, .cb-part{ display:flex; gap:.45rem; align-items:center; margin:.45rem 0; }
+.cb-req input, .cb-part input{ width:auto; }
+.cb-gap{ flex:1; }
+@media (max-width:900px){ .cb-builder{ grid-template-columns:1fr; } .cb-preview{ position:static; max-height:none; } }
 @media (max-width:560px){
   .cf-sheet{ padding:1rem .9rem .8rem; }
   .cf-kids thead{ display:none; }

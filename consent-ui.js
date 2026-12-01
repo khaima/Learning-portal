@@ -316,9 +316,10 @@ export async function renderConsentCapture(el, { user }) {
   try { schools = (await apiGet("/schools")).schools || []; } catch { /* the place can still be written in */ }
   await loadWording();
   let myConsents = []; // the signed forms a withdrawal can name
+  const customs = await loadCustomForms(); // the forms the Education Team designed, in use
   el.innerHTML = `
     <p class="field-hint" style="margin-top:0">Fill the form in with the person on this device, one form at a time. Each signed form is saved as its own record, and needs a connection to send.</p>
-    <div class="cf-choose" role="group" aria-label="Which consent form">${ALL_FORMS.map((f, i) =>
+    <div class="cf-choose" role="group" aria-label="Which form">${[...ALL_FORMS, ...customs].map((f, i) =>
       `<button type="button" class="btn ${i ? "btn-outline" : "btn-primary"}" data-choose="${esc(f.id)}" aria-pressed="${i ? "false" : "true"}">${esc(f.short)}</button>`).join("")}</div>
     <div data-form-host></div>
     <div class="consent-mine"><h3>Consents you've recorded</h3><div data-mine><div data-skeleton="list"></div></div></div>`;
@@ -333,6 +334,11 @@ export async function renderConsentCapture(el, { user }) {
       b.classList.toggle("btn-primary", on);
       b.classList.toggle("btn-outline", !on);
     }
+    if (f.custom) {
+      host.innerHTML = customBlankHtml(f, { schools });
+      wireCustom(host, f, { onSaved: () => { open(f); el.scrollIntoView({ block: "start" }); loadMine(); } });
+      return;
+    }
     const w = worded(f.id); // the latest wording: the version this form is filled in on
     if (w.withdrawal) {
       host.innerHTML = withdrawalFormHtml(w, { user, schools, consents: myConsents });
@@ -344,7 +350,7 @@ export async function renderConsentCapture(el, { user }) {
     wire(w);
   };
   el.querySelectorAll("[data-choose]").forEach((b) => b.addEventListener("click", async () => {
-    const f = FORM_BY_ID[b.dataset.choose];
+    const f = FORM_BY_ID[b.dataset.choose] || customs.find((x) => x.id === b.dataset.choose);
     if (!f || f === current) return;
     const started = [...host.querySelectorAll("input:not([readonly]):not([type=checkbox]):not([type=date]):not([type=file])")].some((i) => i.value.trim());
     if (started && !(await confirmDialog({ title: `Switch to ${f.short}?`, body: "What you've filled in on this form is cleared.", confirmLabel: "Switch form" }))) return;
@@ -435,7 +441,7 @@ export async function renderConsentCapture(el, { user }) {
   async function loadMine() {
     const box = el.querySelector("[data-mine]");
     try {
-      const { consents, withdrawals = [] } = await apiGet("/consents");
+      const [{ consents, withdrawals = [] }, { submissions = [] }] = await Promise.all([apiGet("/consents"), apiGet("/custom-form-submissions").catch(() => ({}))]);
       myConsents = consents;
       box.innerHTML = (consents.length
         ? `<ul class="consent-mine-list">${consents.map((r) => `<li><b>${esc(whoText(r))}</b> · ${esc(r.role)} · ${esc(r.place)}
@@ -443,6 +449,12 @@ export async function renderConsentCapture(el, { user }) {
         : emptyState("None yet", "Each form you save appears here."))
         + (withdrawals.length ? `<h4 class="consent-mine-sub">Withdrawals you've recorded</h4><ul class="consent-mine-list">${withdrawals.map((w) => `<li><b>${esc(w.requesterName)}</b> for ${esc(w.subjectName)} · ${esc(w.place)}
             <span class="field-hint">Form 3 · received ${esc(fmtDay(w.receivedOn))} · ${esc(w.scope === "all" ? "all uses" : usesText(WITHDRAWAL, w.uses))} · <span class="pill">${esc(wdStatus(w))}</span></span></li>`).join("")}</ul>` : "");
+      if (submissions.length) {
+        box.insertAdjacentHTML("beforeend", `<h4 class="consent-mine-sub">Other forms you've filled in</h4><ul class="consent-mine-list">${submissions.map((s) => {
+          const c = customs.find((x) => x.formId === s.formId);
+          return `<li><b>${esc(c?.title || "A designed form")}</b> · ${esc(s.place || "")}<span class="field-hint">Filled in ${esc(fmtDay(String(s.enteredAt || "").slice(0, 10)))} · version ${s.version}</span></li>`;
+        }).join("")}</ul>`);
+      }
     } catch (err) {
       box.innerHTML = errorState(friendlyError(err), loadMine);
     }
@@ -703,6 +715,417 @@ function readEditor(form, id) {
   return content;
 }
 
+/* ------------------------------------------------------------ forms the Education Team designs */
+
+const FIELD_KINDS = [["text", "Short answer"], ["longtext", "Long answer"], ["date", "Date"], ["phone", "Phone"], ["number", "Number"],
+  ["choice", "Choose one"], ["checks", "Tick any"], ["table", "Table"], ["paragraph", "Words to read"], ["school", "School or place"]];
+const STAFF_KINDS = [["text", "Short answer"], ["longtext", "Long answer"], ["date", "Date"], ["choice", "Choose one"]];
+const DESIGN_STATUS = { draft: "Draft", published: "In use", archived: "Archived" };
+/** A label as on paper: ending in a colon, unless it is a question. */
+const colon = (t) => (/[:?]$/.test(t) ? t : `${t}:`);
+
+/** The published forms (GET /custom-forms), ready for the form chooser: the latest version of each. */
+async function loadCustomForms() {
+  try {
+    const { forms } = await apiGet("/custom-forms");
+    return (forms || []).filter((f) => f.status === "published" && f.versions.length).map((f) => customView(f, f.versions[f.versions.length - 1]));
+  } catch {
+    return [];
+  }
+}
+/** A designed form, in one version, as the pages draw it. */
+function customView(form, ver) {
+  const d = ver.definition;
+  return { ...d, id: `custom:${form.id}`, formId: form.id, version: ver.version, custom: true, short: d.title, footer: d.footer || SHARED.footer, formNo: d.formNo || "" };
+}
+/** A design still being drawn up, made safe to preview. */
+function draftView(def) {
+  const sections = (def.sections || []).map((s) => ({
+    title: s.title || "…",
+    fields: (s.fields || []).map((x) => ({ ...x, label: x.label || "…", options: x.options?.length ? x.options : ["…", "…"], columns: x.columns?.length ? x.columns : ["…"], rows: x.rows || 3 })),
+  }));
+  return { ...def, sections, title: def.title || "Untitled form", short: def.title || "Untitled form", footer: def.footer || SHARED.footer, formNo: def.formNo || "",
+    page2: def.page2 && { ...def.page2, rows: def.page2.rows || [] } };
+}
+
+function customFieldHtml(f, { schools = [] } = {}) {
+  const id = `cx_${f.id}`, label = `<label for="${id}">${esc(colon(f.label))}</label>`;
+  switch (f.type) {
+    case "paragraph": return `<p class="cf-next">${esc(f.label)}</p>`;
+    case "longtext": return line(label, `<textarea id="${id}" data-field="${f.id}" rows="3" maxlength="4000"></textarea>`);
+    case "choice":
+    case "checks":
+      return `<div class="cf-choices" data-field="${f.id}" role="${f.type === "choice" ? "radiogroup" : "group"}" aria-label="${esc(f.label)}"><span>${esc(colon(f.label))}</span>${f.options.map((o) => choice(id, o, o, f.type === "choice" ? "radio" : "checkbox")).join("")}</div>`;
+    case "table":
+      return `<div class="cf-tablewrap" data-field="${f.id}"><p class="cf-table-label">${esc(f.label)}</p><table class="cf-kids cf-grid"><thead><tr>${f.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>
+        <tbody>${Array.from({ length: f.rows }, (_, r) => `<tr>${f.columns.map((c) => `<td data-label="${esc(c)}"><input aria-label="${esc(`${c}, row ${r + 1}`)}" maxlength="300"></td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    case "school":
+      return `<div data-field="${f.id}">${line(label, `<select id="${id}" data-school><option value="">Another place (write it below)</option>${schools.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.code)})</option>`).join("")}</select>`)}
+        <div data-cx-place>${line(`<label for="${id}_place">Place:</label>`, `<input id="${id}_place" maxlength="200">`)}</div></div>`;
+    default: {
+      const type = { date: "date", phone: "tel", number: "number" }[f.type] || "text";
+      return line(label, `<input id="${id}" data-field="${f.id}" type="${type}"${f.type === "phone" ? ' inputmode="tel" maxlength="30"' : ' maxlength="500"'}>`);
+    }
+  }
+}
+function customAnswerHtml(f, a, sub) {
+  const lbl = `<span>${esc(colon(f.label))}</span>`;
+  switch (f.type) {
+    case "paragraph": return `<p class="cf-next">${esc(f.label)}</p>`;
+    case "choice": return `<div class="cf-choices"><span>${esc(colon(f.label))}</span>${f.options.map((o) => ticked(a === o, o)).join("")}</div>`;
+    case "checks": return `<div class="cf-choices"><span>${esc(colon(f.label))}</span>${f.options.map((o) => ticked((a || []).includes(o), o)).join("")}</div>`;
+    case "table":
+      return `<div class="cf-tablewrap"><p class="cf-table-label">${esc(f.label)}</p><table class="cf-kids cf-grid"><thead><tr>${f.columns.map((c) => `<th scope="col">${esc(c)}</th>`).join("")}</tr></thead>
+        <tbody>${Array.from({ length: Math.max(f.rows, (a || []).length) }, (_, r) => `<tr>${f.columns.map((c, i) => `<td>${esc((a || [])[r]?.[i] || "")}</td>`).join("")}</tr>`).join("")}</tbody></table></div>`;
+    case "school": return line(lbl, said(`${sub.place}${sub.county ? ` · ${sub.county} County` : ""}`));
+    case "date": return line(lbl, said(fmtDay(a)));
+    default: return line(lbl, said(a));
+  }
+}
+/** Page 1 of a designed form: its sections, then the parts it has. */
+function customSheet(f, { field, agreeHtml, signatureHtml, staffHtml }) {
+  const n = f.sections.length;
+  return sheet(f, `<h2 class="cf-title">${esc(f.title)}</h2>
+    ${f.instructions ? `<p class="cf-sub">${esc(f.instructions)}</p>` : ""}
+    ${f.intro ? `<p class="cf-intro">${esc(f.intro)}</p>` : ""}
+    ${f.sections.map((s, i) => heading(i + 1, s.title) + s.fields.map(field).join("")).join("")}
+    ${f.agree ? heading(n + 1, f.signature ? "Tick the box and sign" : "Tick the box") + agreeHtml : f.signature ? heading(n + 1, "Signature") : ""}
+    ${f.signature ? signatureHtml : ""}
+    ${f.staff?.length ? `<div class="cf-box cf-staff"><b class="cf-staff-title">For HPF staff</b>${staffHtml}</div>` : ""}`, "page 1");
+}
+function customPage2(f) {
+  if (!f.page2) return "";
+  return sheet(f, `<h2 class="cf-title cf-title-2">${esc(f.page2.title)}</h2>${f.page2.intro ? `<p class="cf-sub">${esc(f.page2.intro)}</p>` : ""}
+    <table class="cf-info"><tbody>${f.page2.rows.map(([h, t]) => `<tr><th scope="row">${esc(h)}</th><td>${esc(t)}</td></tr>`).join("")}</tbody></table>
+    ${f.page2.contact ? `<p class="cf-contact"><b>Contact:</b>  ${esc(f.page2.contact)}</p>` : ""}`, "page 2");
+}
+/** A designed form to fill in (a field officer), or its preview (the designer). */
+function customBlankHtml(f, { schools = [] } = {}) {
+  return `<form class="cf-form" novalidate>${customSheet(f, {
+    field: (x) => customFieldHtml(x, { schools }),
+    agreeHtml: `<label class="cf-agree"><input class="sr-only" type="checkbox" id="cx__agree"><span class="cf-tick" aria-hidden="true"></span><span>${esc(f.agree || "")}</span></label>`,
+    signatureHtml: `<div class="cf-row cf-signrow"><div class="cf-sig" style="flex:6138 1 0">
+        <div class="cf-sig-head"><span>${esc(f.signature?.label || "")}</span><span class="consent-actions"><button type="button" class="btn btn-ghost q-small" data-clear>Clear</button><label class="btn btn-outline q-small" for="cx__thumb">Thumbprint photo</label></span></div>
+        <canvas class="cf-pad" width="600" height="200" role="img" aria-label="Signature box: sign with a finger or stylus"></canvas>
+        <input id="cx__thumb" data-thumb-input type="file" accept="image/*" capture="environment" hidden><img class="cf-thumb" alt="Thumbprint photo" hidden>
+        <p class="cf-hint" data-sign-hint>Sign with a finger or stylus above the line.</p></div>
+      ${line(`<label for="cx__signed">Date:</label>`, `<input id="cx__signed" type="date">`, 3500)}</div>`,
+    staffHtml: `<p class="cf-hint">The Education Team completes this in the consent archive: ${esc((f.staff || []).map((s) => s.label).join(", "))}.</p>`,
+  })}<button type="submit" class="btn btn-primary btn-block cf-save">Save the filled-in form</button></form>${customPage2(f)}`;
+}
+function wireCustom(root, f, { onSaved }) {
+  const form = root.querySelector("form");
+  const sig = f.signature ? signaturePad(root) : null;
+  const signed = root.querySelector("#cx__signed");
+  if (signed) { signed.value = today(); signed.max = today(); }
+  root.querySelectorAll("[data-school]").forEach((s) => s.addEventListener("change", () => { s.closest("[data-field]").querySelector("[data-cx-place]").hidden = !!s.value; }));
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const answers = {};
+    let schoolId = null, place = "";
+    for (const x of f.sections.flatMap((s) => s.fields)) {
+      const box = form.querySelector(`[data-field="${x.id}"]`);
+      if (x.type === "paragraph" || !box) continue;
+      if (x.type === "school") {
+        schoolId = box.querySelector("select").value || null;
+        place = schoolId ? "" : box.querySelector("[data-cx-place] input").value;
+        if (x.required && !schoolId && !place.trim()) { toast("Not finished", `Choose the school, or write the place, for “${x.label}”.`, "error"); return; }
+        continue;
+      }
+      if (x.type === "choice") answers[x.id] = box.querySelector("input:checked")?.value || "";
+      else if (x.type === "checks") answers[x.id] = [...box.querySelectorAll("input:checked")].map((i) => i.value);
+      else if (x.type === "table") answers[x.id] = [...box.querySelectorAll("tbody tr")].map((tr) => [...tr.querySelectorAll("input")].map((i) => i.value));
+      else answers[x.id] = box.value;
+      const a = answers[x.id];
+      if (x.required && !(Array.isArray(a) ? a.flat().some((v) => String(v).trim()) : String(a).trim())) { toast("Not finished", `Fill in “${x.label}”.`, "error"); return; }
+    }
+    const agreed = !!form.querySelector("#cx__agree")?.checked;
+    if (f.agree && !agreed) { toast("The box isn't ticked", "They tick it to agree. If they don't agree, don't save the form.", "error"); return; }
+    const signature = sig?.value() || "";
+    if (f.signature && !signature) { toast("Not signed yet", "Ask them to sign above the line, or attach a photo of their thumbprint.", "error"); return; }
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      await apiSend("POST", `/custom-forms/${encodeURIComponent(f.formId)}/submissions`, {
+        version: f.version, answers, schoolId, place, agreed,
+        signature: signature || undefined, signatureKind: sig?.kind(), signedOn: signature ? signed.value : undefined,
+      });
+      toast("Saved", `The filled-in “${f.title}” is in the consent archive.`);
+      onSaved?.();
+    } catch (err) {
+      toast("Not saved", friendlyError(err), "error");
+      btn.disabled = false;
+    }
+  });
+}
+/** A filled-in designed form, and its staff box (the Education Team completes it). */
+function customFilledHtml(f, sub, { canEdit }) {
+  const lbl = (x) => `<span>${esc(colon(x.label))}</span>`;
+  const value = (x) => (x.type === "date" ? fmtDay(sub.staff?.[x.id]) : sub.staff?.[x.id]);
+  const staffField = (x) => {
+    const id = `cs_${sub.id}_${x.id}`, v = sub.staff?.[x.id] || "", label = `<label for="${id}">${esc(colon(x.label))}</label>`;
+    if (x.type === "longtext") return line(label, `<textarea id="${id}" data-sk="${x.id}" rows="2" maxlength="2000">${esc(v)}</textarea>`);
+    if (x.type === "choice") return line(label, `<select id="${id}" data-sk="${x.id}"><option value=""></option>${x.options.map((o) => `<option${o === v ? " selected" : ""}>${esc(o)}</option>`).join("")}</select>`);
+    return line(label, `<input id="${id}" data-sk="${x.id}" type="${x.type === "date" ? "date" : "text"}" value="${esc(v)}"${x.type === "date" ? ` max="${today()}"` : ' maxlength="300"'}>`);
+  };
+  const staffHtml = canEdit
+    ? `<form data-cstaff-form data-sid="${esc(sub.id)}">${(f.staff || []).map(staffField).join("")}
+        <div class="consent-actions"><button type="submit" class="btn btn-primary q-small">Save the staff box</button>${sub.staffUpdatedAt ? `<span class="cf-hint">Last saved by ${esc(sub.staffUpdatedBy || "")}, ${esc(fmtDay(String(sub.staffUpdatedAt).slice(0, 10)))}</span>` : ""}</div></form>`
+    : (f.staff || []).map((x) => line(lbl(x), said(value(x)))).join("");
+  const sig = sub.signatureUrl
+    ? `<img class="cf-sigimg" src="${esc(sub.signatureUrl)}" alt="Signature" loading="lazy">`
+    : `<p class="cf-hint">The signature couldn't be loaded just now.</p>`;
+  return customSheet(f, {
+    field: (x) => customAnswerHtml(x, sub.answers?.[x.id], sub),
+    agreeHtml: `<div class="cf-agree"><span class="cf-tick${sub.agreed ? " is-ticked" : ""}" role="img" aria-label="${sub.agreed ? "Ticked" : "Not ticked"}"></span><span>${esc(f.agree || "")}</span></div>`,
+    signatureHtml: `<div class="cf-row cf-signrow"><div class="cf-sig" style="flex:6138 1 0"><div class="cf-sig-head"><span>${esc(f.signature?.label || "")}</span></div>${sig}</div>${line("<span>Date:</span>", said(fmtDay(sub.signedOn)), 3500)}</div>`,
+    staffHtml,
+  });
+}
+
+/* ---- the designer: starters, the editor and the list of designed forms ---- */
+
+const newField = (type, label = "", required = false) => ({
+  id: `f${Math.random().toString(36).slice(2, 10)}`, type, label, required,
+  ...(type === "choice" || type === "checks" ? { options: ["Yes", "No"] } : {}),
+  ...(type === "table" ? { columns: ["Name", "Grade"], rows: 3 } : {}),
+});
+/** Ways to start: a blank form, one laid out like the consent forms, or a register. */
+const STARTERS = {
+  blank: () => ({ title: "", formNo: "", instructions: "", intro: "", footer: "", agree: null, signature: null, staff: null, page2: null,
+    sections: [{ title: "Your details", fields: [newField("text", "Full name", true), newField("school", "School or place")] }] }),
+  consent: () => ({
+    title: "Consent form", formNo: "", instructions: "Fill in this page, tick the box and sign. Give this page back to HPF and keep page 2.", intro: "", footer: "",
+    sections: [
+      { title: "Your details", fields: [newField("text", "Full name", true), newField("text", "Role (e.g. teacher, parent)"), newField("phone", "Phone (optional)"), newField("school", "School, group or place", true)] },
+      { title: "Where HPF may use them", fields: [{ ...newField("checks", "They agree to"), options: ["Donor updates", "HPF website and social media", "HPF fundraising", "Newspapers, radio and TV"] }] },
+    ],
+    agree: "Yes, I agree to HPF using my photos, videos and stories in the ways ticked above. This form was explained to me.",
+    signature: { label: "Signature or thumbprint:" },
+    staff: [newField("text", "Explained by"), newField("text", "Language used"), newField("date", "Entered in the database on")],
+    page2: { title: "Information for you – please keep this page", intro: "What HPF does with this information, and your rights under Kenya’s Data Protection Act, 2019.",
+      rows: [["Who we are", ""], ["What we collect", ""], ["Your rights", ""]], contact: SHARED.contact },
+  }),
+  register: () => ({ title: "Register", formNo: "", instructions: "", intro: "", footer: "", agree: null, signature: null, page2: null,
+    sections: [
+      { title: "Where and when", fields: [newField("school", "School or place", true), newField("date", "Date", true)] },
+      { title: "Who was there", fields: [{ ...newField("table", "People"), columns: ["Name", "Role", "Phone"], rows: 8 }] },
+    ],
+    staff: [newField("text", "Checked by")] }),
+};
+function setPath(obj, path, value) {
+  const keys = path.split(".");
+  let o = obj;
+  for (const k of keys.slice(0, -1)) o = o[k];
+  o[keys[keys.length - 1]] = value;
+}
+function designerHtml(def, fm) {
+  const inp = (path, label, value, { rows = 0, kind = "" } = {}) => rows
+    ? `<div class="field"><label>${esc(label)}<textarea data-path="${path}"${kind ? ` data-kind="${kind}"` : ""} rows="${rows}">${esc(value ?? "")}</textarea></label></div>`
+    : `<div class="field"><label>${esc(label)}<input data-path="${path}" value="${esc(value ?? "")}"></label></div>`;
+  const kinds = (list, sel) => list.map(([k, t]) => `<option value="${k}"${k === sel ? " selected" : ""}>${t}</option>`).join("");
+  const mover = (act, i, j = "") => `<button type="button" class="btn btn-ghost q-small" data-act="${act}-up" data-i="${i}" data-j="${j}" aria-label="Move up">↑</button><button type="button" class="btn btn-ghost q-small" data-act="${act}-down" data-i="${i}" data-j="${j}" aria-label="Move down">↓</button>`;
+  const fieldEditor = (x, p, { staff = false, i = "", j = "" } = {}) => `<div class="cb-field">
+      <div class="cb-field-head"><select data-retype="${p}" aria-label="Kind of field">${kinds(staff ? STAFF_KINDS : FIELD_KINDS, x.type)}</select>
+        ${staff || x.type === "paragraph" ? "" : `<label class="cb-req"><input type="checkbox" data-path="${p}.required"${x.required ? " checked" : ""}> Must be filled in</label>`}
+        <span class="consent-actions">${staff ? "" : mover("field", i, j)}<button type="button" class="btn btn-ghost q-small" data-act="${staff ? "staff-del" : "field-del"}" data-i="${i}" data-j="${j}">Remove</button></span></div>
+      ${inp(`${p}.label`, x.type === "paragraph" ? "The words" : "Label", x.label, { rows: x.type === "paragraph" ? 3 : 0 })}
+      ${x.type === "choice" || x.type === "checks" ? inp(`${p}.options`, "Options, one per line", (x.options || []).join("\n"), { rows: 3, kind: "lines" }) : ""}
+      ${x.type === "table" ? inp(`${p}.columns`, "Columns, one per line", (x.columns || []).join("\n"), { rows: 3, kind: "lines" })
+        + `<div class="field"><label>Rows<input type="number" min="1" max="10" data-path="${p}.rows" value="${x.rows || 3}"></label></div>` : ""}
+    </div>`;
+  const latest = fm?.versions?.[fm.versions.length - 1];
+  return `
+    <fieldset class="cf-fieldset"><legend>The form</legend>
+      ${inp("title", "Title", def.title)}${inp("formNo", "Form number (beside the footer), e.g. Form 4 · 2027", def.formNo)}
+      ${inp("instructions", "The line under the title", def.instructions, { rows: 2 })}${inp("intro", "Opening words", def.intro, { rows: 3 })}
+      ${inp("footer", "Footer (leave empty for HPF's address)", def.footer)}</fieldset>
+    ${(def.sections || []).map((s, i) => `<fieldset class="cf-fieldset cb-section"><legend>Section ${i + 1}</legend>
+      ${inp(`sections.${i}.title`, "Heading", s.title)}
+      ${(s.fields || []).map((x, j) => fieldEditor(x, `sections.${i}.fields.${j}`, { i, j })).join("")}
+      <div class="consent-actions"><select data-newtype="${i}" aria-label="Kind of field to add">${kinds(FIELD_KINDS, "text")}</select>
+        <button type="button" class="btn btn-outline q-small" data-act="field-add" data-i="${i}">Add field</button><span class="cb-gap"></span>
+        ${mover("section", i)}<button type="button" class="btn btn-ghost q-small" data-act="section-del" data-i="${i}">Remove section</button></div></fieldset>`).join("")}
+    <button type="button" class="btn btn-outline" data-act="section-add">Add a section</button>
+    <fieldset class="cf-fieldset cb-parts"><legend>Parts</legend>
+      <label class="cb-part"><input type="checkbox" data-toggle="agree"${def.agree != null ? " checked" : ""}> Words to agree to, beside a tick box</label>
+      ${def.agree != null ? inp("agree", "What they agree to", def.agree, { rows: 3 }) : ""}
+      <label class="cb-part"><input type="checkbox" data-toggle="signature"${def.signature ? " checked" : ""}> A signature, drawn on screen or a thumbprint photo</label>
+      ${def.signature ? inp("signature.label", "Signature label", def.signature.label) : ""}
+      <label class="cb-part"><input type="checkbox" data-toggle="staff"${def.staff ? " checked" : ""}> A “For HPF staff” box, completed by the Education Team</label>
+      ${def.staff ? def.staff.map((x, k) => fieldEditor(x, `staff.${k}`, { staff: true, i: k })).join("") + `<button type="button" class="btn btn-outline q-small" data-act="staff-add">Add a staff field</button>` : ""}
+      <label class="cb-part"><input type="checkbox" data-toggle="page2"${def.page2 ? " checked" : ""}> A page 2 of information, to read before signing</label>
+      ${def.page2 ? inp("page2.title", "Page 2 title", def.page2.title) + inp("page2.intro", "Opening line", def.page2.intro, { rows: 2 })
+        + (def.page2.rows || []).map(([h, t], k) => `<div class="cf-erow" data-row><input data-path="page2.rows.${k}.0" value="${esc(h)}" aria-label="Heading"><textarea data-path="page2.rows.${k}.1" rows="2" aria-label="Text">${esc(t)}</textarea><button type="button" class="btn btn-ghost q-small" data-act="p2-del" data-i="${k}">Remove</button></div>`).join("")
+        + `<button type="button" class="btn btn-outline q-small" data-act="p2-add">Add a row</button>` + inp("page2.contact", "Contact line", def.page2.contact) : ""}
+    </fieldset>
+    <div class="consent-actions"><button type="button" class="btn btn-outline" data-act="save">Save draft</button>
+      <button type="button" class="btn btn-primary" data-act="publish">Publish as version ${(latest?.version || 0) + 1}</button>
+      <span class="cf-hint">${latest ? `Version ${latest.version} is in use. Publishing a new one doesn't change forms already filled in.` : "Field officers see it once it is published."}</span></div>`;
+}
+
+async function customFormsPanel(panel, { canEdit, schools = [] }) {
+  panel.innerHTML = `<div data-skeleton="list"></div>`;
+  let forms = [], subs = [];
+  try {
+    const [f, s] = await Promise.all([apiGet("/custom-forms"), apiGet("/custom-form-submissions")]);
+    forms = f.forms || [];
+    subs = s.submissions || [];
+  } catch (err) {
+    panel.innerHTML = errorState(friendlyError(err), () => customFormsPanel(panel, { canEdit, schools }));
+    return;
+  }
+  panel.innerHTML = "";
+  const box = panel.appendChild(document.createElement("div")); // fresh, so its handlers are added once
+  const titleOf = (fm) => (fm.versions[fm.versions.length - 1]?.definition || fm.draft || {}).title || "Untitled form";
+  const list = () => {
+    box.innerHTML = `<p class="field-hint" style="margin-top:0">Forms designed in the same style as the consent forms: the HPF logo, numbered sections, and if a form needs them a tick box to agree, a signature, a “For HPF staff” box and a page 2. Field officers fill in the ones in use, under Surveys &amp; forms → Consent forms.</p>
+      ${canEdit ? `<div class="consent-actions cb-new"><b>New form:</b><button type="button" class="btn btn-primary q-small" data-new="blank">Blank</button><button type="button" class="btn btn-outline q-small" data-new="consent">Like a consent form</button><button type="button" class="btn btn-outline q-small" data-new="register">A register</button></div>` : ""}
+      ${forms.length ? forms.map((fm) => {
+        const n = subs.filter((s) => s.formId === fm.id).length, latest = fm.versions[fm.versions.length - 1];
+        return `<div class="cf-formrow"><div><b>${esc(titleOf(fm))}</b> <span class="pill">${DESIGN_STATUS[fm.status] || fm.status}</span>
+          <span class="field-hint">${latest ? `Version ${latest.version}, published ${esc(fmtDay(String(latest.publishedAt).slice(0, 10)))} by ${esc(latest.publishedBy)}` : "Not published yet"} · ${n} filled in</span></div>
+          <div class="consent-actions"><button type="button" class="btn btn-outline q-small" data-responses="${esc(fm.id)}"${n ? "" : " disabled"}>Filled-in forms</button>
+          ${canEdit ? `<button type="button" class="btn btn-outline q-small" data-edit="${esc(fm.id)}">Edit</button><button type="button" class="btn btn-ghost q-small" data-archive="${esc(fm.id)}">${fm.status === "archived" ? "Bring back" : "Archive"}</button>` : ""}</div></div>`;
+      }).join("") : emptyState("No forms designed yet", canEdit ? "Start one with New form." : "Forms the Education Team designs appear here.")}`;
+  };
+  const responses = (id) => {
+    const fm = forms.find((x) => x.id === id);
+    const mine = subs.filter((s) => s.formId === id);
+    box.innerHTML = `<button type="button" class="btn btn-ghost q-small" data-back>← All designed forms</button><h3>${esc(titleOf(fm))}</h3>
+      <p class="chart-meta">${mine.length} filled in</p>
+      ${mine.map((s) => customRecHtml(customView(fm, fm.versions.find((v) => v.version === s.version) || fm.versions[fm.versions.length - 1]), s, { canEdit })).join("")}`;
+  };
+  const edit = (fm, starter) => {
+    const def = structuredClone(fm?.draft || STARTERS[starter]());
+    let formId = fm?.id || null;
+    box.innerHTML = `<button type="button" class="btn btn-ghost q-small" data-back>← All designed forms</button>
+      <div class="cb-builder"><div class="cb-edit" data-designer></div><div class="cb-preview"><p class="field-hint">Preview: as a field officer sees it.</p><div data-preview inert></div></div></div>`;
+    const ed = box.querySelector("[data-designer]"), pv = box.querySelector("[data-preview]");
+    const preview = () => { pv.innerHTML = customBlankHtml(draftView(def), { schools }); };
+    const draw = () => { ed.innerHTML = designerHtml(def, forms.find((x) => x.id === formId)); preview(); };
+    ed.addEventListener("input", (e) => {
+      const t = e.target;
+      if (!t.dataset.path) return;
+      setPath(def, t.dataset.path, t.dataset.kind === "lines" ? t.value.split("\n").map((x) => x.trim()).filter(Boolean)
+        : t.type === "checkbox" ? t.checked : t.type === "number" ? Number(t.value) : t.value);
+      preview();
+    });
+    ed.addEventListener("change", (e) => {
+      const t = e.target;
+      if (t.dataset.retype) {
+        const keys = t.dataset.retype.split(".");
+        let o = def;
+        for (const k of keys) o = o[k];
+        o.type = t.value;
+        if ((o.type === "choice" || o.type === "checks") && !o.options?.length) o.options = ["Yes", "No"];
+        if (o.type === "table" && !o.columns?.length) { o.columns = ["Name", "Grade"]; o.rows = 3; }
+        draw();
+      }
+      if (t.dataset.toggle) {
+        const on = t.checked;
+        if (t.dataset.toggle === "agree") def.agree = on ? "Yes, I agree to …" : null;
+        if (t.dataset.toggle === "signature") def.signature = on ? { label: "Signature or thumbprint:" } : null;
+        if (t.dataset.toggle === "staff") def.staff = on ? [newField("text", "Checked by"), newField("date", "Date")] : null;
+        if (t.dataset.toggle === "page2") def.page2 = on ? { title: "Information for you – please keep this page", intro: "", rows: [["", ""]], contact: SHARED.contact } : null;
+        draw();
+      }
+    });
+    const swap = (arr, a, b) => { if (b < 0 || b >= arr.length) return; [arr[a], arr[b]] = [arr[b], arr[a]]; };
+    const save = async (publish) => {
+      try {
+        const sent = formId
+          ? await apiSend("PUT", `/custom-forms/${encodeURIComponent(formId)}`, { definition: def })
+          : await apiSend("POST", "/custom-forms", { definition: def });
+        formId = sent.form.id;
+        let form = sent.form;
+        if (publish) form = (await apiSend("POST", `/custom-forms/${encodeURIComponent(formId)}/publish`, { definition: def })).form;
+        forms = [...forms.filter((x) => x.id !== form.id), form];
+        if (publish) {
+          toast(`Version ${form.versions[form.versions.length - 1].version} published`, "Field officers can fill it in now, under Consent forms. Forms already filled in keep their version.");
+          list();
+        } else {
+          toast("Draft saved", "Publish it when it is ready for field officers.");
+          draw();
+        }
+      } catch (err) {
+        toast(publish ? "Not published" : "Not saved", friendlyError(err), "error");
+      }
+    };
+    ed.addEventListener("click", (e) => {
+      const b = e.target.closest("[data-act]");
+      if (!b) return;
+      const i = Number(b.dataset.i), j = Number(b.dataset.j), act = b.dataset.act;
+      const S = def.sections;
+      if (act === "save") { save(false); return; }
+      if (act === "publish") { save(true); return; }
+      if (act === "section-add") S.push({ title: "New section", fields: [] });
+      if (act === "section-del") S.splice(i, 1);
+      if (act === "section-up") swap(S, i, i - 1);
+      if (act === "section-down") swap(S, i, i + 1);
+      if (act === "field-add") S[i].fields.push(newField(ed.querySelector(`[data-newtype="${i}"]`).value));
+      if (act === "field-del") S[i].fields.splice(j, 1);
+      if (act === "field-up") swap(S[i].fields, j, j - 1);
+      if (act === "field-down") swap(S[i].fields, j, j + 1);
+      if (act === "staff-add") def.staff.push(newField("text"));
+      if (act === "staff-del") def.staff.splice(i, 1);
+      if (act === "p2-add") def.page2.rows.push(["", ""]);
+      if (act === "p2-del") def.page2.rows.splice(i, 1);
+      draw();
+    });
+    draw();
+  };
+  box.addEventListener("click", async (e) => {
+    const t = e.target.closest("button");
+    if (!t) return;
+    if (t.dataset.back != null) list();
+    if (t.dataset.new) edit(null, t.dataset.new);
+    if (t.dataset.edit) edit(forms.find((x) => x.id === t.dataset.edit));
+    if (t.dataset.responses) responses(t.dataset.responses);
+    if (t.dataset.archive) {
+      const fm = forms.find((x) => x.id === t.dataset.archive);
+      const archiving = fm.status !== "archived";
+      if (archiving && !(await confirmDialog({ title: `Archive “${titleOf(fm)}”?`, body: "Field officers no longer see it. What was filled in stays here, and you can bring it back.", confirmLabel: "Archive" }))) return;
+      try {
+        const { form } = await apiSend("POST", `/custom-forms/${encodeURIComponent(fm.id)}/archive`, { archived: archiving });
+        forms = forms.map((x) => (x.id === form.id ? form : x));
+        list();
+      } catch (err) {
+        toast("Not changed", friendlyError(err), "error");
+      }
+    }
+  });
+  // The staff box on a filled-in form, as the Education Team completes it.
+  box.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-cstaff-form]");
+    if (!form) return;
+    e.preventDefault();
+    const staff = Object.fromEntries([...form.querySelectorAll("[data-sk]")].map((i) => [i.dataset.sk, i.value]));
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      const { submission } = await apiSend("PATCH", `/custom-form-submissions/${encodeURIComponent(form.dataset.sid)}`, { staff });
+      subs = subs.map((s) => (s.id === submission.id ? submission : s));
+      responses(submission.formId);
+      box.querySelector(`details[data-sid="${CSS.escape(submission.id)}"]`)?.setAttribute("open", "");
+      toast("Saved", "The staff box is up to date.");
+    } catch (err) {
+      toast("Not saved", friendlyError(err), "error");
+      btn.disabled = false;
+    }
+  });
+  list();
+}
+function customRecHtml(f, sub, { canEdit }) {
+  const first = f.sections.flatMap((s) => s.fields).find((x) => x.type === "text");
+  const who = (first && sub.answers?.[first.id]) || "Filled-in form";
+  return `<details class="consent-rec" data-sid="${esc(sub.id)}">
+    <summary><b>${esc(who)}</b><span>${esc(sub.place || "")}</span><span>Filled in ${esc(fmtDay(String(sub.enteredAt || "").slice(0, 10)))} by ${esc(sub.submittedBy)}</span><span class="pill">Version ${sub.version}</span></summary>
+    ${customFilledHtml(f, sub, { canEdit })}
+    <div class="consent-actions"><button type="button" class="btn btn-outline q-small" data-print>Print</button></div>
+  </details>`;
+}
+
 /* ------------------------------------------------------------ Education Team and M&E: the archive */
 
 function recordHtml(r, { canWithdraw }) {
@@ -725,7 +1148,7 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
   el.innerHTML = `<div data-skeleton="list"></div>`;
   let schools = [];
   await Promise.all([loadWording(), apiGet("/schools").then((d) => { schools = d.schools || []; }).catch(() => {})]);
-  const tabs = [["signed", "Signed forms"], ["withdrawals", "Withdrawals"], ...(canEdit ? [["record", "Record a withdrawal"], ["wording", "Form wording"]] : [])];
+  const tabs = [["signed", "Signed forms"], ["withdrawals", "Withdrawals"], ...(canEdit ? [["record", "Record a withdrawal"], ["wording", "Form wording"]] : []), ["created", "Created forms"]];
   el.innerHTML = "";
   const root = el.appendChild(document.createElement("div")); // a fresh element, so opening the page again doesn't add its handlers twice
   root.innerHTML = `
@@ -744,7 +1167,8 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
       ${CONSENT_FORMS.map((f) => `<details class="consent-rec"><summary><b>${esc(f.short)}: page 2</b><span>Information for you, as every signer reads it now</span></summary>${page2Html(worded(f.id))}</details>`).join("")}
     </div>
     <div data-panel="withdrawals" hidden><p class="chart-meta" data-wmeta></p><div data-wlist><div data-skeleton="list"></div></div></div>
-    ${canEdit ? `<div data-panel="record" hidden></div><div data-panel="wording" hidden></div>` : ""}`;
+    ${canEdit ? `<div data-panel="record" hidden></div><div data-panel="wording" hidden></div>` : ""}
+    <div data-panel="created" hidden></div>`;
   const $ = (s) => root.querySelector(s);
   let all = [], withdrawals = [];
   const paint = () => {
@@ -794,6 +1218,7 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
       wireWithdrawal(panel, f, { consents: all, onSaved: async () => { await load(); show("withdrawals"); } });
     }
     if (k === "wording") showWording(CONSENT_FORMS[0].id);
+    if (k === "created") customFormsPanel($('[data-panel="created"]'), { canEdit, schools });
   }
   function showWording(id) {
     const panel = $('[data-panel="wording"]');
