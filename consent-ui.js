@@ -90,8 +90,47 @@ export const CONSENT_FORMS = [
     ],
   },
 ];
-const FORM_BY_ID = Object.fromEntries(CONSENT_FORMS.map((f) => [f.id, f]));
-const formOf = (r) => FORM_BY_ID[r.template] || CONSENT_FORMS[1];
+/** Form 3: a request to withdraw consent, filled in by the person or recorded by HPF staff. */
+export const WITHDRAWAL = {
+  footer: SHARED.footer,
+  id: "media-withdrawal-2027", formNo: "Form 3  ·  2027", short: "Form 3 · Withdrawal", withdrawal: true,
+  title: "Media Consent Withdrawal Form",
+  intro: "Can be filled in by the person withdrawing consent, or by HPF staff on their behalf after a request made in person or by phone.",
+  uses: [
+    { key: "donor_updates", label: "Donor updates", detail: "" },
+    { key: "web_social", label: "Website and social media", detail: "" },
+    { key: "fundraising", label: "Fundraising", detail: "" },
+    { key: "news_media", label: "Newspapers, radio and TV", detail: "" },
+  ],
+  next: [
+    "HPF confirms the identity of the person making the request.",
+    "Within 5 working days of that check, and always within 14 days of the request, HPF stops all new uses and removes the content it controls: website, social media, the Mailchimp archive, Dropbox and the photo library. HPF also asks partners who received it to remove it. Emails already sent, and copies made by others outside HPF’s control, cannot be recalled.",
+    "HPF confirms in writing, by letter or SMS, what has been removed.",
+    "Questions or concerns: Programme Director, Patriciah Muigai, +254 768 262 680. If you are not happy with how HPF handled your request, you can complain to the Office of the Data Protection Commissioner (www.odpc.go.ke).",
+  ],
+};
+const ALL_FORMS = [...CONSENT_FORMS, WITHDRAWAL];
+const FORM_BY_ID = Object.fromEntries(ALL_FORMS.map((f) => [f.id, f]));
+
+/** The wording the Education Team has published (GET /consents/forms): form → version → it.
+    Version 1 of each form is the wording above. */
+let PUBLISHED = {};
+async function loadWording() {
+  try {
+    const { versions } = await apiGet("/consents/forms");
+    PUBLISHED = {};
+    for (const v of versions || []) (PUBLISHED[v.template] ||= {})[v.version] = v;
+  } catch { /* the built-in wording still works */ }
+}
+/** A form as worded in one version: the latest when none is given. */
+function worded(id, version) {
+  const base = FORM_BY_ID[id] || CONSENT_FORMS[1];
+  const published = PUBLISHED[base.id] || {};
+  const v = version ?? Math.max(1, ...Object.keys(published).map(Number));
+  const pub = v > 1 ? published[v] : null;
+  return pub ? { ...base, ...pub.content, version: v } : { ...base, version: 1 };
+}
+const formOf = (r) => worded(r.template, r.templateVersion || 1);
 const AGREES_TEXT = { yes: "Yes", no: "No", under7: "Under 7" };
 const GRADES = ["PP1", "PP2", ...Array.from({ length: 9 }, (_, i) => `Grade ${i + 1}`)];
 const LOGO = "./assets/hpf-logo.png";
@@ -170,7 +209,10 @@ function filledHtml(r) {
     <p class="cf-intro">${esc(f.intro)}</p>
     ${details}
     ${heading(++n, "Where HPF may use them")}
-    <div class="cf-box">${f.uses.map((u) => `<div class="cf-use${agreed.has(u.key) ? "" : " cf-crossed"}"><b>${esc(u.label)}</b>  –  ${esc(u.detail)}${agreed.has(u.key) ? "" : `<span class="sr-only"> (crossed out)</span>`}</div>`).join("")}</div>
+    <div class="cf-box">${f.uses.map((u) => {
+      const gone = (r.usesWithdrawn || []).includes(u.key);
+      return `<div class="cf-use${agreed.has(u.key) ? (gone ? " cf-withdrawn" : "") : " cf-crossed"}"><b>${esc(u.label)}</b>  –  ${esc(u.detail)}${!agreed.has(u.key) ? `<span class="sr-only"> (crossed out)</span>` : gone ? `<span class="cf-gone">withdrawn later (Form 3)</span>` : ""}</div>`;
+    }).join("")}</div>
     ${heading(++n, "Tick the box and sign")}
     <div class="cf-agree"><span class="cf-tick is-ticked" role="img" aria-label="Ticked"></span><span>${esc(f.agree)}</span></div>
     <div class="cf-row cf-signrow">
@@ -272,9 +314,11 @@ function blankHtml(f, { user, schools }) {
 export async function renderConsentCapture(el, { user }) {
   let schools = [];
   try { schools = (await apiGet("/schools")).schools || []; } catch { /* the place can still be written in */ }
+  await loadWording();
+  let myConsents = []; // the signed forms a withdrawal can name
   el.innerHTML = `
     <p class="field-hint" style="margin-top:0">Fill the form in with the person on this device, one form at a time. Each signed form is saved as its own record, and needs a connection to send.</p>
-    <div class="cf-choose" role="group" aria-label="Which consent form">${CONSENT_FORMS.map((f, i) =>
+    <div class="cf-choose" role="group" aria-label="Which consent form">${ALL_FORMS.map((f, i) =>
       `<button type="button" class="btn ${i ? "btn-outline" : "btn-primary"}" data-choose="${esc(f.id)}" aria-pressed="${i ? "false" : "true"}">${esc(f.short)}</button>`).join("")}</div>
     <div data-form-host></div>
     <div class="consent-mine"><h3>Consents you've recorded</h3><div data-mine><div data-skeleton="list"></div></div></div>`;
@@ -289,9 +333,15 @@ export async function renderConsentCapture(el, { user }) {
       b.classList.toggle("btn-primary", on);
       b.classList.toggle("btn-outline", !on);
     }
-    host.innerHTML = `<form class="cf-form" novalidate>${blankHtml(f, { user, schools })}
-      <button type="submit" class="btn btn-primary btn-block cf-save">Save signed consent</button></form>${page2Html(f)}`;
-    wire(f);
+    const w = worded(f.id); // the latest wording: the version this form is filled in on
+    if (w.withdrawal) {
+      host.innerHTML = withdrawalFormHtml(w, { user, schools, consents: myConsents });
+      wireWithdrawal(host, w, { consents: myConsents, onSaved: () => { open(f); el.scrollIntoView({ block: "start" }); loadMine(); } });
+      return;
+    }
+    host.innerHTML = `<form class="cf-form" novalidate>${blankHtml(w, { user, schools })}
+      <button type="submit" class="btn btn-primary btn-block cf-save">Save signed consent</button></form>${page2Html(w)}`;
+    wire(w);
   };
   el.querySelectorAll("[data-choose]").forEach((b) => b.addEventListener("click", async () => {
     const f = FORM_BY_ID[b.dataset.choose];
@@ -357,7 +407,7 @@ export async function renderConsentCapture(el, { user }) {
         name: row.querySelector("[data-kid-name]").value, grade: row.querySelector("[data-kid-grade]").value, agrees: row.querySelector("[data-kid-agrees]").value,
       })).filter((k) => k.name.trim() || k.grade.trim()) : undefined;
       const body = {
-        template: f.id, fullName: $("#cf_name").value, role: $("#cf_role").value, phone: $("#cf_phone").value,
+        template: f.id, templateVersion: f.version, fullName: $("#cf_name").value, role: $("#cf_role").value, phone: $("#cf_phone").value,
         schoolId: school.value || null, place: school.value ? "" : $("#cf_place").value, children,
         checkedBy: f.children ? $("#cf_checked").value : undefined,
         uses: [...form.querySelectorAll('[name="cf_use"]:checked')].map((i) => i.value),
@@ -385,17 +435,272 @@ export async function renderConsentCapture(el, { user }) {
   async function loadMine() {
     const box = el.querySelector("[data-mine]");
     try {
-      const { consents } = await apiGet("/consents");
-      box.innerHTML = consents.length
+      const { consents, withdrawals = [] } = await apiGet("/consents");
+      myConsents = consents;
+      box.innerHTML = (consents.length
         ? `<ul class="consent-mine-list">${consents.map((r) => `<li><b>${esc(whoText(r))}</b> · ${esc(r.role)} · ${esc(r.place)}
             <span class="field-hint">${esc(formOf(r).short)} · signed ${esc(fmtDay(r.signedOn))} · ${esc(usesText(formOf(r), r.uses))} · <span class="pill">${esc(STATUS_TEXT[statusOf(r)])}</span></span></li>`).join("")}</ul>`
-        : emptyState("None yet", "Each form you save appears here.");
+        : emptyState("None yet", "Each form you save appears here."))
+        + (withdrawals.length ? `<h4 class="consent-mine-sub">Withdrawals you've recorded</h4><ul class="consent-mine-list">${withdrawals.map((w) => `<li><b>${esc(w.requesterName)}</b> for ${esc(w.subjectName)} · ${esc(w.place)}
+            <span class="field-hint">Form 3 · received ${esc(fmtDay(w.receivedOn))} · ${esc(w.scope === "all" ? "all uses" : usesText(WITHDRAWAL, w.uses))} · <span class="pill">${esc(wdStatus(w))}</span></span></li>`).join("")}</ul>` : "");
     } catch (err) {
       box.innerHTML = errorState(friendlyError(err), loadMine);
     }
   }
+  await loadMine();
   open(CONSENT_FORMS[0]);
-  loadMine();
+}
+
+/* ------------------------------------------------------------ Form 3: withdrawals */
+
+const KIND_TEXT = { parent: "Parent", guardian: "Guardian", self: "The person themselves (adult)" };
+const CHANNEL_TEXT = { in_person: "in person", phone: "by phone", writing: "in writing" };
+const METHOD_TEXT = { letter: "letter", sms: "SMS" };
+/** Where a withdrawal has got to: the staff box, as the Education Team completes it. */
+const wdStatus = (w) => (w.removalCompletedOn ? "Removal completed" : w.identityVerifiedOn ? "Identity verified" : "Received");
+/** A box to tick, as on paper: ☐, and ☑ once ticked. */
+const choice = (name, value, text, type = "radio") =>
+  `<label class="cf-choice"><input class="sr-only" type="${type}" name="${name}" value="${esc(value)}"><span class="cf-box-glyph" aria-hidden="true"></span>${esc(text)}</label>`;
+const ticked = (on, text) =>
+  `<span class="cf-choice"><span class="cf-box-glyph${on ? " is-ticked" : ""}" aria-hidden="true"></span>${esc(text)}${on ? `<span class="sr-only"> (ticked)</span>` : ""}</span>`;
+
+/** A signature box: drawn with a finger or stylus, or a photo of a thumbprint instead. */
+function signaturePad(root) {
+  const pad = root.querySelector(".cf-pad"), ctx = pad.getContext("2d");
+  const img = root.querySelector(".cf-thumb"), hint = root.querySelector("[data-sign-hint]"), file = root.querySelector("[data-thumb-input]");
+  const HINT = hint.textContent;
+  let drawn = false, thumb = null, last = null;
+  const clear = () => {
+    ctx.fillStyle = "#fff"; // white, so the saved signature reads on any background
+    ctx.fillRect(0, 0, pad.width, pad.height);
+    ctx.lineWidth = 3; ctx.lineCap = "round"; ctx.lineJoin = "round"; ctx.strokeStyle = "#212721";
+    drawn = false;
+  };
+  const reset = () => { thumb = null; clear(); pad.hidden = false; img.hidden = true; file.value = ""; hint.textContent = HINT; };
+  clear();
+  const at = (e) => {
+    const r = pad.getBoundingClientRect();
+    return [(e.clientX - r.left) * (pad.width / r.width), (e.clientY - r.top) * (pad.height / r.height)];
+  };
+  pad.addEventListener("pointerdown", (e) => { pad.setPointerCapture(e.pointerId); last = at(e); e.preventDefault(); });
+  pad.addEventListener("pointermove", (e) => {
+    if (!last) return;
+    const p = at(e);
+    ctx.beginPath(); ctx.moveTo(last[0], last[1]); ctx.lineTo(p[0], p[1]); ctx.stroke();
+    last = p; drawn = true;
+  });
+  for (const t of ["pointerup", "pointercancel"]) pad.addEventListener(t, () => { last = null; });
+  root.querySelector("[data-clear]").addEventListener("click", reset);
+  file.addEventListener("change", async () => {
+    if (!file.files?.[0]) return;
+    try { thumb = await shrink(file.files[0]); } catch (err) { toast("Couldn't use that photo", `${err.message}. Take it again.`, "error"); return; }
+    img.src = thumb; img.hidden = false; pad.hidden = true;
+    hint.textContent = "Thumbprint photo attached. Clear it to sign above the line instead.";
+  });
+  return { value: () => thumb || (drawn ? pad.toDataURL("image/png") : ""), kind: () => (thumb ? "thumbprint" : "drawn"), reset };
+}
+
+/** Form 3 to fill in: by a field officer, or by the Education Team at the office. */
+function withdrawalFormHtml(f, { user, schools, consents = [] }) {
+  const lbl = (id, t) => `<label for="${id}">${esc(t)}</label>`;
+  const open = consents.filter((r) => !r.withdrawnAt);
+  return `<form class="cf-form" novalidate>${sheet(f, `<h2 class="cf-title">${esc(f.title)}</h2>
+    <p class="cf-sub">${esc(f.intro)}</p>
+    ${heading("A", "Who is withdrawing consent")}
+    ${line(lbl("wd_name", "Full name:"), `<input id="wd_name" autocomplete="off" maxlength="200" required>`)}
+    <div class="cf-choices" role="radiogroup" aria-label="Who is withdrawing consent">${Object.entries(KIND_TEXT).map(([k, t]) => choice("wd_kind", k, t)).join("")}</div>
+    <div class="cf-row">${line(lbl("wd_phone", "Phone:"), `<input id="wd_phone" type="tel" inputmode="tel" maxlength="30">`, 5638)}${line(lbl("wd_received", "Date request received:"), `<input id="wd_received" type="date" required>`, 4000)}</div>
+    <div class="cf-choices" role="radiogroup" aria-label="How the request was made"><span>Request made:</span>${Object.entries(CHANNEL_TEXT).map(([k, t]) => choice("wd_channel", k, t)).join("")}</div>
+    ${heading("B", "Whose content")}
+    <div class="cf-row">${line(lbl("wd_subject", "Child’s or adult’s full name:"), `<input id="wd_subject" maxlength="200" required>`, 6638)}${line(lbl("wd_grade", "Grade / class:"), `<input id="wd_grade" maxlength="60" list="wd_grades">`, 3000)}</div>
+    ${line(lbl("wd_school", "School or location:"), `<select id="wd_school"><option value="">Another location (write it below)</option>${schools.map((s) => `<option value="${esc(s.id)}">${esc(s.name)} (${esc(s.code)})</option>`).join("")}</select>`)}
+    <div data-wd-place>${line(lbl("wd_place", "Location:"), `<input id="wd_place" maxlength="200">`)}</div>
+    ${line(lbl("wd_content", "Any content they mentioned (e.g. a post, video or date):"), `<input id="wd_content" maxlength="1000">`)}
+    ${line(lbl("wd_consent", "Their signed consent form, if it is in the portal:"), `<select id="wd_consent"><option value="">Not in the portal, or not sure</option>${open.map((r) => `<option value="${esc(r.id)}">${esc(whoText(r))} · ${esc(formOf(r).short)} · signed ${esc(fmtDay(r.signedOn))}</option>`).join("")}</select>`)}
+    ${heading("C", "What is withdrawn")}
+    <div class="cf-choices">${choice("wd_all", "all", "All uses", "checkbox")}</div>
+    <p class="cf-or">or only these uses:</p>
+    <div class="cf-choices">${f.uses.map((u) => choice("wd_use", u.key, u.label, "checkbox")).join("")}</div>
+    ${heading("D", "What happens next")}
+    ${(f.next || []).map((p) => `<p class="cf-next">${esc(p)}</p>`).join("")}
+    ${heading("E", "Signature")}
+    <div class="cf-row cf-signrow">
+      <div class="cf-sig" style="flex:6638 1 0">
+        <div class="cf-sig-head"><span>Signature or thumbprint of the person withdrawing:</span>
+          <span class="consent-actions"><button type="button" class="btn btn-ghost q-small" data-clear>Clear</button>
+          <label class="btn btn-outline q-small" for="wd_thumb">Thumbprint photo</label></span></div>
+        <canvas class="cf-pad" width="600" height="200" role="img" aria-label="Signature box: sign with a finger or stylus"></canvas>
+        <input id="wd_thumb" data-thumb-input type="file" accept="image/*" capture="environment" hidden>
+        <img class="cf-thumb" alt="Thumbprint photo" hidden>
+        <p class="cf-hint" data-sign-hint>Sign with a finger or stylus above the line. A written request needs it; one made in person or by phone can be recorded by you instead.</p>
+      </div>
+      ${line(lbl("wd_signed", "Date:"), `<input id="wd_signed" type="date">`, 3000)}
+    </div>
+    <p class="cf-or">or, if the request was made in person or by phone:</p>
+    <div class="cf-row">${line("<span>Recorded by (HPF staff name and signature):</span>", said(user?.fullName || "you, when it's saved"), 6638)}${line("<span>Date:</span>", said(fmtDay(today())), 3000)}</div>
+    <div class="cf-box cf-staff"><b class="cf-staff-title">For HPF staff</b>
+      <p class="cf-hint">The Education Team completes this in the consent archive as the removal goes ahead: identity verified, content found, removal completed, confirmation sent, consent database updated.</p></div>
+    <datalist id="wd_grades">${GRADES.map((g) => `<option>${g}</option>`).join("")}</datalist>`, "page 1")}
+    <button type="submit" class="btn btn-primary btn-block cf-save">Save withdrawal request</button></form>`;
+}
+
+function wireWithdrawal(root, f, { consents = [], onSaved }) {
+  const $ = (s) => root.querySelector(s);
+  const form = $("form"), sig = signaturePad(root);
+  const school = $("#wd_school"), placeField = $("[data-wd-place]");
+  school.addEventListener("change", () => { placeField.hidden = !!school.value; });
+  const all = $('[name="wd_all"]'), uses = [...root.querySelectorAll('[name="wd_use"]')];
+  all.addEventListener("change", () => { if (all.checked) uses.forEach((u) => { u.checked = false; }); });
+  uses.forEach((u) => u.addEventListener("change", () => { if (u.checked) all.checked = false; }));
+  for (const id of ["#wd_received", "#wd_signed"]) { $(id).value = today(); $(id).max = today(); }
+  // Naming their signed form fills in what it already says.
+  $("#wd_consent").addEventListener("change", (e) => {
+    const r = consents.find((x) => x.id === e.target.value);
+    if (!r) return;
+    if (!$("#wd_name").value) $("#wd_name").value = r.fullName;
+    if (!$("#wd_subject").value) $("#wd_subject").value = r.children?.[0]?.name || r.fullName;
+    if (!$("#wd_grade").value && r.children?.[0]?.grade) $("#wd_grade").value = r.children[0].grade;
+    if (r.schoolId && [...school.options].some((o) => o.value === r.schoolId)) { school.value = r.schoolId; placeField.hidden = true; }
+    else if (!$("#wd_place").value) $("#wd_place").value = r.place;
+    if (!formOf(r).children) { const self = root.querySelector('[name="wd_kind"][value="self"]'); if (self) self.checked = true; }
+  });
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+    const picked = (n) => root.querySelector(`[name="${n}"]:checked`)?.value || "";
+    const signature = sig.value();
+    const body = {
+      templateVersion: f.version, requesterName: $("#wd_name").value, requesterKind: picked("wd_kind"), phone: $("#wd_phone").value,
+      receivedOn: $("#wd_received").value, channel: picked("wd_channel"), subjectName: $("#wd_subject").value, subjectGrade: $("#wd_grade").value,
+      schoolId: school.value || null, place: school.value ? "" : $("#wd_place").value, contentMentioned: $("#wd_content").value,
+      consentId: $("#wd_consent").value || null, scope: all.checked ? "all" : "some", uses: uses.filter((u) => u.checked).map((u) => u.value),
+      signature: signature || undefined, signatureKind: sig.kind(), signedOn: signature ? $("#wd_signed").value : undefined,
+    };
+    if (!body.requesterKind) { toast("Who is withdrawing?", "Tick parent, guardian or the person themselves.", "error"); return; }
+    if (!body.channel) { toast("How was the request made?", "Tick in person, by phone or in writing.", "error"); return; }
+    if (!all.checked && !body.uses.length) { toast("What is withdrawn?", "Tick all uses, or the uses being withdrawn.", "error"); return; }
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      const { withdrawal } = await apiSend("POST", "/consent-withdrawals", body);
+      toast("Withdrawal recorded", `${body.requesterName.trim()}'s request is in the consent archive.${body.consentId ? " Their signed form is marked." : ""}`);
+      onSaved?.(withdrawal);
+    } catch (err) {
+      toast("Not saved", friendlyError(err), "error");
+      btn.disabled = false;
+    }
+  });
+}
+
+/** The staff box, as the Education Team completes it. */
+function staffFormHtml(w) {
+  const id = (k) => `s_${w.id}_${k}`;
+  const inp = (k, label, type, grow) => line(`<label for="${id(k)}">${esc(label)}</label>`,
+    `<input id="${id(k)}" data-k="${k}" type="${type}" value="${esc(w[k] || "")}"${type === "date" ? ` max="${today()}"` : ' maxlength="120"'}>`, grow);
+  return `<form data-staff-form data-wid="${esc(w.id)}">
+    <div class="cf-row">${inp("identityVerifiedBy", "Identity verified by:", "text", 5900)}${inp("identityVerifiedOn", "Date:", "date", 3300)}</div>
+    ${line(`<label for="${id("contentFound")}">Content found (posts, files, updates):</label>`, `<textarea id="${id("contentFound")}" data-k="contentFound" rows="2" maxlength="2000">${esc(w.contentFound || "")}</textarea>`)}
+    <div class="cf-row">${inp("removalCompletedOn", "Removal completed on:", "date", 4600)}${inp("confirmationSentOn", "Confirmation sent on:", "date", 2800)}
+      ${line(`<label for="${id("confirmationMethod")}">by (letter / SMS):</label>`, `<select id="${id("confirmationMethod")}" data-k="confirmationMethod"><option value=""></option>${Object.entries(METHOD_TEXT).map(([k, t]) => `<option value="${k}"${w.confirmationMethod === k ? " selected" : ""}>${t}</option>`).join("")}</select>`, 1800)}</div>
+    <div class="cf-row">${inp("databaseUpdatedBy", "Consent database updated by:", "text", 4600)}${inp("representative", "HPF representative signature:", "text", 4600)}</div>
+    <div class="consent-actions"><button type="submit" class="btn btn-primary q-small">Save the staff box</button>${w.updatedAt ? `<span class="cf-hint">Last saved by ${esc(w.updatedBy || "")}, ${esc(fmtDay(String(w.updatedAt).slice(0, 10)))}</span>` : ""}</div>
+  </form>`;
+}
+
+/** Form 3 as recorded: the request, and the staff box so far. */
+function withdrawalFilledHtml(w, { canEdit = false } = {}) {
+  const f = worded(WITHDRAWAL.id, w.templateVersion || 1);
+  const lbl = (t) => `<span>${esc(t)}</span>`;
+  const sig = w.signatureUrl
+    ? `<img class="cf-sigimg" src="${esc(w.signatureUrl)}" alt="${esc(w.requesterName)}'s ${w.signatureKind === "thumbprint" ? "thumbprint" : "signature"}" loading="lazy">`
+    : `<p class="cf-hint">${w.signatureKind ? "The signature couldn't be loaded just now." : "Not signed: recorded by HPF staff."}</p>`;
+  const staff = canEdit ? staffFormHtml(w) : `
+    <div class="cf-row">${line(lbl("Identity verified by:"), said(w.identityVerifiedBy), 5900)}${line(lbl("Date:"), said(fmtDay(w.identityVerifiedOn)), 3300)}</div>
+    ${line(lbl("Content found (posts, files, updates):"), said(w.contentFound))}
+    <div class="cf-row">${line(lbl("Removal completed on:"), said(fmtDay(w.removalCompletedOn)), 4600)}${line(lbl("Confirmation sent on (letter / SMS):"), said([fmtDay(w.confirmationSentOn), METHOD_TEXT[w.confirmationMethod] || ""].filter(Boolean).join(" · ")), 4600)}</div>
+    <div class="cf-row">${line(lbl("Consent database updated by:"), said(w.databaseUpdatedBy), 4600)}${line(lbl("HPF representative signature:"), said(w.representative), 4600)}</div>`;
+  const signed = !!w.signatureKind;
+  return sheet(f, `<h2 class="cf-title">${esc(f.title)}</h2>
+    <p class="cf-sub">${esc(f.intro)}</p>
+    ${heading("A", "Who is withdrawing consent")}
+    ${line(lbl("Full name:"), said(w.requesterName))}
+    <div class="cf-choices">${Object.entries(KIND_TEXT).map(([k, t]) => ticked(w.requesterKind === k, t)).join("")}</div>
+    <div class="cf-row">${line(lbl("Phone:"), said(w.phone), 5638)}${line(lbl("Date request received:"), said(fmtDay(w.receivedOn)), 4000)}</div>
+    <div class="cf-choices"><span>Request made:</span>${Object.entries(CHANNEL_TEXT).map(([k, t]) => ticked(w.channel === k, t)).join("")}</div>
+    ${heading("B", "Whose content")}
+    <div class="cf-row">${line(lbl("Child’s or adult’s full name:"), said(w.subjectName), 6638)}${line(lbl("Grade / class:"), said(w.subjectGrade), 3000)}</div>
+    ${line(lbl("School or location:"), said(`${w.place}${w.county ? ` · ${w.county} County` : ""}`))}
+    ${line(lbl("Any content they mentioned (e.g. a post, video or date):"), said(w.contentMentioned))}
+    ${heading("C", "What is withdrawn")}
+    <div class="cf-choices">${ticked(w.scope === "all", "All uses")}</div>
+    <p class="cf-or">or only these uses:</p>
+    <div class="cf-choices">${f.uses.map((u) => ticked(w.scope === "some" && (w.uses || []).includes(u.key), u.label)).join("")}</div>
+    ${heading("D", "What happens next")}
+    ${(f.next || []).map((p) => `<p class="cf-next">${esc(p)}</p>`).join("")}
+    ${heading("E", "Signature")}
+    <div class="cf-row cf-signrow">
+      <div class="cf-sig" style="flex:6638 1 0"><div class="cf-sig-head"><span>Signature or thumbprint of the person withdrawing:</span></div>${sig}</div>
+      ${line(lbl("Date:"), said(fmtDay(w.signedOn)), 3000)}</div>
+    <p class="cf-or">or, if the request was made in person or by phone:</p>
+    <div class="cf-row">${line(lbl("Recorded by (HPF staff name and signature):"), said(signed ? "" : w.recordedBy), 6638)}${line(lbl("Date:"), said(signed ? "" : fmtDay(String(w.enteredAt || "").slice(0, 10))), 3000)}</div>
+    <div class="cf-box cf-staff"><b class="cf-staff-title">For HPF staff</b>${staff}</div>`, "page 1");
+}
+
+function withdrawalRecHtml(w, { canEdit }) {
+  return `<details class="consent-rec" data-wid="${esc(w.id)}">
+    <summary><b>${esc(w.requesterName)}</b><span>for ${esc(w.subjectName)}</span><span>${esc(w.scope === "all" ? "All uses" : usesText(WITHDRAWAL, w.uses))}</span><span>Received ${esc(fmtDay(w.receivedOn))}</span><span class="pill">${esc(wdStatus(w))}</span></summary>
+    ${withdrawalFilledHtml(w, { canEdit })}
+    <div class="consent-actions"><button type="button" class="btn btn-outline q-small" data-print>Print</button></div>
+  </details>`;
+}
+
+/* ------------------------------------------------------------ the forms' wording (Education Team) */
+
+const WORDING_FIELDS = {
+  consent: [["title", "Title", 1], ["forWhom", "Who it is for", 2], ["instructions", "The line under the title", 2], ["intro", "Opening words", 3],
+    ["agree", "What they agree to (beside the tick box)", 4], ["infoTitle", "Page 2 title", 1], ["infoIntro", "Page 2 opening line", 2],
+    ["contact", "Contact line (end of page 2)", 2], ["footer", "Footer", 2]],
+  withdrawal: [["title", "Title", 1], ["intro", "Opening words", 3], ["footer", "Footer", 2]],
+};
+const rowHtml = (kind, h = "", t = "") => (kind === "info"
+  ? `<div class="cf-erow" data-row><input data-h value="${esc(h)}" aria-label="Heading" maxlength="200"><textarea data-t rows="3" aria-label="Text" maxlength="2000">${esc(t)}</textarea><button type="button" class="btn btn-ghost q-small" data-remove>Remove</button></div>`
+  : `<div class="cf-erow cf-erow-1" data-row><textarea data-t rows="3" aria-label="Paragraph" maxlength="2000">${esc(h)}</textarea><button type="button" class="btn btn-ghost q-small" data-remove>Remove</button></div>`);
+
+function wordingEditorHtml(id) {
+  const f = worded(id), wd = !!f.withdrawal;
+  const versions = Object.values(PUBLISHED[id] || {}).sort((a, b) => b.version - a.version);
+  const area = ([k, label, rows]) => `<div class="field"><label for="we_${k}">${esc(label)}</label><textarea id="we_${k}" data-w="${k}" rows="${rows}" maxlength="2000">${esc(f[k] || "")}</textarea></div>`;
+  const rows = wd ? (f.next || []).map((p) => [p]) : (f.info || []);
+  return `
+    <div class="field"><label for="we_form">Form</label><select id="we_form">${ALL_FORMS.map((x) => `<option value="${esc(x.id)}"${x.id === id ? " selected" : ""}>${esc(x.short)}</option>`).join("")}</select></div>
+    <p class="field-hint">In use now: version ${f.version}${versions[0] ? `, published ${esc(fmtDay(String(versions[0].publishedAt).slice(0, 10)))} by ${esc(versions[0].publishedBy)}` : ", the wording built into the portal"}. Publishing makes a new version: forms filled in from then on use it, and forms already signed keep the words they were signed on. The boxes people fill in, the four uses and how long consent lasts stay as they are.</p>
+    <form class="cf-editor" data-wording="${esc(id)}">
+      ${WORDING_FIELDS[wd ? "withdrawal" : "consent"].map(area).join("")}
+      <fieldset class="cf-fieldset"><legend>The uses</legend>${f.uses.map((u) => `<div class="cf-row">
+        <div class="field" style="flex:1 1 12rem"><label for="we_u_${u.key}">Use</label><input id="we_u_${u.key}" data-use="${u.key}" data-part="label" value="${esc(u.label)}" maxlength="120"></div>
+        ${wd ? "" : `<div class="field" style="flex:2 1 16rem"><label for="we_d_${u.key}">What it means</label><input id="we_d_${u.key}" data-use="${u.key}" data-part="detail" value="${esc(u.detail)}" maxlength="300"></div>`}</div>`).join("")}</fieldset>
+      <fieldset class="cf-fieldset" data-rows="${wd ? "next" : "info"}"><legend>${wd ? "D · What happens next: one paragraph each" : "Page 2: a heading and its text, one row each"}</legend>
+        <div data-row-list>${rows.map(([h, t]) => rowHtml(wd ? "next" : "info", h, t)).join("")}</div>
+        <button type="button" class="btn btn-outline q-small" data-add>Add a row</button></fieldset>
+      <div class="consent-actions"><button type="button" class="btn btn-outline" data-preview>Preview</button><button type="submit" class="btn btn-primary">Publish as version ${f.version + 1}</button></div>
+    </form>
+    <div class="cf-preview" data-preview-host inert></div>
+    <h4 class="consent-mine-sub">Versions</h4>
+    <ul class="consent-mine-list">${versions.map((v) => `<li><b>Version ${v.version}</b><span class="field-hint">Published ${esc(fmtDay(String(v.publishedAt).slice(0, 10)))} by ${esc(v.publishedBy)}</span></li>`).join("")}
+      <li><b>Version 1</b><span class="field-hint">The wording built into the portal</span></li></ul>`;
+}
+/** The words as edited, ready to publish. */
+function readEditor(form, id) {
+  const content = {};
+  form.querySelectorAll("[data-w]").forEach((t) => { content[t.dataset.w] = t.value; });
+  content.uses = FORM_BY_ID[id].uses.map((u) => ({
+    key: u.key,
+    label: form.querySelector(`[data-use="${u.key}"][data-part="label"]`)?.value || "",
+    detail: form.querySelector(`[data-use="${u.key}"][data-part="detail"]`)?.value || "",
+  }));
+  const rows = [...form.querySelectorAll("[data-row-list] [data-row]")];
+  if (FORM_BY_ID[id].withdrawal) content.next = rows.map((r) => r.querySelector("[data-t]").value);
+  else content.info = rows.map((r) => [r.querySelector("[data-h]").value, r.querySelector("[data-t]").value]);
+  return content;
 }
 
 /* ------------------------------------------------------------ Education Team and M&E: the archive */
@@ -407,6 +712,7 @@ function recordHtml(r, { canWithdraw }) {
   return `<details class="consent-rec" data-id="${esc(r.id)}">
     <summary><b>${esc(whoText(r))}</b><span>${esc(formOf(r).short)}</span><span>${esc(r.role)} · ${esc(r.place)}</span><span>Signed ${esc(fmtDay(r.signedOn))}</span><span class="pill">${esc(STATUS_TEXT[st])}</span></summary>
     ${withdrawn}
+    ${(r.usesWithdrawn || []).length && !r.withdrawnAt ? `<div class="alert alert-info"><div><b>Some uses withdrawn</b>${esc(usesText(formOf(r), r.usesWithdrawn))}, by a Form 3 withdrawal.</div></div>` : ""}
     ${filledHtml(r)}
     <div class="consent-actions"><button type="button" class="btn btn-outline q-small" data-print>Print</button>
       ${canWithdraw && !r.withdrawnAt ? `<button type="button" class="btn btn-ghost q-small" data-withdraw>Record a withdrawal</button>` : ""}</div>
@@ -414,20 +720,33 @@ function recordHtml(r, { canWithdraw }) {
 }
 
 export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
-  el.innerHTML = `
-    <p class="field-hint" style="margin-top:0">Every signed media consent form recorded by field officers, as they filled it in, with its signature. Field officers fill them in under Surveys &amp; forms → Consent forms.</p>
-    <div class="consent-filters">
-      <div class="field"><label for="cn_q">Search</label><input id="cn_q" type="search" placeholder="Name, child, school or place…"></div>
-      <div class="field"><label for="cn_form">Form</label><select id="cn_form"><option value="">Both forms</option>${CONSENT_FORMS.map((f) => `<option value="${esc(f.id)}">${esc(f.short)}</option>`).join("")}</select></div>
-      <div class="field"><label for="cn_show">Show</label><select id="cn_show">
-        <option value="current">In force</option><option value="expiring">Expiring within 6 months</option>
-        <option value="expired">Expired</option><option value="withdrawn">Withdrawn</option><option value="">All</option></select></div>
+  // The Education Team (forms.manage) records withdrawals, completes them and edits the forms' wording.
+  const canEdit = canWithdraw;
+  el.innerHTML = `<div data-skeleton="list"></div>`;
+  let schools = [];
+  await Promise.all([loadWording(), apiGet("/schools").then((d) => { schools = d.schools || []; }).catch(() => {})]);
+  const tabs = [["signed", "Signed forms"], ["withdrawals", "Withdrawals"], ...(canEdit ? [["record", "Record a withdrawal"], ["wording", "Form wording"]] : [])];
+  el.innerHTML = "";
+  const root = el.appendChild(document.createElement("div")); // a fresh element, so opening the page again doesn't add its handlers twice
+  root.innerHTML = `
+    <p class="field-hint" style="margin-top:0">Every signed media consent form and withdrawal recorded in the portal, as it was filled in. Field officers fill them in under Surveys &amp; forms → Consent forms.</p>
+    <div class="cf-choose" role="tablist" aria-label="Consent forms">${tabs.map(([k, t], i) => `<button type="button" role="tab" class="btn ${i ? "btn-outline" : "btn-primary"}" aria-selected="${i ? "false" : "true"}" data-tab="${k}">${esc(t)}</button>`).join("")}</div>
+    <div data-panel="signed">
+      <div class="consent-filters">
+        <div class="field"><label for="cn_q">Search</label><input id="cn_q" type="search" placeholder="Name, child, school or place…"></div>
+        <div class="field"><label for="cn_form">Form</label><select id="cn_form"><option value="">Both forms</option>${CONSENT_FORMS.map((f) => `<option value="${esc(f.id)}">${esc(f.short)}</option>`).join("")}</select></div>
+        <div class="field"><label for="cn_show">Show</label><select id="cn_show">
+          <option value="current">In force</option><option value="expiring">Expiring within 6 months</option>
+          <option value="expired">Expired</option><option value="withdrawn">Withdrawn</option><option value="">All</option></select></div>
+      </div>
+      <p class="chart-meta" data-meta></p>
+      <div data-list><div data-skeleton="list"></div></div>
+      ${CONSENT_FORMS.map((f) => `<details class="consent-rec"><summary><b>${esc(f.short)}: page 2</b><span>Information for you, as every signer reads it now</span></summary>${page2Html(worded(f.id))}</details>`).join("")}
     </div>
-    <p class="chart-meta" data-meta></p>
-    <div data-list><div data-skeleton="list"></div></div>
-    ${CONSENT_FORMS.map((f) => `<details class="consent-rec"><summary><b>${esc(f.short)}: page 2</b><span>Information for you, as every signer reads it</span></summary>${page2Html(f)}</details>`).join("")}`;
-  const $ = (s) => el.querySelector(s);
-  let all = [];
+    <div data-panel="withdrawals" hidden><p class="chart-meta" data-wmeta></p><div data-wlist><div data-skeleton="list"></div></div></div>
+    ${canEdit ? `<div data-panel="record" hidden></div><div data-panel="wording" hidden></div>` : ""}`;
+  const $ = (s) => root.querySelector(s);
+  let all = [], withdrawals = [];
   const paint = () => {
     const q = $("#cn_q").value.trim().toLowerCase(), show = $("#cn_show").value, which = $("#cn_form").value;
     const mine = all.filter((r) => !which || r.template === which);
@@ -444,18 +763,74 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
     $("[data-list]").innerHTML = rows.length ? rows.map((r) => recordHtml(r, { canWithdraw })).join("")
       : emptyState(mine.length ? "Nothing matches" : "No signed forms yet", mine.length ? "Try another search, or show all." : "Forms field officers record appear here.");
   };
+  const paintWithdrawals = () => {
+    const done = withdrawals.filter((w) => w.removalCompletedOn).length;
+    $("[data-wmeta]").textContent = `${withdrawals.length} withdrawal${withdrawals.length === 1 ? "" : "s"} · ${done} removal${done === 1 ? "" : "s"} completed · ${withdrawals.length - done} still to finish`;
+    $("[data-wlist]").innerHTML = withdrawals.length ? withdrawals.map((w) => withdrawalRecHtml(w, { canEdit })).join("")
+      : emptyState("No withdrawals yet", "Form 3 requests recorded by field officers or the Education Team appear here.");
+  };
   async function load() {
     try {
-      all = (await apiGet("/consents")).consents || [];
+      const d = await apiGet("/consents");
+      all = d.consents || [];
+      withdrawals = d.withdrawals || [];
       paint();
+      paintWithdrawals();
     } catch (err) {
       $("[data-list]").innerHTML = errorState(friendlyError(err), load);
     }
   }
+  function show(k) {
+    for (const b of root.querySelectorAll("[data-tab]")) {
+      const on = b.dataset.tab === k;
+      b.setAttribute("aria-selected", String(on));
+      b.classList.toggle("btn-primary", on);
+      b.classList.toggle("btn-outline", !on);
+    }
+    for (const p of root.querySelectorAll("[data-panel]")) p.hidden = p.dataset.panel !== k;
+    if (k === "record") {
+      const panel = $('[data-panel="record"]'), f = worded(WITHDRAWAL.id);
+      panel.innerHTML = withdrawalFormHtml(f, { user: null, schools, consents: all });
+      wireWithdrawal(panel, f, { consents: all, onSaved: async () => { await load(); show("withdrawals"); } });
+    }
+    if (k === "wording") showWording(CONSENT_FORMS[0].id);
+  }
+  function showWording(id) {
+    const panel = $('[data-panel="wording"]');
+    panel.innerHTML = wordingEditorHtml(id);
+    const form = panel.querySelector("form");
+    panel.querySelector("#we_form").addEventListener("change", (e) => showWording(e.target.value));
+    form.addEventListener("click", (e) => {
+      if (e.target.closest("[data-remove]")) e.target.closest("[data-row]").remove();
+      const add = e.target.closest("[data-add]");
+      if (add) add.closest("[data-rows]").querySelector("[data-row-list]").insertAdjacentHTML("beforeend", rowHtml(add.closest("[data-rows]").dataset.rows));
+      if (e.target.closest("[data-preview]")) {
+        const draft = { ...FORM_BY_ID[id], ...readEditor(form, id), version: worded(id).version + 1 };
+        panel.querySelector("[data-preview-host]").innerHTML = draft.withdrawal
+          ? withdrawalFormHtml(draft, { user: null, schools: [] })
+          : blankHtml(draft, { user: null, schools: [] }) + page2Html(draft);
+      }
+    });
+    form.addEventListener("submit", async (e) => {
+      e.preventDefault();
+      const btn = form.querySelector('[type="submit"]');
+      btn.disabled = true;
+      try {
+        const { version } = await apiSend("POST", `/consents/forms/${encodeURIComponent(id)}`, readEditor(form, id));
+        (PUBLISHED[id] ||= {})[version.version] = version;
+        toast(`Version ${version.version} published`, "Forms filled in from now on use it. Forms already signed keep the words they were signed on.");
+        showWording(id);
+      } catch (err) {
+        toast("Not published", friendlyError(err), "error");
+        btn.disabled = false;
+      }
+    });
+  }
+  root.querySelectorAll("[data-tab]").forEach((b) => b.addEventListener("click", () => show(b.dataset.tab)));
   $("#cn_q").addEventListener("input", paint);
   $("#cn_show").addEventListener("change", paint);
   $("#cn_form").addEventListener("change", paint);
-  el.addEventListener("click", async (e) => {
+  root.addEventListener("click", async (e) => {
     const rec = e.target.closest(".consent-rec");
     if (!rec) return;
     const r = all.find((x) => x.id === rec.dataset.id);
@@ -471,7 +846,7 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
     if (e.target.closest("[data-withdraw]") && r) {
       const ok = await confirmDialog({
         title: `Record that ${r.fullName} withdrew consent?`,
-        body: "HPF stops new uses and removes what it controls within 14 days. The signed form stays in the archive, marked withdrawn.",
+        body: "HPF stops new uses and removes what it controls within 14 days. The signed form stays in the archive, marked withdrawn. To record the request itself, use Record a withdrawal (Form 3).",
         confirmLabel: "Record withdrawal", danger: true,
       });
       if (!ok) return;
@@ -483,6 +858,25 @@ export async function renderConsentArchive(el, { canWithdraw = false } = {}) {
       } catch (err) {
         toast("Not recorded", friendlyError(err), "error");
       }
+    }
+  });
+  // The staff box on a withdrawal, as the Education Team completes it.
+  root.addEventListener("submit", async (e) => {
+    const form = e.target.closest("[data-staff-form]");
+    if (!form) return;
+    e.preventDefault();
+    const body = Object.fromEntries([...form.querySelectorAll("[data-k]")].map((i) => [i.dataset.k, i.value]));
+    const btn = form.querySelector('[type="submit"]');
+    btn.disabled = true;
+    try {
+      const { withdrawal } = await apiSend("PATCH", `/consent-withdrawals/${encodeURIComponent(form.dataset.wid)}`, body);
+      withdrawals = withdrawals.map((w) => (w.id === withdrawal.id ? withdrawal : w));
+      paintWithdrawals();
+      root.querySelector(`details[data-wid="${CSS.escape(withdrawal.id)}"]`)?.setAttribute("open", "");
+      toast("Saved", "The staff box is up to date.");
+    } catch (err) {
+      toast("Not saved", friendlyError(err), "error");
+      btn.disabled = false;
     }
   });
   load();
