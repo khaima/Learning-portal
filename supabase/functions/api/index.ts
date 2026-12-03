@@ -8725,6 +8725,25 @@ async function loadManagedAccount(c: any): Promise<Record<string, any> | Respons
   return target;
 }
 
+/* A field officer's schools can be set by whoever manages their account, or
+   by the Education Team (field_officers.assign, 3 December 2026) — for
+   field officers only, never for anyone else's data scope. */
+// deno-lint-ignore no-explicit-any
+function mayPlaceOfficer(c: any, target: { id: string; role: string }): boolean {
+  const actor = c.get("actor");
+  if (actorCan(c, "users.placement.assign") && canManageAccount(actor, target)) return true;
+  return target.role === "field_officer" && target.id !== actor.id && actorCan(c, "field_officers.assign");
+}
+// deno-lint-ignore no-explicit-any
+async function loadScopeTarget(c: any): Promise<Record<string, any> | Response> {
+  const { data: target } = await admin.from("profiles").select("*").eq("id", c.req.param("id")).maybeSingle();
+  if (!target || !inScope(c, target.school_id, target.county)) return c.json({ error: "User not found" }, 404);
+  if (!mayPlaceOfficer(c, target as { id: string; role: string })) {
+    return c.json({ error: actorCan(c, "users.placement.assign") ? "You can't change this account — it's your own, or at or above your level." : "You can only set the schools of field officers." }, 403);
+  }
+  return target;
+}
+
 /** True when removing this account's Super Admin role or active status
     would leave nobody able to administer the portal. */
 async function isLastActiveSuperAdmin(target: Record<string, unknown>) {
@@ -9684,7 +9703,7 @@ app.get("/schools/:id/profile", requirePermission("schools.profile.view"), async
   const activeStaff = (staff ?? []).filter((p) => (p.status ?? "active") === "active");
   const enrolled = (learners ?? []).filter((l) => (l.enrollment_status ?? ACTIVE) === ACTIVE);
   const yearClasses = (classes ?? []).filter((k) => !k.archived_at && k.academic_year_id === cal.yearId);
-  const supporters = (support ?? []).filter((r) => r.school_id === school.id || (r.county && String(r.county).toLowerCase() === String(school.county).toLowerCase()))
+  const supporters = (support ?? []).filter((r) => r.scope_type === "all" || r.school_id === school.id || (r.county && String(r.county).toLowerCase() === String(school.county).toLowerCase()))
     .map((r) => r.profile_id);
   const officerIds = [...new Set([...supporters, ...(visits ?? []).map((v) => v.officer_id)].filter(Boolean))];
   const officers = officerIds.length ? await selectIn("profiles", "id", officerIds, "id, full_name, role") : [];
@@ -9758,16 +9777,21 @@ app.get("/users/:id/access", requirePermission("users.view"), async (c) => {
 /* Set the counties / schools an account's data is limited to. The list
    sent replaces the open assignments: what's gone is ended (kept, with who
    and when), what's new is added; every change is in the audit log. */
-app.put("/users/:id/scope", requirePermission("users.placement.assign"), async (c) => {
-  const target = await loadManagedAccount(c);
+app.put("/users/:id/scope", requirePermission("users.placement.assign", "field_officers.assign"), async (c) => {
+  const target = await loadScopeTarget(c);
   if (target instanceof Response) return target;
   if (!(ASSIGNABLE_ROLES as readonly string[]).includes(target.role)) {
     return c.json({ error: "This role's data comes from their school or classes, not from assignments." }, 400);
   }
   const b = await c.req.json().catch(() => ({}));
+  // "All schools": a field officer only, given by someone who sees every school.
+  const wantAll = b.all === true;
+  if (wantAll && target.role !== "field_officer") return c.json({ error: "Only a field officer can be given all schools" }, 400);
+  if (wantAll && !scopeOf(c).global) return c.json({ error: "Only someone who sees every school can give all schools" }, 403);
   const wantCounties = [...new Set((Array.isArray(b.counties) ? b.counties : []).map((x: unknown) => String(x).trim()).filter(Boolean))] as string[];
   const wantSchools = [...new Set((Array.isArray(b.schoolIds) ? b.schoolIds : []).map((x: unknown) => String(x).trim()).filter(Boolean))] as string[];
   if (wantCounties.length + wantSchools.length > 200) return c.json({ error: "That's too many at once" }, 400);
+  if (wantAll && (wantCounties.length || wantSchools.length)) return c.json({ error: "All schools already includes every county and school" }, 400);
   const known = new Set((await loadCounties()).map((x) => x.name));
   if (wantCounties.some((x) => !known.has(x))) return c.json({ error: "One of those counties isn't on the list" }, 400);
   const schoolRows = wantSchools.length ? await selectIn("schools", "id", wantSchools, "id, name, county") : [];
@@ -9779,13 +9803,13 @@ app.put("/users/:id/scope", requirePermission("users.placement.assign"), async (
     if (wantCounties.some((x) => !sc.counties.has(x.toLowerCase())) || wantSchools.some((x) => !sc.schoolIds.has(x))) {
       return c.json({ error: "You can only assign counties and schools in your own area" }, 403);
     }
-    if (!wantCounties.length && !wantSchools.length && target.role !== "field_officer") {
+    if (!wantAll && !wantCounties.length && !wantSchools.length && target.role !== "field_officer") {
       return c.json({ error: "Removing every assignment would let them see every county — ask a Super Admin" }, 403);
     }
   }
   const { data: openRows } = await admin.from("staff_scopes").select("*").eq("profile_id", target.id).is("ended_at", null);
-  const keyOf = (r: { scope_type: string; county?: string | null; school_id?: string | null }) => `${r.scope_type}:${r.county ?? r.school_id}`;
-  const wanted = new Set([...wantCounties.map((x) => `county:${x}`), ...wantSchools.map((x) => `school:${x}`)]);
+  const keyOf = (r: { scope_type: string; county?: string | null; school_id?: string | null }) => r.scope_type === "all" ? "all:" : `${r.scope_type}:${r.county ?? r.school_id}`;
+  const wanted = new Set(wantAll ? ["all:"] : [...wantCounties.map((x) => `county:${x}`), ...wantSchools.map((x) => `school:${x}`)]);
   const toEnd = (openRows ?? []).filter((r) => !wanted.has(keyOf(r)));
   const have = new Set((openRows ?? []).map(keyOf));
   const toAdd = [...wanted].filter((k) => !have.has(k));
@@ -9804,9 +9828,9 @@ app.put("/users/:id/scope", requirePermission("users.placement.assign"), async (
     if (error) return c.json({ error: isUniqueViolation(error) ? "That assignment already exists" : error.message }, 400);
   }
   if (toEnd.length || toAdd.length) {
-    const label = (k: string) => k.startsWith("county:") ? `${k.slice(7)} County` : schoolRows.find((s) => s.id === k.slice(7))?.name ?? k.slice(7);
+    const label = (k: string) => k === "all:" ? "All schools" : k.startsWith("county:") ? `${k.slice(7)} County` : schoolRows.find((s) => s.id === k.slice(7))?.name ?? k.slice(7);
     await audit(c, "scope.changed", "profile", target.id, {
-      added: toAdd.map(label), removed: toEnd.map((r) => (r.county ? `${r.county} County` : r.school_id)),
+      added: toAdd.map(label), removed: toEnd.map((r) => (r.scope_type === "all" ? "All schools" : r.county ? `${r.county} County` : r.school_id)),
     });
   }
   const { data: rows } = await admin.from("staff_scopes").select("*").eq("profile_id", target.id).is("ended_at", null);
@@ -9820,7 +9844,7 @@ app.put("/users/:id/scope", requirePermission("users.placement.assign"), async (
    their visits this term), and each school in the caller's area with the
    officers who cover it — by name, or through its county. Assigning and
    removing go through PUT /users/:id/scope (ended, never deleted; audited). */
-app.get("/field-officers", requirePermission("users.placement.assign"), async (c) => {
+app.get("/field-officers", requirePermission("users.placement.assign", "field_officers.assign"), async (c) => {
   const actor = c.get("actor");
   const cal = await currentCalendar();
   const [{ data: people }, { data: rows }, { data: allSchools }, { data: reports }, { data: term }] = await Promise.all([
@@ -9838,10 +9862,11 @@ app.get("/field-officers", requirePermission("users.placement.assign"), async (c
     const counties = mine.filter((r) => r.scope_type === "county" && r.county).map((r) => r.county as string).sort();
     const direct = new Set(mine.filter((r) => r.scope_type === "school" && r.school_id).map((r) => r.school_id as string));
     const whole = new Set(counties.map((x) => x.toLowerCase()));
+    const all = mine.some((r) => r.scope_type === "all");
     const visits = (reports ?? []).filter((v) => v.officer_id === p.id);
     return {
-      p, counties, direct, whole,
-      covers: (allSchools ?? []).filter((s) => direct.has(s.id) || whole.has(String(s.county).toLowerCase())).map((s) => s.id as string),
+      p, counties, direct, whole, all,
+      covers: (allSchools ?? []).filter((s) => all || direct.has(s.id) || whole.has(String(s.county).toLowerCase())).map((s) => s.id as string),
       visits: visits.filter((v) => inTerm(v.created_at)).length,
       lastVisit: visits.map((v) => String(v.created_at)).sort().pop() ?? null,
     };
@@ -9851,10 +9876,12 @@ app.get("/field-officers", requirePermission("users.placement.assign"), async (c
   const schoolName = new Map((allSchools ?? []).map((s) => [s.id, s]));
   return c.json({
     term: cal.termId ? termLabel(cal.termId) ?? cal.termId : null,
+    canGiveAll: scopeOf(c).global,
     counties: [...new Set(schools.map((s) => s.county as string))].sort(),
     officers: officers.map((o) => ({
       id: o.p.id, name: o.p.full_name, email: o.p.email, homeCounty: o.p.county || null,
-      canEdit: canManageAccount(actor, o.p as { id: string; role: string }) && inScope(c, null, o.p.county),
+      canEdit: mayPlaceOfficer(c, o.p as { id: string; role: string }) && inScope(c, null, o.p.county),
+      all: o.all,
       counties: o.counties,
       schools: [...o.direct].map((id) => schoolName.get(id)).filter(Boolean)
         .map((s) => ({ id: s!.id, name: s!.name, code: s!.code, county: s!.county }))
@@ -9863,7 +9890,7 @@ app.get("/field-officers", requirePermission("users.placement.assign"), async (c
     })),
     schools: schools.map((s) => ({
       id: s.id, name: s.name, code: s.code, county: s.county,
-      officers: officers.filter((o) => o.covers.includes(s.id)).map((o) => ({ id: o.p.id, name: o.p.full_name, via: o.direct.has(s.id) ? "school" : "county" })),
+      officers: officers.filter((o) => o.covers.includes(s.id)).map((o) => ({ id: o.p.id, name: o.p.full_name, via: o.direct.has(s.id) ? "school" : o.all ? "all" : "county" })),
       visits: (reports ?? []).filter((v) => v.school_id === s.id && inTerm(v.created_at)).length,
     })),
   });

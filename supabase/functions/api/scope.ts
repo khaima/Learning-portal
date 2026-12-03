@@ -10,7 +10,9 @@
  *   EDUCATION_TEAM         global — or, once given any assignment, only the
  *                          counties / schools assigned to them
  *   FIELD_OFFICER          only the counties / schools assigned to them
- *                          (nothing until assigned)
+ *                          (nothing until assigned) — or every school, now
+ *                          and later, once given "All schools" (an open
+ *                          'all' row, 3 December 2026)
  *   SCHOOL_HEAD, TEACHER   their own school (a teacher is further limited to
  *                          the classes they teach, elsewhere)
  *   LEARNER                their own school (and only their own records,
@@ -63,6 +65,7 @@ export function placeScopeFor(
   }
   const open = rows.filter((r) => !r.ended_at);
   if (!open.length && GLOBAL_UNTIL_ASSIGNED.has(role)) return { global: true, label: "All counties and schools" };
+  if (open.some((r) => r.scope_type === "all")) return { global: true, label: "All schools" };
   const counties = new Set(open.filter((r) => r.scope_type === "county" && r.county).map((r) => norm(r.county)));
   const schoolIds = new Set(open.filter((r) => r.scope_type === "school" && r.school_id).map((r) => String(r.school_id)));
   for (const s of schools) if (counties.has(norm(s.county))) schoolIds.add(s.id);
@@ -73,6 +76,7 @@ export function placeScopeFor(
 
 /** "Narok County", "Narok County and 2 schools", "3 schools", "No schools assigned yet". */
 export function scopeLabel(open: ScopeRow[], schools: SchoolRow[]): string {
+  if (open.some((r) => r.scope_type === "all")) return "All schools";
   const countyNames = [...new Set(open.filter((r) => r.scope_type === "county" && r.county).map((r) => String(r.county)))].sort();
   const schoolRows = open.filter((r) => r.scope_type === "school" && r.school_id);
   const parts: string[] = [];

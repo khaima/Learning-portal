@@ -47,8 +47,9 @@ Deno.test("assigning schools one by one, several at once, and taking one away â€
 
 Deno.test("field officers: only for those who place staff, and only in their own area", async () => {
   const db = twoCounties();
-  // Placing staff is the Super Admin's and the Admin's (25 November 2026).
-  for (const role of ["field_officer", "teacher", "school_leader", "education_team", "me"]) {
+  // Placing staff is the Super Admin's and the Admin's (25 November 2026); the
+  // Education Team sets field officers' schools too (officer_schools_test.ts).
+  for (const role of ["field_officer", "teacher", "school_leader", "me"]) {
     assertEquals((await call("GET", "/field-officers", `tok_${role}`)).status, 403, role);
   }
   // An Admin narrowed to Meru sees Meru's schools only, and can't hand out Narok's.

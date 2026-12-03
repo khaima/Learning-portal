@@ -141,6 +141,7 @@ export const PERMISSIONS = [
   "users.status.manage",      // suspend, deactivate, reactivate
   "users.password.reset",
   "users.placement.assign",   // county and school, and data scope (assigned counties / schools)
+  "field_officers.assign",    // a field officer's schools: some, a whole county, or all schools
   "users.edit",               // name, email, teacher type
   // governance
   "audit.view",               // the full audit log, security events, account activity
@@ -185,6 +186,8 @@ const EDUCATION: Permission[] = [
   ...LIBRARY_READ, "library.manage", "library.usage.view", "subjects.manage", "trainings.manage",
   "forms.manage", "forms.responses.view",
   "assignments.view.all", "attendance.view.all", "field_reports.view.all",
+  // which schools each field officer fills field returns for (3 December 2026)
+  "field_officers.assign",
   "learning.dashboard.view", "stats.view",
   "reports.export", "reports.programme",
 ];
@@ -356,6 +359,7 @@ export const PERMISSION_GROUPS: { group: string; items: [Permission, string][] }
     ["users.edit", "Edit staff details"],
     ["users.roles.assign", "Change staff roles"],
     ["users.placement.assign", "Change where staff work, and their data scope"],
+    ["field_officers.assign", "Give field officers their schools: some, a whole county, or all schools"],
     ["users.status.manage", "Suspend, deactivate and reactivate accounts"],
     ["users.password.reset", "Send someone a password reset link, or a temporary password"],
     ["teachers.view", "See teachers and school heads (no account actions)"],

@@ -34,7 +34,8 @@ const SA_ONLY: R[] = ["super_admin"];
    learning programme, the M&E Super Admin monitoring and data quality. */
 const ORG_ADMINS: R[] = ["super_admin", "admin"];                             // counties, schools, the academic calendar
 const PROGRAMME_LEADS: R[] = ["super_admin", "education_team"];               // the learning programme's overview, learner transfers
-const ACCOUNTS: R[] = ["super_admin", "admin"];                               // accounts, field officers' schools, notifications sent, device sync
+const ACCOUNTS: R[] = ["super_admin", "admin"];                               // accounts, notifications sent, device sync
+const OFFICER_SCHOOLS: R[] = ["super_admin", "admin", "education_team"];     // field officers' schools (3 December 2026)
 const KOBO_SYNC: R[] = ["super_admin", "me"];                                 // sync and re-check Kobo data
 const ME_ROLES: R[] = ["super_admin", "me"];                                   // results framework, indicator results, M&E reports
 const CONTENT: R[] = ["super_admin", "education_team"];                       // content, training register, subjects
@@ -276,7 +277,7 @@ const ROUTES: RouteSpec[] = [
   r("POST", "/learner/assignments/:id/submit", ["learner"], {}, "/learner/assignments/asg_1/submit", { setup: () => startedWork() }),
   r("GET", "/results", [...LEARNER_VIEWERS, "learner"]),
   r("GET", "/results/compare", LEARNER_VIEWERS, undefined, "/results/compare?rows=class"),
-  r("GET", "/field-officers", ACCOUNTS),
+  r("GET", "/field-officers", OFFICER_SCHOOLS),
   r("POST", "/class-teachers", CLASS_MANAGERS, { teacherIds: ["teacher-id"], classIds: ["cls_1"], role: "subject_teacher" }),
   // Class attendance: a teacher takes their class's register; heads and the programme roles see it.
   r("GET", "/attendance/register", LEARNER_VIEWERS, undefined, "/attendance/register?classId=cls_1"),
@@ -410,7 +411,7 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/schools/:id/profile", PLACE_VIEWERS, undefined, "/schools/sch_1/profile"),
   r("GET", "/users/:id/access", ACCOUNT_KEEPERS, undefined, "/users/teacher2-id/access"),
   r("GET", "/users/:id/history", ACCOUNT_KEEPERS, undefined, "/users/teacher2-id/history"),
-  r("PUT", "/users/:id/scope", ACCOUNTS, { counties: ["Narok"] }, "/users/field_officer-id/scope"),
+  r("PUT", "/users/:id/scope", OFFICER_SCHOOLS, { counties: ["Narok"] }, "/users/field_officer-id/scope"),
   r("POST", "/users/:id/grants", SA_ONLY, { permission: "kobo.review", reason: "Covering M&E" }, "/users/education_team-id/grants"),
   r("POST", "/users/:id/grants/:grantId/revoke", SA_ONLY, { reason: "Done" }, "/users/education_team-id/grants/{grant}/revoke", {
     setup: async () => ({ grant: (await made("POST", "/users/education_team-id/grants", { permission: "kobo.review", reason: "Covering M&E" })).grant?.id }),
