@@ -563,7 +563,7 @@ async function main() {
       note = document.createElement("div");
       note.id = "noSchoolsNote";
       note.className = "alert alert-warn";
-      note.innerHTML = `<div><b>No schools assigned to you yet</b><span>An administrator assigns the county or schools you support. Until then you can't start a visit.</span></div>`;
+      note.innerHTML = `<div><b>No schools assigned to you yet</b><span>An administrator or the Education Team assigns the schools you support. Until then you can't start a visit.</span></div>`;
       $("#visitIdle")?.prepend(note);
     }
     note.hidden = !!data.schools.length;

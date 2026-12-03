@@ -1,10 +1,11 @@
 /* ============================================================
    HPF Digital Learning Portal — field officers and their schools.
 
-   Admin › Schools › Field officers: which schools each field officer
-   supports, and each school's officers — both ways round. Give an officer
-   one school, several, or a whole county; take one away; a school nobody
-   supports is flagged. Every change is the officer's data scope
+   Admin › Schools › Field officers (and the Education Team's Schools ›
+   Field officers): which schools each field officer supports, and each
+   school's officers — both ways round. Give an officer one school, several,
+   a whole county, or all schools; take one away; a school nobody supports
+   is flagged. Every change is the officer's data scope
    (PUT /users/:id/scope): what's taken away is ended, never deleted, and
    each change is in the audit log. Their visit form offers only their
    schools, and their dashboards show only them.
@@ -75,9 +76,10 @@ export async function renderFieldOfficers(el) {
     else if (b.dataset.unassign) {
       const o = officer(b.dataset.unassign);
       const [kind, value] = [b.dataset.kind, b.dataset.value];
-      const what = kind === "county" ? `all of ${value} County` : d.schools.find((s) => s.id === value)?.name || "this school";
+      const what = kind === "all" ? "all schools" : kind === "county" ? `all of ${value} County` : d.schools.find((s) => s.id === value)?.name || "this school";
       if (!(await confirmDialog({ title: `Take ${what} away from ${o.name}?`, body: "They stop seeing it on their dashboards and visit form. Their visits stay on record.", confirmLabel: "Take it away", danger: true }))) return;
-      const next = { counties: o.counties.filter((c) => !(kind === "county" && c === value)), schoolIds: o.schools.map((s) => s.id).filter((id) => !(kind === "school" && id === value)) };
+      const next = kind === "all" ? { counties: [], schoolIds: [] }
+        : { counties: o.counties.filter((c) => !(kind === "county" && c === value)), schoolIds: o.schools.map((s) => s.id).filter((id) => !(kind === "school" && id === value)) };
       if (await saveScope(o, next)) again();
     }
   });
@@ -93,9 +95,10 @@ function officersHtml(d) {
     <div class="fo-row">
       <div class="fo-who"><b>${esc(o.name)}</b>
         <span>${esc([o.homeCounty, plural(o.covers, "school"), `${o.visits} visit${o.visits === 1 ? "" : "s"} this term`, o.lastVisit ? `last ${dayOf(o.lastVisit)}` : "no visits yet"].filter(Boolean).join(" · "))}</span></div>
-      <div class="fo-chips">${o.counties.map((c) => chip(`All of ${c} County`, o.canEdit && { officer: o.id, kind: "county", value: c }, "is-county")).join("")}${
+      <div class="fo-chips">${o.all ? chip("All schools", o.canEdit && { officer: o.id, kind: "all", value: "" }, "is-county") : ""}${
+        o.counties.map((c) => chip(`All of ${c} County`, o.canEdit && { officer: o.id, kind: "county", value: c }, "is-county")).join("")}${
         o.schools.map((s) => chip(s.name, o.canEdit && { officer: o.id, kind: "school", value: s.id })).join("")}${
-        o.counties.length || o.schools.length ? "" : `<span class="pill warm">No schools yet</span>`}</div>
+        o.all || o.counties.length || o.schools.length ? "" : `<span class="pill warm">No schools yet</span>`}</div>
       ${o.canEdit ? `<div class="fo-act"><button type="button" class="btn btn-outline q-small" data-assign="${esc(o.id)}">Assign schools</button></div>` : ""}
     </div>`).join("")}</div>`;
 }
@@ -110,7 +113,8 @@ function schoolsHtml(d) {
       <div class="fo-who"><b>${esc(s.name)}</b><span>${esc([s.code, s.county, `${s.visits} visit${s.visits === 1 ? "" : "s"} this term`].filter(Boolean).join(" · "))}</span></div>
       <div class="fo-chips">${s.officers.length ? s.officers.map((o) => {
         const can = d.officers.find((x) => x.id === o.id)?.canEdit;
-        return o.via === "county" ? chip(`${o.name} · whole county`, null, "is-county") : chip(o.name, can && { officer: o.id, kind: "school", value: s.id });
+        return o.via === "all" ? chip(`${o.name} · all schools`, null, "is-county")
+          : o.via === "county" ? chip(`${o.name} · whole county`, null, "is-county") : chip(o.name, can && { officer: o.id, kind: "school", value: s.id });
       }).join("") : `<span class="pill danger">Nobody yet</span>`}</div>
       ${editable ? `<div class="fo-act"><button type="button" class="btn btn-outline q-small" data-add-officer="${esc(s.id)}">Assign officer</button></div>` : ""}
     </div>`).join("")}</div>`;
@@ -122,9 +126,9 @@ function chip(label, remove, cls = "") {
 }
 
 /** Saves an officer's whole list of counties and schools; says what changed. */
-async function saveScope(o, { counties, schoolIds }) {
+async function saveScope(o, { counties, schoolIds, all = false }) {
   try {
-    const res = await apiSend("PUT", `/users/${encodeURIComponent(o.id)}/scope`, { counties, schoolIds });
+    const res = await apiSend("PUT", `/users/${encodeURIComponent(o.id)}/scope`, all ? { all: true } : { counties, schoolIds });
     toast("Saved", res.added || res.ended ? `${o.name}: ${[res.added ? `${res.added} added` : "", res.ended ? `${res.ended} taken away` : ""].filter(Boolean).join(", ")}.` : "Nothing changed.", "success");
     return true;
   } catch (err) {
@@ -137,28 +141,35 @@ async function saveScope(o, { counties, schoolIds }) {
 function openOfficerSchools(o, d, onDone) {
   const counties = new Set(o.counties);
   const schools = new Set(o.schools.map((s) => s.id));
+  let all = !!o.all;
   const panel = openContentPanel({ title: `Schools for ${o.name}`, html: "" });
   const byCounty = d.counties.map((c) => [c, d.schools.filter((s) => s.county === c)]);
   panel.innerHTML = `
     <p class="hint" style="margin-top:0">Tick one school or several. A whole county includes its schools — and any added to it later.</p>
     <input type="search" class="fo-find" data-find placeholder="Find a school…" aria-label="Find a school">
-    <form data-pick>${byCounty.map(([c, list]) => `
+    <form data-pick>${d.canGiveAll || all ? `
+      <label class="fo-pick fo-all"><input type="checkbox" data-all${all ? " checked" : ""}${d.canGiveAll ? "" : " disabled"}>
+        <span><b>All schools</b><small>Every school in every county, and any added later. They can fill field returns for any of them.</small></span></label>` : ""}
+      <div data-places${all ? " hidden" : ""}>${byCounty.map(([c, list]) => `
       <fieldset class="fo-county" data-county="${esc(c)}">
         <legend><label><input type="checkbox" data-whole="${esc(c)}"${counties.has(c) ? " checked" : ""}> <b>All of ${esc(c)} County</b> <span class="hint-inline">${plural(list.length, "school")}</span></label></legend>
         ${list.map((s) => `<label class="fo-pick" data-name="${esc(s.name.toLowerCase())}"><input type="checkbox" data-school="${esc(s.id)}"${schools.has(s.id) || counties.has(c) ? " checked" : ""}${counties.has(c) ? " disabled" : ""}>
           <span>${esc(s.name)}<small>${esc(s.code || "")}${s.officers.filter((x) => x.id !== o.id).length ? ` · also ${esc(s.officers.filter((x) => x.id !== o.id).map((x) => x.name).join(", "))}` : ""}</small></span></label>`).join("")}
-      </fieldset>`).join("")}
+      </fieldset>`).join("")}</div>
       <div class="lms-actions fo-save"><span class="hint-inline" data-count></span><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" data-cancel>Cancel</button></div>
     </form>`;
   const form = panel.querySelector("[data-pick]");
   const count = () => {
-    const n = d.schools.filter((s) => counties.has(s.county) || schools.has(s.id)).length;
+    const n = all ? d.schools.length : d.schools.filter((s) => counties.has(s.county) || schools.has(s.id)).length;
     panel.querySelector("[data-count]").textContent = `${plural(n, "school")}`;
   };
   count();
   form.addEventListener("change", (e) => {
     const t = e.target;
-    if (t.dataset.whole) {
+    if (t.matches("[data-all]")) {
+      all = t.checked;
+      form.querySelector("[data-places]").hidden = all;
+    } else if (t.dataset.whole) {
       const c = t.dataset.whole;
       if (t.checked) counties.add(c); else counties.delete(c);
       for (const box of form.querySelectorAll(`[data-county="${CSS.escape(c)}"] [data-school]`)) {
@@ -179,11 +190,11 @@ function openOfficerSchools(o, d, onDone) {
     e.preventDefault();
     // A school inside a whole county isn't kept on its own as well.
     const schoolIds = [...schools].filter((id) => !counties.has(d.schools.find((s) => s.id === id)?.county));
-    const before = d.schools.filter((s) => o.counties.includes(s.county) || o.schools.some((x) => x.id === s.id)).length;
-    const after = d.schools.filter((s) => counties.has(s.county) || schools.has(s.id)).length;
+    const before = o.all ? d.schools.length : d.schools.filter((s) => o.counties.includes(s.county) || o.schools.some((x) => x.id === s.id)).length;
+    const after = all ? d.schools.length : d.schools.filter((s) => counties.has(s.county) || schools.has(s.id)).length;
     if (after < before && !(await confirmDialog({ title: `${plural(before - after, "school")} fewer for ${o.name}?`, body: "They stop seeing the schools taken away. Their visits stay on record.", confirmLabel: "Save" }))) return;
     form.querySelector("[type=submit]").disabled = true;
-    if (await saveScope(o, { counties: [...counties], schoolIds })) { closeViewer(); onDone(); }
+    if (await saveScope(o, { counties: [...counties], schoolIds, all })) { closeViewer(); onDone(); }
     else form.querySelector("[type=submit]").disabled = false;
   });
 }
@@ -193,11 +204,11 @@ function openSchoolOfficers(s, d, onDone) {
   const panel = openContentPanel({ title: `Field officers for ${s.name}`, html: "" });
   const officers = d.officers.filter((o) => o.canEdit);
   const has = new Set(s.officers.filter((o) => o.via === "school").map((o) => o.id));
-  const viaCounty = new Set(s.officers.filter((o) => o.via === "county").map((o) => o.id));
+  const viaCounty = new Set(s.officers.filter((o) => o.via === "county" || o.via === "all").map((o) => o.id));
   panel.innerHTML = officers.length ? `
     <p class="hint" style="margin-top:0">${esc(s.county)} · tick one officer or several.</p>
     <form data-pick>${officers.map((o) => `<label class="fo-pick"><input type="checkbox" data-officer="${esc(o.id)}"${has.has(o.id) || viaCounty.has(o.id) ? " checked" : ""}${viaCounty.has(o.id) ? " disabled" : ""}>
-        <span>${esc(o.name)}<small>${viaCounty.has(o.id) ? `has all of ${esc(s.county)} County` : esc([o.homeCounty, plural(o.covers, "school")].filter(Boolean).join(" · "))}</small></span></label>`).join("")}
+        <span>${esc(o.name)}<small>${o.all ? "has all schools" : viaCounty.has(o.id) ? `has all of ${esc(s.county)} County` : esc([o.homeCounty, plural(o.covers, "school")].filter(Boolean).join(" · "))}</small></span></label>`).join("")}
       <div class="lms-actions fo-save"><button type="submit" class="btn btn-primary">Save</button><button type="button" class="btn btn-ghost" data-cancel>Cancel</button></div>
     </form>` : `<div class="empty-state">No field officers you can assign.</div>`;
   panel.querySelector("[data-cancel]")?.addEventListener("click", () => closeViewer());
