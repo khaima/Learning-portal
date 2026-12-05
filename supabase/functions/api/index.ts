@@ -63,6 +63,7 @@ import { invitationEmail, type MailMessage, mailReady, type MailResult, sendMail
 import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
+import { airtableAutomations } from "./airtable_automations.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8283,6 +8284,11 @@ async function insightsFor(c: any, sc: ReturnType<typeof scopeOf>, place: { coun
     items: buildInsights({ results, input: mine, place, mel, schoolTargets, melReporting }),
   };
 }
+
+/* The M&E Airtable account's automations (airtable_automations.ts): a
+   snapshot read by hand, since Airtable's API doesn't list automations. The
+   same for everyone who may see M&E results; nothing here is per-county. */
+app.get("/me/airtable-automations", requirePermission("me.view"), (c) => c.json(airtableAutomations()));
 
 /* M&E data completeness (coverage.ts): for the term (?period=, else the
    current one) and the place picked (?county= / ?school=, by name) — each

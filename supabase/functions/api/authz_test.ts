@@ -368,6 +368,8 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/audit", SA_ONLY),
   // The M&E hub: every dashboard's figures in one read (me.view).
   r("GET", "/me/hub", ME_ROLES),
+  // The M&E Airtable account's automations (a snapshot): me.view.
+  r("GET", "/me/airtable-automations", ME_ROLES),
   // The change history: the Super Admin's.
   r("GET", "/changes", CHANGE_VIEWERS),
   r("GET", "/changes/:id", CHANGE_VIEWERS, undefined, "/changes/{change}", { setup: renamedSchool }),
