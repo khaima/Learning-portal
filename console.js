@@ -53,6 +53,7 @@ const dqUi = once(() => import("./dq-ui.js"));
 const melUi = once(() => import("./mel-ui.js"));
 const learnersUi = once(() => import("./learners-ui.js"));
 const syncProblemsUi = once(() => import("./sync-problems-ui.js"));
+const airtableUi = once(() => import("./airtable-automations-ui.js"));
 const usageUi = once(() => import("./usage-ui.js"));
 const accountForms = once(() => import("./account-forms.js")); // Invite someone · Edit profile
 
@@ -3584,6 +3585,12 @@ async function main() {
         for (const [sel, k] of wants) setFrom($(sel), params.get(k));
         if (params.has("q")) $("#dq_q").value = params.get("q");
         if (wants.length || params.has("q")) { dqOffset = 0; dqSelected.clear(); renderDqList(); }
+        break;
+      }
+      case "airtable-automations": {
+        const ui = await airtableUi().catch(() => null);
+        if (!ui) { toast("Couldn't open this page", "Check your connection and try again.", "error"); return; }
+        ui.renderAirtableAutomations($("#atAutomations"));
         break;
       }
       case "sync-problems": {

@@ -82,6 +82,8 @@ const PAGES = {
   "mel-framework": { label: "Results framework", icon: "layers", needs: ["me.view"], purpose: "Each programme's outcomes, indicators and targets." },
   "mel-results": { label: "Indicator results", icon: "target", needs: ["me.view"], filters: ["county", "school"], purpose: "Each indicator's target and actual. Record actuals here." },
   "mel-reports": { label: "M&E reports", icon: "log", needs: ["me.view"], filters: ["county", "school"], purpose: "Reports that keep a period's results." },
+  // The M&E Airtable account's automations: a snapshot (airtable-automations-ui.js, GET /me/airtable-automations).
+  "airtable-automations": { label: "Airtable automations", icon: "plug", needs: ["me.view"], purpose: "Every automation in the M&E Airtable bases: what's on, what it reaches, and what needs a look." },
   "data-quality": { label: "Data quality", icon: "check", needs: ["data_quality.view"], badge: "dataQuality", filters: true, purpose: "Find and fix duplicate, missing or wrong records." },
   schools: { label: "Schools & counties", icon: "school", needs: ["schools.manage"], filters: true, purpose: "The counties and schools every list in the portal uses." },
   calendar: { label: "Academic calendar", icon: "calendar", needs: ["calendar.manage"], purpose: "The current school year, and starting the next." },
@@ -202,7 +204,7 @@ export const WORKSPACES = {
         c("overview"), c("mel-reports"), c("reports", { label: "Exports" }), ...AREA_DASHBOARDS(),
       ]),
       entry("surveys", "Data & surveys", "survey", [c("survey-results"), c("kobo", { label: "Kobo review", purpose: "Kobo submissions waiting for a decision before they are counted." }),
-        c("data-quality"), c("forms", { label: "Form responses", purpose: "The forms sent to staff, and their responses." }), c("consents")], { badge: "koboReview" }),
+        c("data-quality"), c("forms", { label: "Form responses", purpose: "The forms sent to staff, and their responses." }), c("consents"), c("airtable-automations")], { badge: "koboReview" }),
       entry("schools", "Schools", "school", [
         c("school-profiles"), c("teachers"), c("learners"), c("field-visits"), c("classes", { hidden: true }),
       ]),
