@@ -161,7 +161,7 @@ Deno.test("Airtable: a table filtered to one country, and to a value picked on a
 });
 
 Deno.test("Airtable: programmes and their headline figures, by country", () => {
-  const T = (id: string, name: string, fields = [F("f1", "Name", "singleLineText")]): TableInfo => ({ id, name, primaryFieldId: "f1", fields });
+  const T = (id: string, name: string, fields: TableInfo["fields"] = [F("f1", "Name", "singleLineText")]): TableInfo => ({ id, name, primaryFieldId: "f1", fields });
   const bases = [
     { id: "appKrszB9B9sZ7Kbs", name: "Base 0", permissionLevel: "read" }, { id: "appCxUs50qkzdJX7C", name: "SDP", permissionLevel: "read" },
     { id: "appNEWNEWNEWNEWNE", name: "New base", permissionLevel: "read" },
