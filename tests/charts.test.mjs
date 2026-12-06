@@ -201,3 +201,12 @@ test("two measures per group: a dot each, the overall figures dashed, and how ma
   assert.match(html, /Work handed in across, Average mark up\. A 90%, 70%/);
   assert.match(C.scatter([], {}), /chart-empty/);
 });
+
+test("a bar or a column can carry its own colour, and a key says what the colours mean", () => {
+  assert.match(C.barList([{ label: "A", value: 3, colour: "var(--at-c2)" }]), /bars-fill" style="width:100\.0%;background:var\(--at-c2\)"/);
+  assert.doesNotMatch(C.barList([{ label: "A", value: 3 }]), /background:/);
+  const cols = C.columnChart([{ label: "Jan", value: 2, colour: "var(--at-c1)" }, { label: "Apr", value: 4 }], { key: [{ label: "Q1", colour: "var(--at-c1)" }] });
+  assert.match(cols, /linear-gradient\(to top, color-mix\(in srgb, var\(--at-c1\) 72%/);
+  assert.match(cols, /<li><i style="background:var\(--at-c1\)"><\/i>Q1<\/li>/);
+  assert.equal((cols.match(/linear-gradient/g) || []).length, 1, "a column without a colour keeps the default");
+});
