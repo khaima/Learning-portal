@@ -214,11 +214,15 @@ function spread(nums: number[]) {
   const bins: { label: string; value: number; from: number; to: number }[] = [];
   if (min === max) bins.push({ label: fmt(min), value: nums.length, from: round(min), to: round(max) });
   else {
-    const k = Math.min(8, Math.max(2, Math.ceil(Math.sqrt(nums.length))));
-    const w = (max - min) / k;
+    // Round edges: a step of 1, 2, 2.5 or 5 times a power of ten, starting at a multiple of it.
+    const want = Math.min(8, Math.max(2, Math.ceil(Math.sqrt(nums.length))));
+    const raw = (max - min) / want, p = 10 ** Math.floor(Math.log10(raw)), f = raw / p;
+    const w = (f <= 1 ? 1 : f <= 2 ? 2 : f <= 2.5 ? 2.5 : f <= 5 ? 5 : 10) * p;
+    const start = Math.floor(min / w) * w;
+    const k = Math.max(1, Math.ceil((max - start) / w - 1e-9));
     for (let i = 0; i < k; i++) {
-      const lo = min + i * w, hi = i === k - 1 ? max : lo + w;
-      bins.push({ label: `${fmt(lo)}–${fmt(hi)}`, value: nums.filter((v) => (i === k - 1 ? v >= lo && v <= hi : v >= lo && v < hi)).length, from: round(lo), to: round(hi) });
+      const lo = start + i * w, hi = lo + w;
+      bins.push({ label: `${fmt(round(lo))}–${fmt(round(hi))}`, value: nums.filter((v) => (i === k - 1 ? v >= lo && v <= hi : v >= lo && v < hi)).length, from: round(lo), to: round(hi) });
     }
   }
   return { sum: round(sum), average: round(sum / nums.length), min, max, bins };
