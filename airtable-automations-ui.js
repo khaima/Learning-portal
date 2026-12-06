@@ -265,7 +265,7 @@ function tableHtml(t, c) {
     </div>
     ${t.records ? `<div class="body-grid at-fade">
       ${card("Records added by month", monthTrend(t.added, { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
-      ${card("How full each field is", bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 80, label: "80% filled" }, top: 10, insight: true, empty: "No records yet." }))}
+      ${card("How full each field is", bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 100, label: "100% filled" }, top: 10, insight: true, empty: "No records yet." }))}
       ${charts.join("")}
     </div>` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
     ${rest.length ? `<h3 class="chart-subhead">Other fields</h3><ul class="at-fields">${rest.map((f) => `<li><b>${esc(f.name)}</b> <span class="hint-inline">${esc(`${typeName(f.type)} · ${restLine(f)}`)}</span></li>`).join("")}</ul>` : ""}
