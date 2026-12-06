@@ -3125,3 +3125,10 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 }
 :root[data-theme="dark"] .at-viz{ --at-ke:#5B8EE0; --at-np:#D9772E;
   --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8; }
+
+/* Each Airtable chart names its kind and why it suits the data (airtable-automations-ui.js: why()). */
+.at-why{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .5rem; margin:.1rem 0 .7rem; font-size:var(--text-xs); line-height:1.4; color:var(--ink-soft); }
+.at-why-type{ flex:none; padding:.1rem .55rem; border-radius:999px; font-weight:600; color:var(--ink); background:color-mix(in srgb, var(--chart-1) 12%, var(--paper-raised)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--chart-1) 30%, transparent); }
+.at-rare{ margin-top:var(--gap); }
+.at-rare > summary{ cursor:pointer; padding:.5rem 0; font-size:var(--text-sm); font-weight:600; color:var(--ink-soft); }
+.at-rare > .body-grid{ margin-top:.5rem; }

@@ -22,7 +22,7 @@
    (console.js).
    ============================================================ */
 import { apiGet } from "./api.js";
-import { barList, bulletList, columnChart, groupedBars, histogram, stackRows, trendOrBars } from "./charts.js";
+import { barList, bulletList, columnChart, groupedBars, histogram, lineChart, stackBar, stackRows, trendOrBars } from "./charts.js";
 import { esc, skeleton, errorState, emptyState, filteredEmpty, friendlyError } from "./util.js";
 
 /* Colour (app.css, .at-viz): one fixed pair for the two countries, wherever they are compared,
@@ -45,7 +45,7 @@ const shortMonth = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([],
 const MONTHS = 36;
 /** Counts by month as a line: every month from the first to the last (one with none is 0, so
     the steps are even), the last three years at most, and six or seven dates along the axis. */
-function monthTrend(list, opts) {
+function monthRun(list) {
   const have = new Map((list || []).map((m) => [m.label, m.value]));
   const keys = [...have.keys()].sort();
   const run = [];
@@ -58,10 +58,21 @@ function monthTrend(list, opts) {
       if (++m > 12) { m = 1; y++; }
     }
   }
-  const pts = run.slice(-MONTHS), cut = run.length - pts.length;
+  const pts = run.slice(-MONTHS);
+  return { pts, cut: run.length - pts.length, earlier: run.slice(0, run.length - pts.length).reduce((t, p) => t + p.value, 0) };
+}
+/** Counts by month, drawn as an analyst would: one month is a figure, a short run is columns
+    to compare, a longer one a line for the direction. */
+function monthsChart(list, opts) {
+  const { pts, cut, earlier } = monthRun(list);
+  if (!pts.length) return trendOrBars([], opts);
+  const total = pts.reduce((t, p) => t + p.value, 0);
+  if (pts.length === 1) return `${why("Figure", "Everything falls in one month, so there is no trend to draw.")}<p class="at-figs"><span><b>${esc(n(total))}</b> ${esc(`in ${pts[0].full}`)}</span></p>`;
+  if (pts.length <= 6) return `${why("Columns by month", `${pts.length} months: side by side they compare at a glance.`)}${columnChart(pts, { ...opts, time: true })}`;
   const step = Math.ceil(pts.length / 6);
-  const ticks = pts.length <= 7 ? null : pts.map((_, i) => i).filter((i) => i % step === 0 && pts.length - 1 - i >= step / 2).concat(pts.length - 1);
-  return `${trendOrBars(pts, { ...opts, ticks })}${cut ? `<p class="chart-note">${esc(`The last ${MONTHS} months; ${n(run.slice(0, cut).reduce((t, p) => t + p.value, 0))} earlier records are left out of the line.`)}</p>` : ""}`;
+  const ticks = pts.map((_, i) => i).filter((i) => i % step === 0 && pts.length - 1 - i >= step / 2).concat(pts.length - 1);
+  return `${why("Trend line", `${pts.length} months in a row: a line shows the direction better than ${pts.length} columns.`)}${lineChart(pts, { ...opts, ticks })}${
+    cut ? `<p class="chart-note">${esc(`The last ${MONTHS} months; ${n(earlier)} earlier records are left out of the line.`)}</p>` : ""}`;
 }
 const TYPE = {
   singleLineText: "Short text", multilineText: "Long text", richText: "Rich text", singleSelect: "Single choice", multipleSelects: "Multiple choice",
@@ -81,6 +92,8 @@ function tile(label, value, sub, warn = false) {
   return `<div class="stat-tile${warn ? " intel-warn" : ""}"><div class="s-label"><span class="s-title">${esc(label)}</span></div>
     <div class="s-num">${esc(typeof value === "number" ? n(value) : value)}</div><div class="s-sub">${esc(sub)}</div></div>`;
 }
+/** The kind of picture, and in a few words why an analyst would pick it for this data. */
+const why = (type, reason) => `<p class="at-why"><span class="at-why-type">${esc(type)}</span><span>${esc(reason)}</span></p>`;
 const card = (title, body, wide = false) => `<div class="chart-card${wide ? " at-wide" : ""}"><h3 class="chart-subhead">${esc(title)}</h3>${body}</div>`;
 /** One thin bar split Kenya / Nepal (read out, so it needn't be seen). */
 const miniSplit = (k, p) => (k + p ? `<div class="at-mini" role="img" aria-label="${esc(`Kenya ${n(k)}, Nepal ${n(p)}`)}"><span style="flex:${k};background:${KE}"></span><span style="flex:${p};background:${NP}"></span></div>` : "");
@@ -212,31 +225,87 @@ function overviewHtml(data, c) {
 
 /* ---- a table, field by field ---- */
 
-const drillRows = (f) => f.choices.values.map((v) => ({ ...v, drill: { atField: f.id, atValue: v.label } }));
+/* ---- choosing each picture, as an analyst would ----
+   Choices: a tick box or two answers → one bar split in two; values on a scale (a status, a
+   stage, a rating, numbers) → columns in that order; anything else → bars ranked largest first,
+   the top 10 when there are many; Kenya beside Nepal when both are shown. Numbers: a short scale
+   of whole numbers → a column per value; otherwise a histogram, with the median beside the
+   average when a few large values pull it up. Dates → a figure, columns, or a line, by how many
+   months. Fewer than three filled in → the figures, no chart. */
+const ORDINAL_NAME = /status|stage|phase|level|grade|rating|priority|progress|score|step|tier|band|condition|maturity|satisfaction|quality|risk/i;
+const SCALES = [["low", "medium", "high"], ["poor", "fair", "good", "very good", "excellent"], ["never", "rarely", "sometimes", "often", "always"],
+  ["not started", "in progress", "on-going", "ongoing", "completed", "done"], ["strongly disagree", "disagree", "neutral", "agree", "strongly agree"]];
+const ordinal = (f) => {
+  const vals = f.choices.values.map((v) => v.label.trim().toLowerCase());
+  if (f.multi || f.type === "checkbox" || vals.length < 3) return false;
+  return vals.every((v) => /^\d/.test(v)) || SCALES.some((sc) => vals.every((v) => sc.includes(v))) || (ORDINAL_NAME.test(f.name) && !!f.order?.length);
+};
+/** A scale's values in its own order: the field's options as set in Airtable, else by the number they start with. */
+function inOrder(f, rows) {
+  const at = (label) => { const i = f.order?.indexOf(label) ?? -1; return i < 0 ? 1e6 : i; };
+  return [...rows].sort((a, b) => (f.order?.length ? at(a.label) - at(b.label) : 0) || (parseFloat(a.label) - parseFloat(b.label)) || 0);
+}
+const chipsFor = (f) => `<p class="at-chips-label">Show only:</p><div class="at-tables">${f.choices.values.slice(0, 12).map((v) =>
+  `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("")}</div>`;
+/** A total only means something for amounts and counts, not for ratings or percentages. */
+const adds = (f) => !["percent", "rating"].includes(f.type) && !/%|percent|rate|score|rating|average|avg/i.test(f.name);
+
 function fieldCard(f, t, c) {
   const records = t.records;
   const full = `${n(f.filled)} of ${n(records)} filled (${pct(f.filled, records)}%)`;
   const meta = `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>`;
   if (f.kind === "choice") {
-    const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(f.choices.distinct - f.choices.values.length)} other values.`)}</p>` : "";
-    if (f.split?.some((r) => r.Kenya || r.Nepal)) {
-      const rows = f.split.slice(0, 8).map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] }));
-      const chips = f.choices.values.slice(0, 12).map((v) => `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("");
-      return card(f.name, `${meta}${groupedBars(rows, COUNTRY_SERIES, { noun: "records", title: `${f.name}, Kenya beside Nepal`, colours: [KE, NP] })}
-        <p class="at-chips-label">Show only:</p><div class="at-tables">${chips}</div>${other}`);
+    const k = f.choices.distinct;
+    const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(k - f.choices.values.length)} other values.`)}</p>` : "";
+    if (f.filled < 3) {
+      return card(f.name, `${meta}${why("Listed", "Too few filled in to chart.")}<p class="at-figs">${f.choices.values.map((v) => `<span><b>${esc(n(v.value))}</b> ${esc(v.label)}</span>`).join("")}</p>`);
     }
-    return card(f.name, `${meta}${barList(drillRows(f), { noun: "records", sort: true, top: 10, insight: true, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
+    if (f.type === "checkbox") {
+      const yes = f.choices.values.find((v) => v.label === "Yes")?.value ?? 0;
+      return card(f.name, `${meta}${why("Part of a whole", "A tick box: one bar split into ticked and not.")}${
+        stackBar([{ label: "Ticked", value: yes, colour: "var(--chart-1)" }, { label: "Not ticked", value: Math.max(0, records - yes), colour: "var(--paper-sunk)" }], { noun: "records", title: f.name })}`);
+    }
+    const scale = ordinal(f);
+    const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, drill: { atField: f.id, atValue: v.label } }));
+    if (!c && k <= 8 && f.split?.some((r) => r.Kenya || r.Nepal)) {
+      const split = scale ? inOrder(f, f.split) : f.split;
+      return card(f.name, `${meta}${why("Grouped bars", scale ? "Kenya beside Nepal at each step, in the scale's own order." : "Kenya beside Nepal, value by value, on one scale.")}${
+        groupedBars(split.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${f.name}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
+    }
+    if (k === 2 && !f.multi) {
+      const [a, b] = f.choices.values;
+      return card(f.name, `${meta}${why("Part of a whole", "Two answers: one bar split in two says it best.")}${
+        stackBar([{ label: a.label, value: a.value, colour: "var(--chart-1)" }, { label: b.label, value: b.value, colour: "color-mix(in srgb, var(--chart-1) 38%, var(--paper-raised))" }], { noun: "records", title: f.name })}${chipsFor(f)}`);
+    }
+    if (scale && k <= 12) {
+      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order.`)}${
+        columnChart(rows, { noun: "records", title: f.name, drill: true })}${other}`);
+    }
+    return card(f.name, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", f.multi
+      ? "A record can hold several values, so each bar is a share of records and they needn't add up to 100%."
+      : k > 12 ? `${n(k)} different values: the ten most common, largest first.` : `${k} categories with no order of their own: largest first, each with its share.`)}${
+      barList(rows, { noun: "records", sort: true, top: 10, insight: true, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
   }
   if (f.kind === "number") {
     const s = f.number;
-    return card(f.name, `${meta}
-      <p class="at-figs"><span><b>${esc(n(s.sum))}</b> total</span><span><b>${esc(n(s.average))}</b> average</span><span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>
-      ${s.bins.length > 1 && s.bins.every((b) => b.from != null)
-        ? histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread`, fmt: short })
-        : columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
+    const skew = s.median != null && s.median > 0 && s.average > s.median * 1.4;
+    const figs = `<p class="at-figs">${adds(f) ? `<span><b>${esc(n(s.sum))}</b> total</span>` : ""}<span><b>${esc(n(s.average))}</b> average</span>${
+      s.median != null ? `<span><b>${esc(n(s.median))}</b> median</span>` : ""}<span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>`;
+    if (f.filled < 3 || s.min === s.max) return card(f.name, `${meta}${figs}${why("Figures only", s.min === s.max ? "Every record holds the same value: there is nothing to spread." : "Too few values to chart.")}`);
+    if (s.exact && s.exact.length >= 2) {
+      return card(f.name, `${meta}${figs}${why("Columns per value", `${s.exact.length} whole-number values: each gets its own column, so nothing is lumped into ranges.`)}${
+        columnChart(s.exact, { noun: "records", title: `${f.name}: records with each value` })}`);
+    }
+    if (s.bins.length > 1 && s.bins.every((b) => b.from != null)) {
+      return card(f.name, `${meta}${figs}${why("Histogram", skew
+        ? `A few large values pull the average (${short(s.average)}) well above the median (${short(s.median)}): most records sit in the lower ranges.`
+        : "Values grouped into equal ranges, to show where most records sit.")}${
+        histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread`, fmt: short })}`);
+    }
+    return card(f.name, `${meta}${figs}${columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(f.name, `${meta}${monthTrend(f.months, { noun: "records", insight: true, title: `${f.name} by month` })}`);
+    return card(f.name, `${meta}${monthsChart(f.months, { noun: "records", insight: true, title: `${f.name} by month` })}`);
   }
   return "";
 }
@@ -245,9 +314,14 @@ function tableHtml(t, c) {
   const fields = t.fields || [];
   const cf = t.country?.field, counts = t.country?.counts || { Kenya: 0, Nepal: 0, neither: 0 };
   const avgFill = fields.length && t.records ? Math.round(fields.reduce((s, f) => s + pct(f.filled, t.records), 0) / fields.length) : 0;
-  // The country field and choices are drawn first: they're what the filters ask about.
-  const order = (f) => (f.id === cf?.id ? 0 : f.kind === "choice" ? 1 : f.kind === "date" ? 2 : 3);
-  const charts = [...fields].sort((a, b) => order(a) - order(b)).filter((f) => f.id !== cf?.id).map((f) => fieldCard(f, t, c)).filter(Boolean);
+  // The most telling first: choices (what the filters ask about), then amounts, then dates, each
+  // the fullest first. A field filled in on fewer than one record in ten is folded away.
+  const rank = (f) => ({ choice: 0, number: 1, date: 2 })[f.kind] ?? 3;
+  const drawn = [...fields].filter((f) => f.id !== cf?.id && ["choice", "number", "date"].includes(f.kind))
+    .sort((a, b) => rank(a) - rank(b) || b.filled - a.filled);
+  const rare = (f) => t.records >= 10 && f.filled / t.records < 0.1;
+  const charts = drawn.filter((f) => !rare(f)).map((f) => fieldCard(f, t, c)).filter(Boolean);
+  const rareCharts = drawn.filter(rare).map((f) => fieldCard(f, t, c)).filter(Boolean);
   const rest = fields.filter((f) => !["choice", "number", "date"].includes(f.kind));
   const restLine = (f) => f.kind === "items" ? `${n(f.items.total)} linked across ${n(f.filled)} records`
     : f.kind === "private" ? `${n(f.filled)} filled (contact details: not shown)` : `${n(f.filled)} filled, ${n(f.distinct)} different`;
@@ -260,14 +334,14 @@ function tableHtml(t, c) {
       ${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : t.drill ? "with the value picked" : c && cf ? `in ${c}` : "in this table")}
       ${cf && !c ? `<div class="stat-tile"><div class="s-label"><span class="s-title">Kenya · Nepal</span></div>
           <div class="s-num">${esc(`${n(counts.Kenya)} · ${n(counts.Nepal)}`)}</div><div class="s-sub">${esc(`${pct(counts.Kenya, counts.Kenya + counts.Nepal)}% in Kenya`)}</div>${miniSplit(counts.Kenya, counts.Nepal)}</div>` : ""}
-      ${tile("Fields", fields.length, `${n(charts.length)} drawn as charts`)}
+      ${tile("Fields", fields.length, `${n(charts.length + rareCharts.length)} drawn as charts`)}
       ${tile("Filled in", `${avgFill}%`, "average across fields", avgFill < 50)}
     </div>
     ${t.records ? `<div class="body-grid at-fade">
-      ${card("Records added by month", monthTrend(t.added, { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
-      ${card("How full each field is", bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 100, label: "100% filled" }, top: 10, insight: true, empty: "No records yet." }))}
+      ${card("Records added by month", monthsChart(t.added, { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
+      ${card("How full each field is", `${why("Bars to a line", "Each field against 100% filled: the short bars are the gaps to close.")}${bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 100, label: "100% filled" }, top: 10, insight: true, empty: "No records yet." })}`)}
       ${charts.join("")}
-    </div>` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
+    </div>${rareCharts.length ? `<details class="at-rare"><summary>${esc(`Rarely filled in (${rareCharts.length} fields, under 10% of records)`)}</summary><div class="body-grid">${rareCharts.join("")}</div></details>` : ""}` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
     ${rest.length ? `<h3 class="chart-subhead">Other fields</h3><ul class="at-fields">${rest.map((f) => `<li><b>${esc(f.name)}</b> <span class="hint-inline">${esc(`${typeName(f.type)} · ${restLine(f)}`)}</span></li>`).join("")}</ul>` : ""}
     ${t.preview.rows.length ? `<h3 class="chart-subhead">First ${n(t.preview.rows.length)} records</h3><div class="lms-table-wrap"><table class="lms-table intel-table">
       <thead><tr>${t.preview.columns.map((col) => `<th class="lms-name">${esc(col)}</th>`).join("")}</tr></thead>
