@@ -64,7 +64,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, listBases, nameLinkedRecords, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, listBases, nameLinkedRecords, overview, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8322,6 +8322,14 @@ app.get("/me/airtable", requirePermission("me.view"), async (c) => {
     return c.json({ configured: true, ...head, bases });
   } catch (e) { return airtableFailed(c, e); }
 });
+/* Every programme (QEP, Infrastructure, MEP, SDP, the shared registries) with its tables
+   and headline figures, each counted for Kenya and for Nepal. */
+app.get("/me/airtable/projects", requirePermission("me.view"), async (c) => {
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false, countries: ["Kenya", "Nepal"], projects: [] });
+  try { return c.json({ configured: true, ...(await overview(token)) }); }
+  catch (e) { return airtableFailed(c, e); }
+});
 app.get("/me/airtable/:baseId", requirePermission("me.view"), async (c) => {
   const baseId = c.req.param("baseId");
   if (!BASE_ID.test(baseId)) return c.json({ error: "That isn't an Airtable base id." }, 400);
@@ -8344,7 +8352,10 @@ app.get("/me/airtable/:baseId/:tableId", requirePermission("me.view"), async (c)
     if (!table) return c.json({ error: "There's no such table in this base." }, 404);
     const { records, truncated } = await tableRecords(token, baseId, tableId);
     const named = await nameLinkedRecords(token, baseId, table, tables, records);
-    return c.json({ configured: true, ...summarizeTable(table, named, truncated) });
+    // ?country=Kenya|Nepal keeps that country's records; ?field=&value= one value picked on a chart.
+    const picked = filterRecords(table, named, { country: c.req.query("country"), field: c.req.query("field"), value: c.req.query("value") });
+    const splitBy = picked.country.picked ? null : picked.countryField;
+    return c.json({ configured: true, ...summarizeTable(table, picked.records, truncated, { splitBy }), country: picked.country, drill: picked.drill });
   } catch (e) { return airtableFailed(c, e); }
 });
 

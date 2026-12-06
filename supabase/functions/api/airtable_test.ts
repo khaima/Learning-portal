@@ -6,7 +6,7 @@
  */
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { call, freshWorld } from "./test_world.ts";
-import { baseSchema, clearAirtableCache, describeTables, nameLinkedRecords, summarizeField, summarizeTable, tableRecords, type TableInfo } from "./airtable.ts";
+import { baseSchema, clearAirtableCache, countriesOf, countryField, describeTables, filterRecords, KPIS, kpiFrom, nameLinkedRecords, projectsFrom, summarizeField, summarizeTable, tableRecords, type TableInfo } from "./airtable.ts";
 
 const F = (id: string, name: string, type: string) => ({ id, name, type });
 
@@ -121,6 +121,78 @@ Deno.test("Airtable: linked records show their names, not their ids", async () =
   assert(asked.some((a) => a.includes("fields%5B%5D=fS1")), "only the linked table's primary field is read");
 });
 
+Deno.test("Airtable: Kenya and Nepal, however a table writes them", () => {
+  assertEquals(countriesOf("Kenya"), ["Kenya"]);
+  assertEquals(countriesOf(["NP"]), ["Nepal"]);
+  assertEquals(countriesOf("KE + NP"), ["Kenya", "Nepal"]);
+  assertEquals(countriesOf("KE; NP"), ["Kenya", "Nepal"]);
+  assertEquals(countriesOf("Denmark"), []);
+  assertEquals(countriesOf("Kenyatta Road"), [], "a word that only starts like a country isn't one");
+  assertEquals(countriesOf(null), []);
+});
+
+Deno.test("Airtable: a table filtered to one country, and to a value picked on a chart", () => {
+  const table: TableInfo = { id: "tblAAAAAAAAAAAAAA", name: "Pipeline", primaryFieldId: "f1", fields: [
+    F("f1", "Line", "singleLineText"), F("f2", "Country(zzzz)", "singleSelect"), F("f3", "Activity Country", "singleSelect"),
+    F("f4", "Country", "singleSelect"), { ...F("f5", "Status", "singleSelect"), choices: ["Completed", "On-going"] },
+  ] };
+  const rec = (id: string, country: string | null, status: string) => ({ id, createdTime: "2026-01-01T00:00:00Z", fields: { f1: id, f2: "Nepal", f3: country === "Kenya" ? "KE" : country ? "NP" : null, f4: country, f5: status } });
+  const records = [rec("a", "Kenya", "Completed"), rec("b", "Kenya", "On-going"), rec("c", "Nepal", "Completed"), rec("d", null, "Completed")];
+  assertEquals(countryField(table, records)?.name, "Country", "archived fields are passed over; on a tie the shorter name");
+
+  const all = filterRecords(table, records, {});
+  assertEquals(all.records.length, 4);
+  assertEquals(all.country.counts, { Kenya: 2, Nepal: 1, neither: 1 });
+  const kenya = filterRecords(table, records, { country: "Kenya" });
+  assertEquals(kenya.records.map((r) => r.id), ["a", "b"]);
+  assertEquals(kenya.country.picked, "Kenya");
+  const done = filterRecords(table, records, { country: "Kenya", field: "f5", value: "Completed" });
+  assertEquals(done.records.map((r) => r.id), ["a"]);
+  assertEquals(done.drill, { id: "f5", name: "Status", value: "Completed" });
+  assertEquals(filterRecords(table, records, { country: "Denmark" }).records.length, 4, "only Kenya and Nepal narrow it");
+
+  const s = summarizeTable(table, all.records, false, { splitBy: all.countryField });
+  assertEquals(s.fields.find((f) => f.id === "f5")?.split, [{ label: "Completed", Kenya: 1, Nepal: 1 }, { label: "On-going", Kenya: 1, Nepal: 0 }]);
+  assert(!s.fields.find((f) => f.id === "f4")?.split, "the country field itself isn't split by country");
+  assert(!summarizeTable(table, all.records).fields.some((f) => f.split), "no split unless asked");
+
+  const noCountry: TableInfo = { ...table, fields: [F("f1", "Line", "singleLineText")] };
+  assertEquals(filterRecords(noCountry, records, { country: "Kenya" }).records.length, 4, "a table without a country field isn't narrowed");
+});
+
+Deno.test("Airtable: programmes and their headline figures, by country", () => {
+  const T = (id: string, name: string, fields = [F("f1", "Name", "singleLineText")]): TableInfo => ({ id, name, primaryFieldId: "f1", fields });
+  const bases = [
+    { id: "appKrszB9B9sZ7Kbs", name: "Base 0", permissionLevel: "read" }, { id: "appCxUs50qkzdJX7C", name: "SDP", permissionLevel: "read" },
+    { id: "appNEWNEWNEWNEWNE", name: "New base", permissionLevel: "read" },
+  ];
+  const schemas = {
+    appKrszB9B9sZ7Kbs: [T("tbl1", "Schools 🌍"), T("tbl2", "MEP_Schools_Donors")],
+    appCxUs50qkzdJX7C: [T("tbl3", "SDC_Activities"), T("tbl4", "SDI_Activities"), T("tbl5", "Locations")],
+    appNEWNEWNEWNEWNE: [T("tbl6", "Things"), T("tbl7", "Old things(zzzz)")],
+  };
+  const ps = projectsFrom(bases, schemas);
+  assertEquals(ps.map((p) => p.code), ["MEP", "SDP", "REG", "New base"], "only bases the token reads; a new base is its own programme");
+  assertEquals(ps.find((p) => p.code === "MEP")?.tables.map((t) => t.name), ["MEP_Schools_Donors"]);
+  assertEquals(ps.find((p) => p.code === "REG")?.tables.map((t) => t.name), ["Schools 🌍"]);
+  assertEquals(ps.find((p) => p.code === "SDP")?.tables.map((t) => t.group), ["Coffee", "IT Academy", null]);
+  assertEquals(ps.find((p) => p.code === "New base")?.tables.map((t) => t.archived), [false, true]);
+
+  const pipeline = T("tblP", "L_Infrastructure Pipeline", [F("f1", "Line", "singleLineText"), F("f2", "Country", "singleSelect"),
+    { ...F("f3", "Project Status", "singleSelect"), choices: ["Completed", "On-going", "Upcoming"] }, F("f4", "Total Donation", "currency")]);
+  const r = (country: string, status: string, gift: number) => ({ id: `r${Math.random()}`, createdTime: "2026-01-01T00:00:00Z", fields: { f2: country, f3: status, f4: gift } });
+  const k = kpiFrom(KPIS.find((x) => x.label === "Pipeline lines")!, pipeline, [r("Kenya", "Completed", 100), r("Nepal", "Completed", 50), r("Nepal", "On-going", 25.5)]) as any;
+  assertEquals(k.records, { total: 3, Kenya: 1, Nepal: 2 });
+  assertEquals([k.sum.total, k.sum.Kenya, k.sum.Nepal], [175.5, 100, 75.5]);
+  assertEquals(k.by.values.map((v: any) => [v.label, v.Kenya, v.Nepal]), [["Completed", 1, 1], ["On-going", 0, 1]], "in the field's own order, only values in use");
+
+  const mep = T("tblM", "MEP_Schools_Donors", [F("f1", "School", "singleLineText"), F("f2", "Country (from Schools)", "multipleLookupValues"), F("f3", "Donor", "multilineText")]);
+  const m = kpiFrom(KPIS.find((x) => x.label === "MEP schools")!, mep, [
+    { id: "m1", createdTime: "", fields: { f2: ["Nepal"], f3: "A" } }, { id: "m2", createdTime: "", fields: { f2: ["Nepal"], f3: "A" } }, { id: "m3", createdTime: "", fields: { f2: ["Kenya"], f3: "B" } },
+  ]) as any;
+  assertEquals(m.distinct, { label: "Donors", total: 2, Kenya: 1, Nepal: 1 });
+});
+
 Deno.test("Airtable: without the token the routes say so, and only M&E may ask", async () => {
   freshWorld();
   const list = await call("GET", "/me/airtable", "tok_me");
@@ -131,5 +203,7 @@ Deno.test("Airtable: without the token the routes say so, and only M&E may ask",
   assertEquals([base.json.configured, base.json.base.name, base.json.automations.length], [false, "QEP", 16]);
   assertEquals((await call("GET", "/me/airtable/not-a-base", "tok_me")).status, 400);
   assertEquals((await call("GET", "/me/airtable/appJZZxgNUEbh2Oi9/tblAAAAAAAAAAAAAA", "tok_me")).json.configured, false);
+  const projects = await call("GET", "/me/airtable/projects", "tok_me");
+  assertEquals([projects.status, projects.json.configured, projects.json.projects], [200, false, []], "/projects isn't taken for a base id");
   for (const tok of ["tok_admin", "tok_education_team", "tok_teacher"]) assertEquals((await call("GET", "/me/airtable", tok)).status, 403, tok);
 });

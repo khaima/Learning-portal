@@ -372,6 +372,7 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/me/airtable-automations", ME_ROLES),
   // The M&E Airtable account, read live (no token in tests: { configured: false }).
   r("GET", "/me/airtable", ME_ROLES),
+  r("GET", "/me/airtable/projects", ME_ROLES),
   r("GET", "/me/airtable/:baseId", ME_ROLES, undefined, "/me/airtable/appKrszB9B9sZ7Kbs"),
   r("GET", "/me/airtable/:baseId/:tableId", ME_ROLES, undefined, "/me/airtable/appKrszB9B9sZ7Kbs/tblAAAAAAAAAAAAAA"),
   // The change history: the Super Admin's.
