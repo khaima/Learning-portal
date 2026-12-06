@@ -20,6 +20,9 @@ Deno.test("Airtable: each kind of field becomes its own chart", () => {
   assertEquals(num.kind, "number");
   assertEquals([num.number?.sum, num.number?.average, num.number?.min, num.number?.max], [60, 20, 10, 30]);
   assertEquals(num.number?.bins.reduce((t, b) => t + b.value, 0), 3, "every value is in a bin");
+  assertEquals([num.number?.median, num.number?.distinct, num.number?.integer], [20, 3, true]);
+  assertEquals(num.number?.exact, [{ label: "10", value: 1 }, { label: "20", value: 1 }, { label: "30", value: 1 }], "a short scale of whole numbers: each value counted");
+  assertEquals(summarizeField(F("f2b", "Cost", "currency"), [1.5, 2.25]).number?.exact, null, "not whole numbers: no exact counts");
 
   const date = summarizeField(F("f3", "Visit", "date"), ["2026-01-05", "2026-01-20", "2026-03-01"]);
   assertEquals(date.kind, "date");
@@ -33,6 +36,10 @@ Deno.test("Airtable: each kind of field becomes its own chart", () => {
 
   const tick = summarizeField(F("f6", "Done", "checkbox"), [true, true, null]);
   assertEquals(tick.choices?.values, [{ label: "Yes", value: 2 }]);
+
+  const tags = summarizeField({ ...F("f6b", "Tags", "multipleSelects"), choices: ["B", "A"] }, [["A", "B"], ["A"]]);
+  assertEquals([tags.multi, tags.order], [true, ["B", "A"]], "a multiple choice says so, and keeps the field's own order");
+  assertEquals(choice.multi, false);
 
   const links = summarizeField(F("f7", "Schools", "multipleRecordLinks"), [["rec1", "rec2"], ["rec3"], []]);
   assertEquals([links.kind, links.filled, links.items?.total], ["items", 2, 3]);

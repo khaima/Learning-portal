@@ -225,7 +225,15 @@ function spread(nums: number[]) {
       bins.push({ label: `${fmt(round(lo))}–${fmt(round(hi))}`, value: nums.filter((v) => (i === k - 1 ? v >= lo && v <= hi : v >= lo && v < hi)).length, from: round(lo), to: round(hi) });
     }
   }
-  return { sum: round(sum), average: round(sum / nums.length), min, max, bins };
+  // The middle value, how many different values, whether they're whole numbers, and — for a
+  // short scale of whole numbers (a rating, a count of rooms) — how many records hold each one.
+  const sorted = [...nums].sort((a, b) => a - b), mid = sorted.length >> 1;
+  const median = sorted.length % 2 ? sorted[mid] : (sorted[mid - 1] + sorted[mid]) / 2;
+  const each = new Map<number, number>();
+  for (const v of nums) each.set(v, (each.get(v) ?? 0) + 1);
+  const integer = nums.every(Number.isInteger);
+  const exact = integer && each.size <= 12 ? [...each].sort((a, b) => a[0] - b[0]).map(([v, count]) => ({ label: fmt(v), value: count })) : null;
+  return { sum: round(sum), average: round(sum / nums.length), median: round(median), min, max, distinct: each.size, integer, exact, bins };
 }
 const round = (v: number) => Math.round(v * 100) / 100;
 const fmt = (v: number) => (Math.abs(v) >= 1000 ? Math.round(v).toLocaleString("en") : String(round(v)));
@@ -238,6 +246,9 @@ export type FieldSummary = {
   months?: { label: string; value: number }[];
   items?: { total: number; average: number };
   distinct?: number;
+  /** For a choice: the field's own order of its options (Airtable's), and whether a record can hold several. */
+  order?: string[];
+  multi?: boolean;
   /** For a choice, with every country shown: each value's records in Kenya and in Nepal. */
   split?: { label: string; Kenya: number; Nepal: number }[];
 };
@@ -266,7 +277,8 @@ export function summarizeField(field: FieldInfo, cells: unknown[]): FieldSummary
   const words = filled.flatMap(labels);
   const choices = countTop(words);
   if (CHOICE.has(field.type) || (words.length && choices.distinct <= TEXT_AS_CHOICE && choices.distinct < Math.max(2, filled.length))) {
-    return { ...base, kind: "choice", choices };
+    const multi = field.type === "multipleSelects" || field.type === "multipleCollaborators" || filled.some((v) => Array.isArray(v) && v.length > 1);
+    return { ...base, kind: "choice", choices, multi, ...(field.choices?.length ? { order: field.choices } : {}) };
   }
   return { ...base, kind: "text", distinct: choices.distinct };
 }
