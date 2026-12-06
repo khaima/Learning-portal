@@ -83,7 +83,7 @@ const PAGES = {
   "mel-results": { label: "Indicator results", icon: "target", needs: ["me.view"], filters: ["county", "school"], purpose: "Each indicator's target and actual. Record actuals here." },
   "mel-reports": { label: "M&E reports", icon: "log", needs: ["me.view"], filters: ["county", "school"], purpose: "Reports that keep a period's results." },
   // The M&E Airtable dashboard: each base's tables, fields and records, live, and its automations (airtable-automations-ui.js, GET /me/airtable…).
-  "airtable-automations": { label: "Airtable", icon: "plug", needs: ["me.view"], purpose: "Pick an Airtable base to chart its tables, fields and records, and its automations." },
+  "airtable-automations": { label: "Airtable", icon: "plug", needs: ["me.view"], purpose: "Filter Airtable by country (Kenya, Nepal) and programme, and chart its tables, fields, records and automations." },
   "data-quality": { label: "Data quality", icon: "check", needs: ["data_quality.view"], badge: "dataQuality", filters: true, purpose: "Find and fix duplicate, missing or wrong records." },
   schools: { label: "Schools & counties", icon: "school", needs: ["schools.manage"], filters: true, purpose: "The counties and schools every list in the portal uses." },
   calendar: { label: "Academic calendar", icon: "calendar", needs: ["calendar.manage"], purpose: "The current school year, and starting the next." },

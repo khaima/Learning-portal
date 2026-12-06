@@ -3,20 +3,32 @@
    (GET /me/airtable…, airtable.ts; GET /me/airtable-automations,
    airtable_automations.ts).
 
-   Pick a base (Base 0, QEP, Infrastructure, SDP, any other the token
-   sees) and the page draws itself: how the base is built, its
-   automations, and — table by table — a chart for every field: counts
-   for choices, a spread for numbers, months for dates, how full each
-   field is, and the first rows. "All bases" is the automations across
-   the account. Airtable is only read. Without the AIRTABLE_TOKEN secret
-   the page says how to add it, and shows the automations alone.
-   Loaded the first time the page opens (console.js).
+   Two filters, one under the other: a country (Kenya, Nepal or both),
+   then a programme (QEP, Infrastructure, MEP, SDP, the shared
+   registries — any other base the token sees is a programme of its own).
+
+   Overview: each programme's headline figures for the country picked
+   and, with both countries, a bar per figure split Kenya / Nepal. A
+   figure opens its table.
+   A programme: its figures, its tables (archived ones tucked away),
+   and the table picked drawn field by field for the country picked —
+   with both countries every choice is split Kenya / Nepal. Picking a
+   bar narrows the table to that value (and the "×" on its chip widens
+   it again). Automations: the snapshot of the account's automations.
+
+   The picks are remembered on this device. Airtable is only read.
+   Without the AIRTABLE_TOKEN secret the page says how to add it, and
+   shows the automations alone. Loaded the first time the page opens
+   (console.js).
    ============================================================ */
 import { apiGet } from "./api.js";
-import { barList, columnChart, stackRows } from "./charts.js";
+import { barList, columnChart, donut, stackRows } from "./charts.js";
 import { esc, skeleton, errorState, emptyState, filteredEmpty, friendlyError } from "./util.js";
 
 const ONOFF = [{ label: "On", colour: "var(--cat-1)" }, { label: "Off", colour: "var(--paper-sunk)" }];
+const KE = "var(--cat-1)", NP = "var(--cat-2)";
+const BY_COUNTRY = [{ label: "Kenya", colour: KE }, { label: "Nepal", colour: NP }];
+const STATUS = ["var(--seq-4)", "var(--seq-3)", "var(--seq-2)", "var(--seq-1)", "var(--neutral)"];
 const n = (v) => Number(v || 0).toLocaleString();
 const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const month = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([], { month: "short", year: "numeric", timeZone: "UTC" });
@@ -31,11 +43,18 @@ const TYPE = {
 };
 const typeName = (t) => TYPE[t] || t;
 
+const STORE = "hpf.airtable.picks";
+const loadPicks = () => { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } };
+const savePicks = (s) => { try { localStorage.setItem(STORE, JSON.stringify({ country: s.country, project: s.project, table: s.table })); } catch { /* private mode */ } };
+
 function tile(label, value, sub, warn = false) {
   return `<div class="stat-tile${warn ? " intel-warn" : ""}"><div class="s-label"><span class="s-title">${esc(label)}</span></div>
     <div class="s-num">${esc(typeof value === "number" ? n(value) : value)}</div><div class="s-sub">${esc(sub)}</div></div>`;
 }
 const card = (title, body, wide = false) => `<div class="chart-card${wide ? " at-wide" : ""}"><h3 class="chart-subhead">${esc(title)}</h3>${body}</div>`;
+/** One thin bar split Kenya / Nepal (read out, so it needn't be seen). */
+const miniSplit = (k, p) => (k + p ? `<div class="at-mini" role="img" aria-label="${esc(`Kenya ${n(k)}, Nepal ${n(p)}`)}"><span style="flex:${k};background:${KE}"></span><span style="flex:${p};background:${NP}"></span></div>` : "");
+const dot = (c) => `<i class="at-dot${c ? "" : " at-both"}"${c ? ` style="background:${c === "Kenya" ? KE : NP}"` : ""} aria-hidden="true"></i>`;
 
 /* ---- automations (the snapshot) ---- */
 
@@ -86,47 +105,136 @@ const onOffBy = (rows, key) => {
 };
 const onOffRows = (groups) => groups.map((g) => ({ label: g.label, parts: [g.on, g.off], figure: n(g.on + g.off), figureNote: g.off ? `${n(g.off)} off` : "all on" }));
 
+function automationsHtml(autos, bases, live) {
+  const t = autos.totals;
+  return `<div class="panel at-fade"><div class="panel-head"><h2>Automations</h2></div>
+      <p class="chart-meta">${esc(`${n(t.on)} of ${n(t.total)} automations are on; ${n(t.off)} are off and ${n(t.flagged)} need a look.`)}</p>
+      <div class="stat-row">
+        ${tile("Bases", bases.length, live ? "the token can read" : "in the M&E account")}
+        ${tile("Automations", t.total, "across every base")}
+        ${tile("Switched off", t.off, "keep, fix or delete", t.off > 0)}
+        ${tile("Need a look", t.flagged, "off, unnamed or a copy", t.flagged > 0)}
+        ${tile("Reach outside Airtable", t.outside, "email, GitHub or Salesforce")}
+      </div>
+      <div class="body-grid">
+        ${card("Automations by base", stackRows(autos.bases.filter((b) => b.total).map((b) => ({ label: b.name, parts: [b.on, b.off], figure: n(b.total), figureNote: b.off ? `${n(b.off)} off` : "all on" })), ONOFF, { noun: "automations", title: "Automations by base" }))}
+        ${card("What they reach", stackRows(autos.reaches.map((r) => ({ label: r.name, parts: [r.on, r.off], figure: n(r.total), figureNote: r.off ? `${n(r.off)} off` : "" })), ONOFF, { noun: "automations", title: "Automations by what they reach" }))}
+      </div></div>
+    <div class="panel"><div class="panel-head"><h2>Needs a look</h2></div>${attentionHtml(autos.automations || [])}</div>
+    <div class="panel" id="atAutos"></div>`;
+}
+
+/* ---- headline figures ---- */
+
+/** A figure's value in the country picked (a table without a country field: all of it). */
+const valueIn = (split, k, c) => (c && k.hasCountry ? split[c] : split.total);
+
+/** A headline figure as a tile that opens its table. */
+function kpiTile(p, k, c, split = k.records, label = k.label) {
+  const v = valueIn(split, k, c);
+  const sub = !k.hasCountry ? (c ? `No country field: all ${k.noun}` : `in ${k.table.name}`)
+    : c ? `${split === k.records ? `${pct(v, split.total)}% of all ${k.noun}` : `${pct(v, split.total)}% of the total`} · ${k.table.name}`
+    : `Kenya ${n(split.Kenya)} · Nepal ${n(split.Nepal)}`;
+  return `<button type="button" class="stat-tile at-kpi" data-open="${esc(`${p.code}|${k.table.id}`)}" aria-label="${esc(`${label}: ${n(v)}. Open ${k.table.name}`)}">
+    <div class="s-label"><span class="s-title">${esc(label)}</span><span class="at-go" aria-hidden="true">→</span></div>
+    <div class="s-num">${esc(n(v))}</div><div class="s-sub">${esc(sub)}</div>${!c && k.hasCountry ? miniSplit(split.Kenya, split.Nepal) : ""}</button>`;
+}
+const kpiTiles = (p, c) => p.kpis.flatMap((k) => [
+  kpiTile(p, k, c),
+  k.sum ? kpiTile(p, k, c, k.sum, k.sum.label) : "",
+  k.distinct ? kpiTile(p, k, c, k.distinct, k.distinct.label) : "",
+]).join("");
+/** A breakdown (the pipeline by status) in the country picked: a ring for a few parts, bars for more. */
+function breakdown(k, c) {
+  const parts = k.by.values.map((v, i) => ({ label: v.label, value: valueIn(v, k, c), colour: STATUS[i] || "var(--neutral)" }));
+  return card(`${k.label} by ${k.by.field}`, donut(parts, { noun: k.noun, title: `${k.label} by ${k.by.field}`, colours: STATUS }));
+}
+
+function overviewHtml(data, c) {
+  const projects = data.projects;
+  if (!projects.length) return `<div class="panel">${emptyState("The token can't read any programme's base yet.")}</div>`;
+  const figures = projects.flatMap((p) => p.kpis.filter((k) => k.hasCountry).map((k) => ({ p, k })));
+  const compare = !c && figures.length ? `<div class="panel at-fade"><div class="panel-head"><h2>Kenya and Nepal, side by side</h2>
+      <span class="chart-meta" style="margin:0">Each programme's records, split by country</span></div>
+      ${stackRows(figures.map(({ p, k }) => ({ label: `${p.code} · ${k.label}`, parts: [k.records.Kenya, k.records.Nepal],
+        figure: n(k.records.Kenya + k.records.Nepal), figureNote: `${pct(k.records.Kenya, k.records.Kenya + k.records.Nepal)}% Kenya` })), BY_COUNTRY, { noun: "records", title: "Records by country" })}</div>` : "";
+  const leaders = c ? `<div class="stat-row at-fade">${projects.filter((p) => p.kpis.length).map((p) => {
+    const k = p.kpis[0];
+    return kpiTile(p, k, c, k.records, `${p.code} · ${k.label}`);
+  }).join("")}</div>` : "";
+  const cards = projects.map((p) => {
+    const live = p.tables.filter((t) => !t.archived).length;
+    const by = p.kpis.find((k) => k.by);
+    return `<section class="panel at-proj-card at-fade" aria-label="${esc(p.name)}">
+      <div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
+        <button type="button" class="btn btn-outline btn-sm" data-project="${esc(p.code)}">Open <span aria-hidden="true">→</span></button></div>
+      <p class="chart-meta">${esc(`${n(live)} tables in ${p.baseName}${c ? ` · ${c}` : ""}`)}</p>
+      ${p.kpis.length ? `<div class="stat-row at-kpis">${kpiTiles(p, c)}</div>` : `<p class="hint-inline">No headline figures set for this programme: open it to chart its tables.</p>`}
+      ${by ? breakdown(by, c) : ""}</section>`;
+  }).join("");
+  return `${leaders}${compare}<div class="at-proj-grid">${cards}</div>`;
+}
+
 /* ---- a table, field by field ---- */
 
-function fieldCard(f, records) {
+const drillRows = (f) => f.choices.values.map((v) => ({ ...v, drill: { atField: f.id, atValue: v.label } }));
+function fieldCard(f, t, c) {
+  const records = t.records;
   const full = `${n(f.filled)} of ${n(records)} filled (${pct(f.filled, records)}%)`;
+  const meta = `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>`;
   if (f.kind === "choice") {
     const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(f.choices.distinct - f.choices.values.length)} other values.`)}</p>` : "";
-    return card(f.name, `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>${barList(f.choices.values, { noun: "records", sort: true, top: 10, empty: "Nothing filled in yet." })}${other}`);
+    if (f.split?.some((r) => r.Kenya || r.Nepal)) {
+      const rows = f.split.slice(0, 8).map((r) => ({ label: r.label, parts: [r.Kenya, r.Nepal], figure: n(f.choices.values.find((v) => v.label === r.label)?.value), figureNote: r.Kenya + r.Nepal ? `${pct(r.Kenya, r.Kenya + r.Nepal)}% Kenya` : "" }));
+      const chips = f.choices.values.slice(0, 12).map((v) => `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("");
+      return card(f.name, `${meta}${stackRows(rows, BY_COUNTRY, { noun: "records", title: `${f.name} by country` })}
+        <p class="at-chips-label">Show only:</p><div class="at-tables">${chips}</div>${other}`);
+    }
+    return card(f.name, `${meta}${barList(drillRows(f), { noun: "records", sort: true, top: 10, insight: true, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
   }
   if (f.kind === "number") {
     const s = f.number;
-    return card(f.name, `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>
+    return card(f.name, `${meta}
       <p class="at-figs"><span><b>${esc(n(s.sum))}</b> total</span><span><b>${esc(n(s.average))}</b> average</span><span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>
       ${columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(f.name, `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>${columnChart(f.months.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, title: `${f.name} by month` })}`);
+    return card(f.name, `${meta}${columnChart(f.months.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, insight: true, title: `${f.name} by month` })}`);
   }
   return "";
 }
 
-function tableHtml(t) {
+function tableHtml(t, c) {
   const fields = t.fields || [];
-  const avgFill = fields.length ? Math.round(fields.reduce((s, f) => s + pct(f.filled, t.records), 0) / fields.length) : 0;
-  const charts = fields.map((f) => fieldCard(f, t.records)).filter(Boolean);
+  const cf = t.country?.field, counts = t.country?.counts || { Kenya: 0, Nepal: 0, neither: 0 };
+  const avgFill = fields.length && t.records ? Math.round(fields.reduce((s, f) => s + pct(f.filled, t.records), 0) / fields.length) : 0;
+  // The country field and choices are drawn first: they're what the filters ask about.
+  const order = (f) => (f.id === cf?.id ? 0 : f.kind === "choice" ? 1 : f.kind === "date" ? 2 : 3);
+  const charts = [...fields].sort((a, b) => order(a) - order(b)).filter((f) => f.id !== cf?.id).map((f) => fieldCard(f, t, c)).filter(Boolean);
   const rest = fields.filter((f) => !["choice", "number", "date"].includes(f.kind));
   const restLine = (f) => f.kind === "items" ? `${n(f.items.total)} linked across ${n(f.filled)} records`
     : f.kind === "private" ? `${n(f.filled)} filled (contact details: not shown)` : `${n(f.filled)} filled, ${n(f.distinct)} different`;
-  return `<div class="stat-row">
-      ${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : "in this table")}
+  const scope = c && !cf ? `<p class="at-note">This table has no country field, so it shows every record, not only ${esc(c)}.</p>`
+    : cf ? `<p class="chart-meta">${esc(`Country from “${cf.name}”${counts.neither ? ` · ${n(counts.neither)} records name neither Kenya nor Nepal` : ""}`)}</p>` : "";
+  const drill = t.drill ? `<div class="at-crumb-chips"><button type="button" class="at-chip is-on" data-clear-drill aria-label="${esc(`Showing only ${t.drill.name}: ${t.drill.value}. Show all again`)}">${esc(`${t.drill.name}: ${t.drill.value}`)} <span aria-hidden="true">×</span></button></div>` : "";
+  return `<div class="panel-head"><h2>${esc(t.table.name)}</h2><span class="chart-meta" style="margin:0">${esc(`${n(t.records)} of ${n(t.country?.of ?? t.records)} records${c && cf ? ` · ${c}` : ""}`)}</span></div>
+    ${drill}${scope}
+    <div class="stat-row at-fade">
+      ${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : t.drill ? "with the value picked" : c && cf ? `in ${c}` : "in this table")}
+      ${cf && !c ? `<div class="stat-tile"><div class="s-label"><span class="s-title">Kenya · Nepal</span></div>
+          <div class="s-num">${esc(`${n(counts.Kenya)} · ${n(counts.Nepal)}`)}</div><div class="s-sub">${esc(`${pct(counts.Kenya, counts.Kenya + counts.Nepal)}% in Kenya`)}</div>${miniSplit(counts.Kenya, counts.Nepal)}</div>` : ""}
       ${tile("Fields", fields.length, `${n(charts.length)} drawn as charts`)}
       ${tile("Filled in", `${avgFill}%`, "average across fields", avgFill < 50)}
     </div>
-    <div class="body-grid">
-      ${card("Records added by month", columnChart(t.added.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, title: "Records added by month", empty: "No records yet." }))}
+    ${t.records ? `<div class="body-grid at-fade">
+      ${card("Records added by month", columnChart(t.added.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, insight: true, title: "Records added by month", empty: "No records yet." }))}
       ${card("How full each field is", barList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", sort: true, top: 10, empty: "No records yet." }))}
       ${charts.join("")}
-    </div>
+    </div>` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
     ${rest.length ? `<h3 class="chart-subhead">Other fields</h3><ul class="at-fields">${rest.map((f) => `<li><b>${esc(f.name)}</b> <span class="hint-inline">${esc(`${typeName(f.type)} · ${restLine(f)}`)}</span></li>`).join("")}</ul>` : ""}
     ${t.preview.rows.length ? `<h3 class="chart-subhead">First ${n(t.preview.rows.length)} records</h3><div class="lms-table-wrap"><table class="lms-table intel-table">
-      <thead><tr>${t.preview.columns.map((c) => `<th class="lms-name">${esc(c)}</th>`).join("")}</tr></thead>
-      <tbody>${t.preview.rows.map((r) => `<tr>${r.map((c) => `<td class="lms-name wrap">${esc(c)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}`;
+      <thead><tr>${t.preview.columns.map((col) => `<th class="lms-name">${esc(col)}</th>`).join("")}</tr></thead>
+      <tbody>${t.preview.rows.map((r) => `<tr>${r.map((cell) => `<td class="lms-name wrap">${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}`;
 }
 
 /* ---- the page ---- */
@@ -141,97 +249,135 @@ const SETUP = `<div class="panel at-setup"><div class="panel-head"><h2>Connect A
   <p class="hint-inline">The portal only reads from Airtable: it never changes a base.</p></div>`;
 
 export async function renderAirtableAutomations(el) {
-  el.innerHTML = `<div class="panel"><div class="panel-head"><h2>Airtable</h2><span class="chart-meta" id="atWhen" style="margin:0"></span></div>
-    <div class="at-picker" id="atPicker" role="group" aria-label="Choose a base">${skeleton(1, { avatar: false })}</div></div>
+  el.innerHTML = `<div class="panel at-head"><div class="panel-head"><h2>Airtable</h2><span class="chart-meta" id="atWhen" style="margin:0"></span></div>
+    <div id="atFilters">${skeleton(1, { avatar: false })}</div><p class="at-crumb" id="atCrumb" aria-live="polite"></p></div>
     <div id="atSetup"></div><div id="atView"></div>`;
   let home, autos;
   try { [home, autos] = await Promise.all([apiGet("/me/airtable"), apiGet("/me/airtable-automations")]); }
-  catch (e) { el.querySelector("#atPicker").innerHTML = errorState(friendlyError(e), () => renderAirtableAutomations(el)); return; }
+  catch (e) { el.querySelector("#atFilters").innerHTML = errorState(friendlyError(e), () => renderAirtableAutomations(el)); return; }
 
   const live = !!home.configured;
-  el.querySelector("#atWhen").textContent = live ? `Live from Airtable · automations as of ${day(autos.snapshotDate)}` : `Automations as of ${day(autos.snapshotDate)} · Airtable not connected`;
-  if (!live) el.querySelector("#atSetup").innerHTML = SETUP;
   const bases = home.bases || [];
-  const picker = el.querySelector("#atPicker");
-  picker.innerHTML = [{ id: "", name: "All bases" }, ...bases].map((b) =>
-    `<button type="button" class="btn btn-outline" data-base="${esc(b.id)}" aria-pressed="false">${esc(b.name)}${b.automations ? ` <span class="hint-inline">${esc(n(b.automations.total))}</span>` : ""}</button>`).join("");
   const view = el.querySelector("#atView");
-  let seq = 0;
-
-  const showAll = () => {
-    const t = autos.totals, rows = autos.automations || [];
-    view.innerHTML = `<div class="panel"><div class="panel-head"><h2>All bases</h2></div>
-        <p class="chart-meta">${esc(`${n(t.on)} of ${n(t.total)} automations are on; ${n(t.off)} are off and ${n(t.flagged)} need a look.`)}</p>
-        <div class="stat-row">
-          ${tile("Bases", bases.length, live ? "the token can read" : "in the M&E account")}
-          ${tile("Automations", t.total, "across every base")}
-          ${tile("Switched off", t.off, "keep, fix or delete", t.off > 0)}
-          ${tile("Need a look", t.flagged, "off, unnamed or a copy", t.flagged > 0)}
-          ${tile("Reach outside Airtable", t.outside, "email, GitHub or Salesforce")}
-        </div>
-        <div class="body-grid">
-          ${card("Automations by base", stackRows(autos.bases.filter((b) => b.total).map((b) => ({ label: b.name, parts: [b.on, b.off], figure: n(b.total), figureNote: b.off ? `${n(b.off)} off` : "all on" })), ONOFF, { noun: "automations", title: "Automations by base" }))}
-          ${card("What they reach", stackRows(autos.reaches.map((r) => ({ label: r.name, parts: [r.on, r.off], figure: n(r.total), figureNote: r.off ? `${n(r.off)} off` : "" })), ONOFF, { noun: "automations", title: "Automations by what they reach" }))}
-        </div>
-        <p class="hint-inline">Pick a base above to see its tables and a chart for every field.</p></div>
-      <div class="panel"><div class="panel-head"><h2>Needs a look</h2></div>${attentionHtml(rows)}</div>
-      <div class="panel" id="atAutos"></div>`;
-    automationsPanel(view.querySelector("#atAutos"), rows, { bases: autos.bases.map((b) => b.name) });
+  el.querySelector("#atWhen").textContent = live ? `Live from Airtable · automations as of ${day(autos.snapshotDate)}` : `Automations as of ${day(autos.snapshotDate)} · Airtable not connected`;
+  const showAutomations = () => {
+    view.innerHTML = automationsHtml(autos, bases, live);
+    automationsPanel(view.querySelector("#atAutos"), autos.automations || [], { bases: autos.bases.map((b) => b.name) });
   };
+  if (!live) {
+    el.querySelector("#atSetup").innerHTML = SETUP;
+    el.querySelector("#atFilters").innerHTML = "";
+    showAutomations();
+    return;
+  }
 
-  const showTable = async (baseId, tableId) => {
+  const picks = loadPicks();
+  const state = { country: ["Kenya", "Nepal"].includes(picks.country) ? picks.country : "", project: picks.project || "overview", table: picks.table || "", drill: null };
+  let data = null, seq = 0;
+  const filters = el.querySelector("#atFilters"), crumb = el.querySelector("#atCrumb");
+
+  const drawFilters = () => {
+    const seg = (items, attr, cur, label) => `<div class="at-seg" role="group" aria-label="${esc(label)}">${items.map((it) =>
+      `<button type="button" class="at-seg-btn" data-${attr}="${esc(it.id)}" aria-pressed="${it.id === cur}"${it.title ? ` title="${esc(it.title)}"` : ""}>${it.html}</button>`).join("")}</div>`;
+    const countries = [{ id: "", html: `${dot("")}All countries` }, { id: "Kenya", html: `${dot("Kenya")}Kenya` }, { id: "Nepal", html: `${dot("Nepal")}Nepal` }];
+    const projects = [{ id: "overview", html: "Overview" },
+      ...(data?.projects || []).map((p) => ({ id: p.code, html: esc(p.code === "REG" ? "Registries" : p.code), title: p.name })),
+      { id: "automations", html: `Automations <span class="at-count">${esc(n(autos.totals.total))}</span>` }];
+    filters.innerHTML = `<div class="at-filters">
+      <div class="at-filter-row"><span class="at-filter-label">Country</span>${seg(countries, "country", state.country, "Country")}</div>
+      <div class="at-filter-row"><span class="at-filter-label">Project</span>${seg(projects, "project", state.project, "Project")}</div></div>`;
+  };
+  const drawCrumb = () => {
+    const p = data?.projects.find((x) => x.code === state.project);
+    const t = p?.tables.find((x) => x.id === state.table);
+    const bits = [`${dot(state.country)}<b>${esc(state.country || "Kenya and Nepal")}</b>`,
+      state.project === "overview" ? "Overview" : state.project === "automations" ? "Automations" : esc(p?.name || state.project)];
+    if (p && t) bits.push(esc(t.name));
+    if (p && t && state.drill) bits.push(esc(`${state.drill.name}: ${state.drill.value}`));
+    crumb.innerHTML = bits.join(`<span class="at-sep" aria-hidden="true">›</span>`);
+  };
+  const go = () => { savePicks(state); drawFilters(); drawCrumb(); render(); };
+
+  const loadTable = async (p) => {
     const box = view.querySelector("#atTableView");
     if (!box) return;
     const mine = ++seq;
     box.innerHTML = skeleton(4, { avatar: false });
+    const q = new URLSearchParams();
+    if (state.country) q.set("country", state.country);
+    if (state.drill) { q.set("field", state.drill.field); q.set("value", state.drill.value); }
     try {
-      const t = await apiGet(`/me/airtable/${encodeURIComponent(baseId)}/${encodeURIComponent(tableId)}`);
-      if (mine === seq) box.innerHTML = tableHtml(t);
-    } catch (e) { if (mine === seq) box.innerHTML = errorState(friendlyError(e), () => showTable(baseId, tableId)); }
+      const t = await apiGet(`/me/airtable/${encodeURIComponent(p.baseId)}/${encodeURIComponent(state.table)}${q.toString() ? `?${q}` : ""}`);
+      if (mine !== seq) return;
+      if (state.drill && t.drill) state.drill.name = t.drill.name;
+      box.innerHTML = tableHtml(t, state.country);
+      drawCrumb();
+    } catch (e) { if (mine === seq) box.innerHTML = errorState(friendlyError(e), () => loadTable(p)); }
   };
 
-  const showBase = async (b) => {
-    const mine = ++seq;
-    view.innerHTML = `<div class="panel">${skeleton(4, { avatar: false })}</div>`;
-    let d;
-    try { d = await apiGet(`/me/airtable/${encodeURIComponent(b.id)}`); }
-    catch (e) { if (mine === seq) view.innerHTML = `<div class="panel">${errorState(friendlyError(e), () => showBase(b))}</div>`; return; }
-    if (mine !== seq) return;
-    const rows = d.automations || [], off = rows.filter((r) => !r.on).length;
-    const tables = d.tables || [], fieldCount = tables.reduce((s, t) => s + t.fields, 0);
-    view.innerHTML = `<div class="panel"><div class="panel-head"><h2>${esc(d.base?.name || b.name)}</h2>${b.unreadable ? `<span class="pill warm">The token can't read this base</span>` : ""}</div>
-        <div class="stat-row">
-          ${live ? tile("Tables", tables.length, "in this base") : ""}
-          ${live ? tile("Fields", fieldCount, "across its tables") : ""}
-          ${tile("Automations", rows.length, rows.length ? `${n(rows.length - off)} on` : "none in this base")}
-          ${tile("Switched off", off, "keep, fix or delete", off > 0)}
-        </div>
-        <div class="body-grid">
-          ${live && tables.length ? card("Tables by number of fields", barList(tables.map((t) => ({ label: t.name, value: t.fields })), { noun: "fields", sort: true, top: 10 })) : ""}
-          ${live && d.fieldTypes?.length ? card("Kinds of field", barList(d.fieldTypes.map((x) => ({ label: typeName(x.label), value: x.value })), { noun: "fields", sort: true, top: 10 })) : ""}
-          ${rows.length ? card("Automations by section", stackRows(onOffRows(onOffBy(rows, "section")), ONOFF, { noun: "automations", title: "Automations by section" })) : ""}
-          ${rows.length ? card("What they reach", stackRows(onOffRows(onOffBy(rows, "reaches")), ONOFF, { noun: "automations", title: "Automations by what they reach" })) : ""}
-        </div></div>
-      ${live && tables.length ? `<div class="panel"><div class="panel-head"><h2>Table</h2>
-          <span class="dq-head-actions"><label class="sr-only" for="atTablePick">Table</label><select id="atTablePick">${tables.map((t) => `<option value="${esc(t.id)}">${esc(t.name)}</option>`).join("")}</select></span></div>
-        <div id="atTableView"></div></div>` : ""}
-      ${rows.some((r) => r.flag) ? `<div class="panel"><div class="panel-head"><h2>Needs a look</h2></div>${attentionHtml(rows)}</div>` : ""}
-      ${rows.length ? `<div class="panel" id="atAutos"></div>` : `<div class="panel">${emptyState("This base has no automations.")}</div>`}`;
+  const showProject = (p) => {
+    const c = state.country;
+    const current = p.tables.filter((t) => !t.archived), old = p.tables.filter((t) => t.archived);
+    if (!p.tables.some((t) => t.id === state.table)) { state.table = p.kpis[0]?.table.id || current[0]?.id || p.tables[0]?.id || ""; state.drill = null; savePicks(state); }
+    const chip = (t) => `<button type="button" class="at-chip" data-table="${esc(t.id)}" aria-pressed="${t.id === state.table}">${esc(t.name)}</button>`;
+    const groups = [...new Set(current.map((t) => t.group))];
+    const chips = groups.length > 1 || groups[0]
+      ? groups.map((g) => `<p class="at-group">${esc(g || "Other tables")}</p><div class="at-tables">${current.filter((t) => t.group === g).map(chip).join("")}</div>`).join("")
+      : `<div class="at-tables">${current.map(chip).join("")}</div>`;
+    const by = p.kpis.find((k) => k.by);
+    const baseName = bases.find((b) => b.id === p.baseId)?.name;
+    const rows = (autos.automations || []).filter((r) => r.base === baseName);
+    view.innerHTML = `<div class="panel at-fade"><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
+        <span class="chart-meta" style="margin:0">${esc(`${n(current.length)} tables in ${p.baseName}${c ? ` · ${c}` : " · Kenya and Nepal"}`)}</span></div>
+        ${p.kpis.length ? `<div class="stat-row at-kpis">${kpiTiles(p, c)}</div>` : ""}
+        ${by ? `<div class="body-grid">${breakdown(by, c)}</div>` : ""}
+        <h3 class="chart-subhead">Tables</h3>${chips}
+        ${old.length ? `<details class="at-archived"><summary>${esc(`Archived tables (${old.length})`)}</summary><div class="at-tables">${old.map(chip).join("")}</div></details>` : ""}
+      </div>
+      <div class="panel" id="atTableView"></div>
+      ${rows.length ? `<details class="panel at-autos-fold"><summary><h2>${esc(`Automations in ${baseName} (${rows.length})`)}</h2></summary><div id="atAutos"></div></details>` : ""}`;
     if (rows.length) automationsPanel(view.querySelector("#atAutos"), rows);
-    const tp = view.querySelector("#atTablePick");
-    if (tp) { tp.addEventListener("change", () => showTable(b.id, tp.value)); showTable(b.id, tp.value); }
+    loadTable(p);
   };
 
-  const choose = (id) => {
-    picker.querySelectorAll("[data-base]").forEach((x) => {
-      const on = x.dataset.base === id;
-      x.setAttribute("aria-pressed", String(on));
-      x.classList.toggle("btn-primary", on);
-      x.classList.toggle("btn-outline", !on);
-    });
-    const b = bases.find((x) => x.id === id);
-    if (b) showBase(b); else { seq++; showAll(); }
+  const render = () => {
+    if (state.project === "automations") { seq++; showAutomations(); return; }
+    if (!data) return;
+    const p = data.projects.find((x) => x.code === state.project);
+    if (p) { showProject(p); return; }
+    state.project = "overview";
+    seq++;
+    view.innerHTML = overviewHtml(data, state.country);
   };
-  picker.addEventListener("click", (e) => { const btn = e.target.closest("[data-base]"); if (btn) choose(btn.dataset.base); });
-  choose("");
+
+  el.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-country],[data-project],[data-open],[data-table],[data-drill],[data-at-field],[data-clear-drill]");
+    if (!b || !el.contains(b)) return;
+    e.stopPropagation();
+    if (b.dataset.country != null) { state.country = b.dataset.country; state.drill = null; go(); }
+    else if (b.dataset.project != null) { if (state.project !== b.dataset.project) state.drill = null; state.project = b.dataset.project; go(); }
+    else if (b.dataset.open) { const [code, table] = b.dataset.open.split("|"); state.project = code; state.table = table; state.drill = null; go(); el.querySelector("#atTableView")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    else if (b.dataset.table) {
+      state.table = b.dataset.table; state.drill = null; savePicks(state);
+      view.querySelectorAll("[data-table]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.table === state.table)));
+      drawCrumb(); loadTable(data.projects.find((x) => x.code === state.project));
+    } else if (b.dataset.clearDrill != null) { state.drill = null; drawCrumb(); loadTable(data.projects.find((x) => x.code === state.project)); }
+    else {
+      let d = null;
+      if (b.dataset.atField) d = { atField: b.dataset.atField, atValue: b.dataset.atValue };
+      else { try { d = JSON.parse(b.dataset.drill); } catch { return; } }
+      if (!d?.atField) return;
+      state.drill = { field: d.atField, value: d.atValue, name: "" };
+      drawCrumb(); loadTable(data.projects.find((x) => x.code === state.project));
+      el.querySelector("#atTableView")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    }
+  });
+
+  drawFilters(); drawCrumb();
+  if (state.project === "automations") render();
+  else view.innerHTML = `<div class="panel">${skeleton(4, { avatar: false })}<p class="hint-inline">Reading every programme from Airtable: the first time takes a few seconds.</p></div>`;
+  try { data = await apiGet("/me/airtable/projects"); }
+  catch (e) { if (state.project !== "automations") view.innerHTML = `<div class="panel">${errorState(friendlyError(e), () => renderAirtableAutomations(el))}</div>`; return; }
+  drawFilters(); drawCrumb();
+  if (state.project !== "automations") render();
 }
