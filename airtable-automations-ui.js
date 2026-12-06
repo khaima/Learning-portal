@@ -235,15 +235,32 @@ function overviewHtml(data, c) {
 const ORDINAL_NAME = /status|stage|phase|level|grade|rating|priority|progress|score|step|tier|band|condition|maturity|satisfaction|quality|risk/i;
 const SCALES = [["low", "medium", "high"], ["poor", "fair", "good", "very good", "excellent"], ["never", "rarely", "sometimes", "often", "always"],
   ["not started", "in progress", "on-going", "ongoing", "completed", "done"], ["strongly disagree", "disagree", "neutral", "agree", "strongly agree"]];
+const MONTH_NAMES = ["jan", "feb", "mar", "apr", "may", "jun", "jul", "aug", "sep", "oct", "nov", "dec"];
+const FULL_MONTHS = ["january", "february", "march", "april", "may", "june", "july", "august", "september", "october", "november", "december"];
+/** Where a value sits on a calendar scale: a month (January, Jan, 2026-03) or a quarter (Q1, Q3 2026); else null. */
+const calendarAt = (label) => {
+  const v = label.trim().toLowerCase();
+  const q = v.match(/^q([1-4])\b(?:\D*(\d{4}))?/);
+  if (q) return (Number(q[2]) || 0) * 10 + Number(q[1]);
+  const ym = v.match(/^(\d{4})-(\d{2})/);
+  if (ym) return Number(ym[1]) * 100 + Number(ym[2]);
+  const [word, year] = v.replace(".", "").split(/\s+/);
+  const m = FULL_MONTHS.findIndex((full, i) => word === full || word === MONTH_NAMES[i] || (i === 8 && word === "sept"));
+  if (m >= 0 && (!year || /^\d{4}$/.test(year))) return (Number(year) || 0) * 100 + m + 1;
+  return null;
+};
 const ordinal = (f) => {
   const vals = f.choices.values.map((v) => v.label.trim().toLowerCase());
   if (f.multi || f.type === "checkbox" || vals.length < 3) return false;
-  return vals.every((v) => /^\d/.test(v)) || SCALES.some((sc) => vals.every((v) => sc.includes(v))) || (ORDINAL_NAME.test(f.name) && !!f.order?.length);
+  return vals.every((v) => /^\d/.test(v)) || vals.every((v) => calendarAt(v) != null)
+    || SCALES.some((sc) => vals.every((v) => sc.includes(v))) || (ORDINAL_NAME.test(f.name) && !!f.order?.length);
 };
-/** A scale's values in its own order: the field's options as set in Airtable, else by the number they start with. */
+/** A scale's values in its own order: the field's options as set in Airtable, else the calendar, else by the number they start with. */
 function inOrder(f, rows) {
   const at = (label) => { const i = f.order?.indexOf(label) ?? -1; return i < 0 ? 1e6 : i; };
-  return [...rows].sort((a, b) => (f.order?.length ? at(a.label) - at(b.label) : 0) || (parseFloat(a.label) - parseFloat(b.label)) || 0);
+  const cal = rows.every((r) => calendarAt(r.label) != null);
+  return [...rows].sort((a, b) => (f.order?.length ? at(a.label) - at(b.label) : 0)
+    || (cal ? calendarAt(a.label) - calendarAt(b.label) : 0) || (parseFloat(a.label) - parseFloat(b.label)) || 0);
 }
 const chipsFor = (f) => `<p class="at-chips-label">Show only:</p><div class="at-tables">${f.choices.values.slice(0, 12).map((v) =>
   `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("")}</div>`;
@@ -292,6 +309,11 @@ function fieldCard(f, t, c) {
     const figs = `<p class="at-figs">${adds(f) ? `<span><b>${esc(n(s.sum))}</b> total</span>` : ""}<span><b>${esc(n(s.average))}</b> average</span>${
       s.median != null ? `<span><b>${esc(n(s.median))}</b> median</span>` : ""}<span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>`;
     if (f.filled < 3 || s.min === s.max) return card(f.name, `${meta}${figs}${why("Figures only", s.min === s.max ? "Every record holds the same value: there is nothing to spread." : "Too few values to chart.")}`);
+    if (s.exact?.length === 2 && s.exact.every((e) => e.label === "0" || e.label === "1")) {
+      const yes = s.exact.find((e) => e.label === "1")?.value ?? 0, no = s.exact.find((e) => e.label === "0")?.value ?? 0;
+      return card(f.name, `${meta}${why("Part of a whole", "Only 0 and 1: a yes-or-no flag, so one bar split in two.")}${
+        stackBar([{ label: "Yes (1)", value: yes, colour: "var(--chart-1)" }, { label: "No (0)", value: no, colour: "color-mix(in srgb, var(--chart-1) 38%, var(--paper-raised))" }], { noun: "records", title: f.name })}`);
+    }
     if (s.exact && s.exact.length >= 2) {
       return card(f.name, `${meta}${figs}${why("Columns per value", `${s.exact.length} whole-number values: each gets its own column, so nothing is lumped into ranges.`)}${
         columnChart(s.exact, { noun: "records", title: `${f.name}: records with each value` })}`);
