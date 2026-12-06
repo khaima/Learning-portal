@@ -82,8 +82,8 @@ const PAGES = {
   "mel-framework": { label: "Results framework", icon: "layers", needs: ["me.view"], purpose: "Each programme's outcomes, indicators and targets." },
   "mel-results": { label: "Indicator results", icon: "target", needs: ["me.view"], filters: ["county", "school"], purpose: "Each indicator's target and actual. Record actuals here." },
   "mel-reports": { label: "M&E reports", icon: "log", needs: ["me.view"], filters: ["county", "school"], purpose: "Reports that keep a period's results." },
-  // The M&E Airtable account's automations: a snapshot (airtable-automations-ui.js, GET /me/airtable-automations).
-  "airtable-automations": { label: "Airtable automations", icon: "plug", needs: ["me.view"], purpose: "Every automation in the M&E Airtable bases: what's on, what it reaches, and what needs a look." },
+  // The M&E Airtable dashboard: each base's tables, fields and records, live, and its automations (airtable-automations-ui.js, GET /me/airtable…).
+  "airtable-automations": { label: "Airtable", icon: "plug", needs: ["me.view"], purpose: "Pick an Airtable base to chart its tables, fields and records, and its automations." },
   "data-quality": { label: "Data quality", icon: "check", needs: ["data_quality.view"], badge: "dataQuality", filters: true, purpose: "Find and fix duplicate, missing or wrong records." },
   schools: { label: "Schools & counties", icon: "school", needs: ["schools.manage"], filters: true, purpose: "The counties and schools every list in the portal uses." },
   calendar: { label: "Academic calendar", icon: "calendar", needs: ["calendar.manage"], purpose: "The current school year, and starting the next." },

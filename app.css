@@ -3054,3 +3054,11 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 /* Airtable automations (airtable-automations-ui.js): what needs a look. */
 .at-attention{ list-style:none; margin:0; padding:0; display:grid; gap:.55rem; }
 .at-attention li{ padding:.45rem .75rem; border-left:3px solid var(--accent); background:var(--paper); border-radius:0 var(--radius-sm) var(--radius-sm) 0; }
+
+/* The Airtable dashboard (airtable-automations-ui.js): the base picker, a number field's figures, the other fields, the setup steps. */
+.at-picker{ display:flex; flex-wrap:wrap; gap:.5rem; }
+.at-picker .btn .hint-inline{ margin-left:.25rem; color:inherit; opacity:.75; }
+.at-figs{ display:flex; flex-wrap:wrap; gap:.4rem 1.2rem; margin:0 0 .6rem; font-size:var(--text-sm); color:var(--ink-soft); }
+.at-figs b{ color:var(--ink); font-size:var(--text-section); font-variant-numeric:tabular-nums; margin-right:.25rem; }
+.at-fields{ list-style:none; margin:0 0 var(--gap); padding:0; display:grid; grid-template-columns:repeat(auto-fill,minmax(min(100%,16rem),1fr)); gap:.35rem 1rem; font-size:var(--text-sm); }
+.at-setup ol{ margin:.4rem 0 .8rem 1.2rem; display:grid; gap:.35rem; }
