@@ -255,12 +255,12 @@ const ordinal = (f) => {
   return vals.every((v) => /^\d/.test(v)) || vals.every((v) => calendarAt(v) != null)
     || SCALES.some((sc) => vals.every((v) => sc.includes(v))) || (ORDINAL_NAME.test(f.name) && !!f.order?.length);
 };
-/** A scale's values in its own order: the field's options as set in Airtable, else the calendar, else by the number they start with. */
+/** A scale's values in its own order: the calendar for months and quarters, else the field's options as set in Airtable, else by the number they start with. */
 function inOrder(f, rows) {
   const at = (label) => { const i = f.order?.indexOf(label) ?? -1; return i < 0 ? 1e6 : i; };
-  const cal = rows.every((r) => calendarAt(r.label) != null);
-  return [...rows].sort((a, b) => (f.order?.length ? at(a.label) - at(b.label) : 0)
-    || (cal ? calendarAt(a.label) - calendarAt(b.label) : 0) || (parseFloat(a.label) - parseFloat(b.label)) || 0);
+  // Months and quarters keep the calendar's order, whatever order the options were made in.
+  if (rows.every((r) => calendarAt(r.label) != null)) return [...rows].sort((a, b) => calendarAt(a.label) - calendarAt(b.label));
+  return [...rows].sort((a, b) => (f.order?.length ? at(a.label) - at(b.label) : 0) || (parseFloat(a.label) - parseFloat(b.label)) || 0);
 }
 const chipsFor = (f) => `<p class="at-chips-label">Show only:</p><div class="at-tables">${f.choices.values.slice(0, 12).map((v) =>
   `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("")}</div>`;
@@ -283,7 +283,11 @@ function fieldCard(f, t, c) {
         stackBar([{ label: "Ticked", value: yes, colour: "var(--chart-1)" }, { label: "Not ticked", value: Math.max(0, records - yes), colour: "var(--paper-sunk)" }], { noun: "records", title: f.name })}`);
     }
     const scale = ordinal(f);
-    const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, drill: { atField: f.id, atValue: v.label } }));
+    const calendar = scale && f.choices.values.every((v) => calendarAt(v.label) != null);
+    // A month name on an axis is written short ("Sep 2026"); the tooltip keeps it whole.
+    const shortLabel = (label) => (calendar && /^[a-z]/i.test(label.trim()) && !/^q\d/i.test(label.trim())
+      ? label.trim().replace(/^([a-z]{3})[a-z.]*/i, "$1") : label);
+    const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, label: shortLabel(v.label), full: v.label, drill: { atField: f.id, atValue: v.label } }));
     if (!c && k <= 8 && f.split?.some((r) => r.Kenya || r.Nepal)) {
       const split = scale ? inOrder(f, f.split) : f.split;
       return card(f.name, `${meta}${why("Grouped bars", scale ? "Kenya beside Nepal at each step, in the scale's own order." : "Kenya beside Nepal, value by value, on one scale.")}${
@@ -295,7 +299,7 @@ function fieldCard(f, t, c) {
         stackBar([{ label: a.label, value: a.value, colour: "var(--chart-1)" }, { label: b.label, value: b.value, colour: "color-mix(in srgb, var(--chart-1) 38%, var(--paper-raised))" }], { noun: "records", title: f.name })}${chipsFor(f)}`);
     }
     if (scale && k <= 12) {
-      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order.`)}${
+      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${calendar ? ", in calendar order" : f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order.`)}${
         columnChart(rows, { noun: "records", title: f.name, drill: true })}${other}`);
     }
     return card(f.name, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", f.multi
