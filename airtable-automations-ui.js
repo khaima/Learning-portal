@@ -39,6 +39,30 @@ const n = (v) => Number(v || 0).toLocaleString();
 const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const month = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([], { month: "short", year: "numeric", timeZone: "UTC" });
 const pct = (a, b) => (b ? Math.round((a / b) * 100) : 0);
+/** 950, 12.5K, 1.2M: an axis edge that fits beside its neighbours. */
+const short = (v) => Number(v).toLocaleString(undefined, { notation: "compact", maximumFractionDigits: 1 });
+const shortMonth = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([], { month: "short", year: "numeric", timeZone: "UTC" });
+const MONTHS = 36;
+/** Counts by month as a line: every month from the first to the last (one with none is 0, so
+    the steps are even), the last three years at most, and six or seven dates along the axis. */
+function monthTrend(list, opts) {
+  const have = new Map((list || []).map((m) => [m.label, m.value]));
+  const keys = [...have.keys()].sort();
+  const run = [];
+  if (keys.length) {
+    let [y, m] = keys[0].split("-").map(Number);
+    const [ly, lm] = keys.at(-1).split("-").map(Number);
+    while (y < ly || (y === ly && m <= lm)) {
+      const k = `${y}-${String(m).padStart(2, "0")}`;
+      run.push({ label: shortMonth(k), full: month(k), value: have.get(k) ?? 0 });
+      if (++m > 12) { m = 1; y++; }
+    }
+  }
+  const pts = run.slice(-MONTHS), cut = run.length - pts.length;
+  const step = Math.ceil(pts.length / 6);
+  const ticks = pts.length <= 7 ? null : pts.map((_, i) => i).filter((i) => i % step === 0 && pts.length - 1 - i >= step / 2).concat(pts.length - 1);
+  return `${trendOrBars(pts, { ...opts, ticks })}${cut ? `<p class="chart-note">${esc(`The last ${MONTHS} months; ${n(run.slice(0, cut).reduce((t, p) => t + p.value, 0))} earlier records are left out of the line.`)}</p>` : ""}`;
+}
 const TYPE = {
   singleLineText: "Short text", multilineText: "Long text", richText: "Rich text", singleSelect: "Single choice", multipleSelects: "Multiple choice",
   number: "Number", currency: "Currency", percent: "Percent", rating: "Rating", duration: "Duration", count: "Count", autoNumber: "Auto number",
@@ -208,11 +232,11 @@ function fieldCard(f, t, c) {
     return card(f.name, `${meta}
       <p class="at-figs"><span><b>${esc(n(s.sum))}</b> total</span><span><b>${esc(n(s.average))}</b> average</span><span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>
       ${s.bins.length > 1 && s.bins.every((b) => b.from != null)
-        ? histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread` })
+        ? histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread`, fmt: short })
         : columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(f.name, `${meta}${trendOrBars(f.months.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", insight: true, title: `${f.name} by month` })}`);
+    return card(f.name, `${meta}${monthTrend(f.months, { noun: "records", insight: true, title: `${f.name} by month` })}`);
   }
   return "";
 }
@@ -240,7 +264,7 @@ function tableHtml(t, c) {
       ${tile("Filled in", `${avgFill}%`, "average across fields", avgFill < 50)}
     </div>
     ${t.records ? `<div class="body-grid at-fade">
-      ${card("Records added by month", trendOrBars(t.added.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
+      ${card("Records added by month", monthTrend(t.added, { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
       ${card("How full each field is", bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 80, label: "80% filled" }, top: 10, insight: true, empty: "No records yet." }))}
       ${charts.join("")}
     </div>` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}

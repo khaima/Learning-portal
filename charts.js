@@ -521,14 +521,15 @@ export function heatmap(rows, cols, { corner = "", caption = "", noun = "", tota
       bins   [{ from, to, value, colour? }]   in order; the last `to` may be null ("60 or more")
       unit   "%" after the last edge and in the tooltip
       noun   what is counted ("learners")
-      key    [{ label, colour, value }]   what the colours mean, with their counts */
-export function histogram(bins, { unit = "", noun = "", key = [], title = "", empty = "Nothing recorded yet.", period = "" } = {}) {
+      key    [{ label, colour, value }]   what the colours mean, with their counts
+      fmt    how an edge is written (default 1,204; "50K" for large amounts) */
+export function histogram(bins, { unit = "", noun = "", key = [], title = "", empty = "Nothing recorded yet.", period = "", fmt = num } = {}) {
   const list = bins || [];
   const total = list.reduce((t, b) => t + (b.value || 0), 0);
   if (!total) return none(empty);
   const top = niceTop(Math.max(...list.map((b) => b.value)));
   const yLabels = [top, top / 2, 0].map((v) => show(v));
-  const range = (b) => (b.to == null ? `${b.from}${unit} or more` : `${b.from}–${b.to}${unit}`);
+  const range = (b) => (b.to == null ? `${fmt(b.from)}${unit} or more` : `${fmt(b.from)}–${fmt(b.to)}${unit}`);
   const edges = [...list.map((b) => b.from), list.at(-1).to];
   const said = `${title ? `${title}: ` : ""}${list.map((b) => `${range(b)}: ${num(b.value)}`).join(", ")}`;
   return `<div class="hist" role="img" aria-label="${esc(said)}">
@@ -536,7 +537,7 @@ export function histogram(bins, { unit = "", noun = "", key = [], title = "", em
     <div class="hist-plot"><i class="lc-grid" style="bottom:100%"></i><i class="lc-grid" style="bottom:50%"></i>${list.map((b) => `<div class="hist-col"${
       tip(range(b), [[num(b.value), noun, b.colour], [`${share(b.value, total)}%`, `of ${num(total)}`]], period)}>${
       b.value ? `<b>${num(b.value)}</b><i style="height:${((b.value / top) * 100).toFixed(1)}%;background:${b.colour || "var(--chart-1)"}"></i>` : ""}</div>`).join("")}</div>
-    <div class="hist-x" aria-hidden="true">${edges.map((e, i) => `<span>${e == null ? "" : `${num(e)}${i === edges.length - 1 ? unit : ""}`}</span>`).join("")}</div>
+    <div class="hist-x" aria-hidden="true">${edges.map((e, i) => `<span>${e == null ? "" : `${fmt(e)}${i === edges.length - 1 ? unit : ""}`}</span>`).join("")}</div>
   </div>${key.length ? keyList(key, total, { colours: [], noun, compact: true }) : ""}`;
 }
 
