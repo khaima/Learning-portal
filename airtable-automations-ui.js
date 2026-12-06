@@ -22,13 +22,19 @@
    (console.js).
    ============================================================ */
 import { apiGet } from "./api.js";
-import { barList, columnChart, donut, stackRows } from "./charts.js";
+import { barList, bulletList, columnChart, groupedBars, histogram, stackRows, trendOrBars } from "./charts.js";
 import { esc, skeleton, errorState, emptyState, filteredEmpty, friendlyError } from "./util.js";
 
-const ONOFF = [{ label: "On", colour: "var(--cat-1)" }, { label: "Off", colour: "var(--paper-sunk)" }];
-const KE = "var(--cat-1)", NP = "var(--cat-2)";
+/* Colour (app.css, .at-viz): one fixed pair for the two countries, wherever they are compared,
+   and one quiet accent per programme for its single-measure charts — so a colour always means
+   the same thing, and no chart carries more than two. */
+const KE = "var(--at-ke)", NP = "var(--at-np)";
+const ONOFF = [{ label: "On", colour: KE }, { label: "Off", colour: "var(--paper-sunk)" }];
 const BY_COUNTRY = [{ label: "Kenya", colour: KE }, { label: "Nepal", colour: NP }];
-const STATUS = ["var(--seq-4)", "var(--seq-3)", "var(--seq-2)", "var(--seq-1)", "var(--neutral)"];
+const COUNTRY_SERIES = [{ label: "Kenya" }, { label: "Nepal" }];
+const HUE = { QEP: "var(--at-qep)", INF: "var(--at-inf)", MEP: "var(--at-mep)", SDP: "var(--at-sdp)", REG: "var(--at-reg)" };
+/** A programme's accent, carried down to every chart inside it. */
+const hue = (code) => ` style="--chart-1:${HUE[code] || "var(--at-reg)"};--at-hue:${HUE[code] || "var(--at-reg)"}"`;
 const n = (v) => Number(v || 0).toLocaleString();
 const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const month = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([], { month: "short", year: "numeric", timeZone: "UTC" });
@@ -144,10 +150,15 @@ const kpiTiles = (p, c) => p.kpis.flatMap((k) => [
   k.sum ? kpiTile(p, k, c, k.sum, k.sum.label) : "",
   k.distinct ? kpiTile(p, k, c, k.distinct, k.distinct.label) : "",
 ]).join("");
-/** A breakdown (the pipeline by status) in the country picked: a ring for a few parts, bars for more. */
+/** A breakdown (the pipeline by status): with both countries, Kenya beside Nepal at each stage;
+    in one country, the stages as columns in their own order. */
 function breakdown(k, c) {
-  const parts = k.by.values.map((v, i) => ({ label: v.label, value: valueIn(v, k, c), colour: STATUS[i] || "var(--neutral)" }));
-  return card(`${k.label} by ${k.by.field}`, donut(parts, { noun: k.noun, title: `${k.label} by ${k.by.field}`, colours: STATUS }));
+  const title = `${k.label} by ${k.by.field}${c && k.hasCountry ? ` · ${c}` : ""}`;
+  if (!c && k.hasCountry) {
+    return card(title, groupedBars(k.by.values.map((v) => ({ label: v.label, values: [v.Kenya, v.Nepal] })), COUNTRY_SERIES,
+      { noun: k.noun, title, colours: [KE, NP] }));
+  }
+  return card(title, columnChart(k.by.values.map((v) => ({ label: v.label, value: valueIn(v, k, c) })), { noun: k.noun, title }));
 }
 
 function overviewHtml(data, c) {
@@ -160,12 +171,12 @@ function overviewHtml(data, c) {
         figure: n(k.records.Kenya + k.records.Nepal), figureNote: `${pct(k.records.Kenya, k.records.Kenya + k.records.Nepal)}% Kenya` })), BY_COUNTRY, { noun: "records", title: "Records by country" })}</div>` : "";
   const leaders = c ? `<div class="stat-row at-fade">${projects.filter((p) => p.kpis.length).map((p) => {
     const k = p.kpis[0];
-    return kpiTile(p, k, c, k.records, `${p.code} · ${k.label}`);
+    return kpiTile(p, k, c, k.records, `${p.code} · ${k.label}`).replace("<button ", `<button${hue(p.code)} `);
   }).join("")}</div>` : "";
   const cards = projects.map((p) => {
     const live = p.tables.filter((t) => !t.archived).length;
     const by = p.kpis.find((k) => k.by);
-    return `<section class="panel at-proj-card at-fade" aria-label="${esc(p.name)}">
+    return `<section class="panel at-proj-card at-fade" aria-label="${esc(p.name)}"${hue(p.code)}>
       <div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
         <button type="button" class="btn btn-outline btn-sm" data-project="${esc(p.code)}">Open <span aria-hidden="true">→</span></button></div>
       <p class="chart-meta">${esc(`${n(live)} tables in ${p.baseName}${c ? ` · ${c}` : ""}`)}</p>
@@ -185,9 +196,9 @@ function fieldCard(f, t, c) {
   if (f.kind === "choice") {
     const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(f.choices.distinct - f.choices.values.length)} other values.`)}</p>` : "";
     if (f.split?.some((r) => r.Kenya || r.Nepal)) {
-      const rows = f.split.slice(0, 8).map((r) => ({ label: r.label, parts: [r.Kenya, r.Nepal], figure: n(f.choices.values.find((v) => v.label === r.label)?.value), figureNote: r.Kenya + r.Nepal ? `${pct(r.Kenya, r.Kenya + r.Nepal)}% Kenya` : "" }));
+      const rows = f.split.slice(0, 8).map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] }));
       const chips = f.choices.values.slice(0, 12).map((v) => `<button type="button" class="at-chip at-chip-sm" data-at-field="${esc(f.id)}" data-at-value="${esc(v.label)}">${esc(v.label)}</button>`).join("");
-      return card(f.name, `${meta}${stackRows(rows, BY_COUNTRY, { noun: "records", title: `${f.name} by country` })}
+      return card(f.name, `${meta}${groupedBars(rows, COUNTRY_SERIES, { noun: "records", title: `${f.name}, Kenya beside Nepal`, colours: [KE, NP] })}
         <p class="at-chips-label">Show only:</p><div class="at-tables">${chips}</div>${other}`);
     }
     return card(f.name, `${meta}${barList(drillRows(f), { noun: "records", sort: true, top: 10, insight: true, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
@@ -196,10 +207,12 @@ function fieldCard(f, t, c) {
     const s = f.number;
     return card(f.name, `${meta}
       <p class="at-figs"><span><b>${esc(n(s.sum))}</b> total</span><span><b>${esc(n(s.average))}</b> average</span><span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>
-      ${columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
+      ${s.bins.length > 1 && s.bins.every((b) => b.from != null)
+        ? histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread` })
+        : columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(f.name, `${meta}${columnChart(f.months.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, insight: true, title: `${f.name} by month` })}`);
+    return card(f.name, `${meta}${trendOrBars(f.months.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", insight: true, title: `${f.name} by month` })}`);
   }
   return "";
 }
@@ -227,8 +240,8 @@ function tableHtml(t, c) {
       ${tile("Filled in", `${avgFill}%`, "average across fields", avgFill < 50)}
     </div>
     ${t.records ? `<div class="body-grid at-fade">
-      ${card("Records added by month", columnChart(t.added.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", time: true, insight: true, title: "Records added by month", empty: "No records yet." }))}
-      ${card("How full each field is", barList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", sort: true, top: 10, empty: "No records yet." }))}
+      ${card("Records added by month", trendOrBars(t.added.map((m) => ({ label: month(m.label), value: m.value })), { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
+      ${card("How full each field is", bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 80, label: "80% filled" }, top: 10, insight: true, empty: "No records yet." }))}
       ${charts.join("")}
     </div>` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
     ${rest.length ? `<h3 class="chart-subhead">Other fields</h3><ul class="at-fields">${rest.map((f) => `<li><b>${esc(f.name)}</b> <span class="hint-inline">${esc(`${typeName(f.type)} · ${restLine(f)}`)}</span></li>`).join("")}</ul>` : ""}
@@ -249,6 +262,7 @@ const SETUP = `<div class="panel at-setup"><div class="panel-head"><h2>Connect A
   <p class="hint-inline">The portal only reads from Airtable: it never changes a base.</p></div>`;
 
 export async function renderAirtableAutomations(el) {
+  el.classList.add("at-viz");
   el.innerHTML = `<div class="panel at-head"><div class="panel-head"><h2>Airtable</h2><span class="chart-meta" id="atWhen" style="margin:0"></span></div>
     <div id="atFilters">${skeleton(1, { avatar: false })}</div><p class="at-crumb" id="atCrumb" aria-live="polite"></p></div>
     <div id="atSetup"></div><div id="atView"></div>`;
@@ -327,14 +341,14 @@ export async function renderAirtableAutomations(el) {
     const by = p.kpis.find((k) => k.by);
     const baseName = bases.find((b) => b.id === p.baseId)?.name;
     const rows = (autos.automations || []).filter((r) => r.base === baseName);
-    view.innerHTML = `<div class="panel at-fade"><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
+    view.innerHTML = `<div class="panel at-fade at-proj-card"${hue(p.code)}><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
         <span class="chart-meta" style="margin:0">${esc(`${n(current.length)} tables in ${p.baseName}${c ? ` · ${c}` : " · Kenya and Nepal"}`)}</span></div>
         ${p.kpis.length ? `<div class="stat-row at-kpis">${kpiTiles(p, c)}</div>` : ""}
         ${by ? `<div class="body-grid">${breakdown(by, c)}</div>` : ""}
         <h3 class="chart-subhead">Tables</h3>${chips}
         ${old.length ? `<details class="at-archived"><summary>${esc(`Archived tables (${old.length})`)}</summary><div class="at-tables">${old.map(chip).join("")}</div></details>` : ""}
       </div>
-      <div class="panel" id="atTableView"></div>
+      <div class="panel" id="atTableView"${hue(p.code)}></div>
       ${rows.length ? `<details class="panel at-autos-fold"><summary><h2>${esc(`Automations in ${baseName} (${rows.length})`)}</h2></summary><div id="atAutos"></div></details>` : ""}`;
     if (rows.length) automationsPanel(view.querySelector("#atAutos"), rows);
     loadTable(p);

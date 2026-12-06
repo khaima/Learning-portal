@@ -3073,7 +3073,7 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 .at-seg-btn:focus-visible, .at-chip:focus-visible, .at-kpi:focus-visible{ outline:2px solid var(--focus, var(--chart-1)); outline-offset:2px; }
 .at-count{ padding:0 .4rem; border-radius:999px; background:var(--paper-sunk); font-size:var(--text-xs, .75rem); font-weight:600; }
 .at-dot{ display:inline-block; flex:none; width:.7rem; height:.7rem; border-radius:50%; }
-.at-dot.at-both{ background:linear-gradient(90deg, var(--cat-1) 50%, var(--cat-2) 50%); }
+.at-dot.at-both{ background:linear-gradient(90deg, var(--at-ke) 50%, var(--at-np) 50%); }
 .at-crumb{ display:flex; flex-wrap:wrap; align-items:center; gap:.4rem; margin:.75rem 0 0; font-size:var(--text-sm); color:var(--ink-soft); }
 .at-crumb:empty{ display:none; }
 .at-crumb b{ color:var(--ink); }
@@ -3082,7 +3082,9 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 .at-proj-grid{ display:grid; grid-template-columns:repeat(auto-fill, minmax(min(100%, 26rem), 1fr)); gap:var(--gap); margin-top:var(--gap); }
 .at-proj-grid .panel{ margin:0; }
 .at-proj-card{ position:relative; overflow:hidden; }
-.at-proj-card::before{ content:""; position:absolute; inset:0 0 auto; height:3px; background:linear-gradient(90deg, var(--cat-1), var(--cat-2)); }
+.at-proj-card::before{ content:""; position:absolute; inset:0 0 auto; height:3px; background:var(--at-hue, var(--at-ke)); }
+.at-viz .at-code{ background:color-mix(in srgb, var(--at-hue, var(--brand)) 14%, var(--paper-raised)); color:var(--ink); box-shadow:inset 3px 0 0 var(--at-hue, var(--brand)); }
+.at-viz .at-kpi[style]{ border-top:3px solid var(--at-hue); }
 .at-kpis{ grid-template-columns:repeat(auto-fill, minmax(min(100%, 10.5rem), 1fr)); margin-bottom:var(--gap); }
 .at-kpi{ display:block; width:100%; text-align:left; font:inherit; color:inherit; cursor:pointer; transition:transform .15s ease, box-shadow .15s ease, border-color .15s ease; }
 .at-kpi:hover{ transform:translateY(-2px); border-color:color-mix(in srgb, var(--chart-1) 55%, var(--line)); box-shadow:0 8px 22px rgb(0 0 0 / .08); }
@@ -3106,3 +3108,20 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 .at-fade{ animation:at-fade .28s ease both; }
 @keyframes at-fade{ from{ opacity:0; transform:translateY(6px); } to{ opacity:1; transform:none; } }
 @media (prefers-reduced-motion: reduce){ .at-fade{ animation:none; } .at-kpi, .at-kpi:hover{ transition:none; transform:none; } }
+
+/* The Airtable dashboard's colours (airtable-automations-ui.js). Two jobs only:
+     --at-ke / --at-np   the two countries, wherever they are compared (validated all-pairs,
+                         light on #FFFFFF and dark on #152142: colour-blind ΔE ≥ 24, everyone ≥ 27,
+                         both ≥ 3:1)
+     --at-qep … --at-reg one quiet accent per programme, for its single-measure charts and its
+                         card's top edge; always beside the programme's name, never two in one chart
+                         (neighbours validated: colour-blind ΔE ≥ 7.4 light / 8.1 dark, everyone ≥ 16.8;
+                         all ≥ 3:1). Registries are shared, so they stay neutral slate. */
+.at-viz{ --at-ke:#2A62B8; --at-np:#D9772E;
+  --at-qep:#00899E; --at-inf:#6A4CE2; --at-mep:#C2457F; --at-sdp:#1E8C3E; --at-reg:#5F6B7A; }
+@media (prefers-color-scheme: dark){
+  :root:where(:not([data-theme="light"])) .at-viz{ --at-ke:#5B8EE0; --at-np:#D9772E;
+    --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8; }
+}
+:root[data-theme="dark"] .at-viz{ --at-ke:#5B8EE0; --at-np:#D9772E;
+  --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8; }

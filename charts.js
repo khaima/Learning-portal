@@ -359,11 +359,12 @@ export function proportion(parts, { noun = "", empty, sort = true, zeros = "", i
     series, earliest (lightest) first, so the latest reads strongest.
       rows    [{ label, values: [v | null …] (one per series), notes?: [text…] }]
       series  [{ label }]   oldest first
+      colours one CSS colour per series, when the series are identities (two countries), not periods
       insight a sentence above: in how many categories the last series is higher */
-export function groupedBars(rows, series, { unit = "", noun = "", empty = "Nothing recorded yet.", title = "", insight = false, period = "" } = {}) {
+export function groupedBars(rows, series, { unit = "", noun = "", empty = "Nothing recorded yet.", title = "", insight = false, period = "", colours = null } = {}) {
   const list = (rows || []).filter((r) => r.values.some((v) => v != null));
   if (!list.length || series.length < 2) return none(empty);
-  const shades = series.length === 2 ? ["var(--seq-3)", "var(--chart-1)"] : ["var(--seq-4)", "var(--seq-2)", "var(--chart-1)"];
+  const shades = colours?.length >= series.length ? colours : series.length === 2 ? ["var(--seq-3)", "var(--chart-1)"] : ["var(--seq-4)", "var(--seq-2)", "var(--chart-1)"];
   const top = unit === "%" ? 100 : Math.max(1, ...list.flatMap((r) => r.values.filter((v) => v != null)));
   const said = list.map((r) => `${r.label}: ${series.map((s, i) => `${s.label} ${r.values[i] == null ? "no data" : show(r.values[i], unit)}`).join(", ")}`).join("; ");
   let text = "";
