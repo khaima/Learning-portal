@@ -211,14 +211,14 @@ function countTop(values: string[], top = 12) {
 function spread(nums: number[]) {
   const min = Math.min(...nums), max = Math.max(...nums);
   const sum = nums.reduce((t, v) => t + v, 0);
-  const bins: { label: string; value: number }[] = [];
-  if (min === max) bins.push({ label: fmt(min), value: nums.length });
+  const bins: { label: string; value: number; from: number; to: number }[] = [];
+  if (min === max) bins.push({ label: fmt(min), value: nums.length, from: round(min), to: round(max) });
   else {
     const k = Math.min(8, Math.max(2, Math.ceil(Math.sqrt(nums.length))));
     const w = (max - min) / k;
     for (let i = 0; i < k; i++) {
       const lo = min + i * w, hi = i === k - 1 ? max : lo + w;
-      bins.push({ label: `${fmt(lo)}–${fmt(hi)}`, value: nums.filter((v) => (i === k - 1 ? v >= lo && v <= hi : v >= lo && v < hi)).length });
+      bins.push({ label: `${fmt(lo)}–${fmt(hi)}`, value: nums.filter((v) => (i === k - 1 ? v >= lo && v <= hi : v >= lo && v < hi)).length, from: round(lo), to: round(hi) });
     }
   }
   return { sum: round(sum), average: round(sum / nums.length), min, max, bins };
