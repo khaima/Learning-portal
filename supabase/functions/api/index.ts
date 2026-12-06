@@ -64,6 +64,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, listBases, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8289,6 +8290,61 @@ async function insightsFor(c: any, sc: ReturnType<typeof scopeOf>, place: { coun
    snapshot read by hand, since Airtable's API doesn't list automations. The
    same for everyone who may see M&E results; nothing here is per-county. */
 app.get("/me/airtable-automations", requirePermission("me.view"), (c) => c.json(airtableAutomations()));
+
+/* The M&E Airtable account, read live and read-only (airtable.ts) when the
+   AIRTABLE_TOKEN secret is set: the bases, a base's tables and fields, and
+   a table summarised field by field for charts — beside each base's
+   automations from the snapshot. Without the secret: { configured: false }
+   and the automations alone. Airtable's own errors come back as a 502 with
+   words to show (a 503 when it's busy). */
+function airtableFailed(c: any, e: unknown) {
+  if (e instanceof AirtableError) return c.json({ error: e.message }, e.status === 429 ? 503 : 502);
+  throw e;
+}
+function snapshotFor(baseId: string) {
+  const snap = airtableAutomations();
+  const name = snap.bases.find((b) => b.baseId === baseId)?.name ?? null;
+  return { snap, name, automations: name ? snap.automations.filter((r) => r.base === name) : [] };
+}
+app.get("/me/airtable", requirePermission("me.view"), async (c) => {
+  const snap = airtableAutomations();
+  const counts = (id: string) => {
+    const b = snap.bases.find((x) => x.baseId === id);
+    return b ? { total: b.total, on: b.on, off: b.off } : { total: 0, on: 0, off: 0 };
+  };
+  const head = { snapshotDate: snap.snapshotDate, totals: snap.totals };
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false, ...head, bases: snap.bases.map((b) => ({ id: b.baseId, name: b.name, automations: counts(b.baseId) })) });
+  try {
+    const seen = await listBases(token);
+    const bases = seen.map((b) => ({ id: b.id, name: b.name, automations: counts(b.id) }));
+    for (const b of snap.bases) if (!seen.some((x) => x.id === b.baseId)) bases.push({ id: b.baseId, name: b.name, automations: counts(b.baseId), unreadable: true } as typeof bases[number]);
+    return c.json({ configured: true, ...head, bases });
+  } catch (e) { return airtableFailed(c, e); }
+});
+app.get("/me/airtable/:baseId", requirePermission("me.view"), async (c) => {
+  const baseId = c.req.param("baseId");
+  if (!BASE_ID.test(baseId)) return c.json({ error: "That isn't an Airtable base id." }, 400);
+  const { name, automations } = snapshotFor(baseId);
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false, base: { id: baseId, name }, tables: [], fieldTypes: [], automations });
+  try {
+    const [bases, tables] = await Promise.all([listBases(token), baseSchema(token, baseId)]);
+    return c.json({ configured: true, base: { id: baseId, name: bases.find((b) => b.id === baseId)?.name ?? name }, ...describeTables(tables), automations });
+  } catch (e) { return airtableFailed(c, e); }
+});
+app.get("/me/airtable/:baseId/:tableId", requirePermission("me.view"), async (c) => {
+  const baseId = c.req.param("baseId"), tableId = c.req.param("tableId");
+  if (!BASE_ID.test(baseId) || !TABLE_ID.test(tableId)) return c.json({ error: "That isn't an Airtable base and table." }, 400);
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false });
+  try {
+    const table = (await baseSchema(token, baseId)).find((t) => t.id === tableId);
+    if (!table) return c.json({ error: "There's no such table in this base." }, 404);
+    const { records, truncated } = await tableRecords(token, baseId, tableId);
+    return c.json({ configured: true, ...summarizeTable(table, records, truncated) });
+  } catch (e) { return airtableFailed(c, e); }
+});
 
 /* M&E data completeness (coverage.ts): for the term (?period=, else the
    current one) and the place picked (?county= / ?school=, by name) — each
