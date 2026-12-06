@@ -64,7 +64,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, listBases, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, listBases, nameLinkedRecords, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8339,10 +8339,12 @@ app.get("/me/airtable/:baseId/:tableId", requirePermission("me.view"), async (c)
   const token = airtableToken();
   if (!token) return c.json({ configured: false });
   try {
-    const table = (await baseSchema(token, baseId)).find((t) => t.id === tableId);
+    const tables = await baseSchema(token, baseId);
+    const table = tables.find((t) => t.id === tableId);
     if (!table) return c.json({ error: "There's no such table in this base." }, 404);
     const { records, truncated } = await tableRecords(token, baseId, tableId);
-    return c.json({ configured: true, ...summarizeTable(table, records, truncated) });
+    const named = await nameLinkedRecords(token, baseId, table, tables, records);
+    return c.json({ configured: true, ...summarizeTable(table, named, truncated) });
   } catch (e) { return airtableFailed(c, e); }
 });
 

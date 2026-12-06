@@ -6,7 +6,8 @@
    may see, each base's tables and fields, and a table's records — and
    turns a table into summaries a chart can draw, field by field: counts
    for choices, totals and a spread for numbers, months for dates, how
-   full each field is. Nothing is written back.
+   full each field is. Linked records are shown by name: the linked
+   table's primary field is read for that. Nothing is written back.
 
    Needs the AIRTABLE_TOKEN secret: an Airtable personal access token with
    the data.records:read and schema.bases:read scopes and access to the
@@ -54,7 +55,8 @@ async function get(path: string, token: string, f: Fetch): Promise<any> {
 }
 
 export type BaseInfo = { id: string; name: string; permissionLevel: string };
-export type FieldInfo = { id: string; name: string; type: string; choices?: string[] };
+/** linksTo: for a link field, or a lookup of one, the table whose records its cells name by id. */
+export type FieldInfo = { id: string; name: string; type: string; choices?: string[]; linksTo?: string };
 export type TableInfo = { id: string; name: string; primaryFieldId: string; fields: FieldInfo[] };
 
 /** Every base the token may see. */
@@ -75,14 +77,34 @@ export function listBases(token: string, f: Fetch = fetch): Promise<BaseInfo[]> 
 export function baseSchema(token: string, baseId: string, f: Fetch = fetch): Promise<TableInfo[]> {
   return cached(`schema:${baseId}`, async () => {
     const d = await get(`/meta/bases/${baseId}/tables`, token, f);
-    return (d.tables ?? []).map((t: any) => ({
+    const raw: any[] = d.tables ?? [];
+    const fieldById = new Map<string, any>();
+    for (const t of raw) for (const x of t.fields ?? []) fieldById.set(x.id, x);
+    return raw.map((t: any) => ({
       id: t.id, name: t.name, primaryFieldId: t.primaryFieldId,
-      fields: (t.fields ?? []).map((x: any) => ({
-        id: x.id, name: x.name, type: x.type,
-        ...(Array.isArray(x.options?.choices) ? { choices: x.options.choices.map((c: any) => c.name) } : {}),
-      })),
+      fields: (t.fields ?? []).map((x: any) => {
+        const linksTo = linkedTable(x, fieldById);
+        return {
+          id: x.id, name: x.name, type: x.type,
+          ...(Array.isArray(x.options?.choices) ? { choices: x.options.choices.map((c: any) => c.name) } : {}),
+          ...(linksTo ? { linksTo } : {}),
+        };
+      }),
     }));
   });
+}
+
+/** The table a link field points at; for a lookup, the table its looked-up link field points at. */
+function linkedTable(x: any, fieldById: Map<string, any>, depth = 0): string | undefined {
+  if (!x || depth > 3) return undefined;
+  if (x.type === "multipleRecordLinks") return x.options?.linkedTableId;
+  if (x.type === "multipleLookupValues" || x.type === "lookup") {
+    const r = x.options?.result;
+    if (r?.type === "multipleRecordLinks" && r.options?.linkedTableId) return r.options.linkedTableId;
+    const inner = fieldById.get(x.options?.fieldIdInLinkedTable);
+    if (inner) return linkedTable(inner, fieldById, depth + 1);
+  }
+  return undefined;
 }
 
 export type AirtableRecord = { id: string; createdTime: string; fields: Record<string, unknown> };
@@ -99,6 +121,48 @@ export function tableRecords(token: string, baseId: string, tableId: string, f: 
       offset = d.offset ?? "";
     } while (offset && records.length < RECORD_CAP);
     return { records: records.slice(0, RECORD_CAP), truncated: !!offset || records.length > RECORD_CAP };
+  });
+}
+
+/** A table's records by name: each record id and what its primary field says, up to RECORD_CAP. */
+export function recordNames(token: string, baseId: string, tableId: string, primaryFieldId: string, f: Fetch = fetch): Promise<Record<string, string>> {
+  return cached(`names:${baseId}:${tableId}`, async () => {
+    const names: Record<string, string> = {};
+    let offset = "", n = 0;
+    do {
+      const q = new URLSearchParams({ pageSize: "100", returnFieldsByFieldId: "true" });
+      q.append("fields[]", primaryFieldId);
+      if (offset) q.set("offset", offset);
+      const d = await get(`/${baseId}/${tableId}?${q}`, token, f);
+      for (const r of d.records ?? []) {
+        const name = labels(r.fields?.[primaryFieldId]).join(", ");
+        if (name) names[r.id] = name;
+        n++;
+      }
+      offset = d.offset ?? "";
+    } while (offset && n < RECORD_CAP);
+    return names;
+  });
+}
+
+const REC = /^rec[A-Za-z0-9]{14}$/;
+/** The records with every linked record's id (in link fields and lookups of them) swapped for its name. */
+export async function nameLinkedRecords(token: string, baseId: string, table: TableInfo, tables: TableInfo[], records: AirtableRecord[], f: Fetch = fetch): Promise<AirtableRecord[]> {
+  const linked = table.fields.filter((x) => x.linksTo);
+  if (!linked.length || !records.length) return records;
+  const names: Record<string, Record<string, string>> = {};
+  for (const id of new Set(linked.map((x) => x.linksTo!))) {
+    const t = tables.find((x) => x.id === id);
+    if (!t) continue;
+    try { names[id] = await recordNames(token, baseId, id, t.primaryFieldId, f); }
+    catch (e) { if (e instanceof AirtableError && e.status === 429) throw e; } // a table it can't name keeps its ids
+  }
+  const swap = (v: unknown, m: Record<string, string>): unknown =>
+    Array.isArray(v) ? v.map((x) => swap(x, m)) : typeof v === "string" && REC.test(v) ? m[v] ?? v : v;
+  return records.map((r) => {
+    const fields = { ...r.fields };
+    for (const x of linked) { const m = names[x.linksTo!]; if (m && x.id in fields) fields[x.id] = swap(fields[x.id], m); }
+    return { ...r, fields };
   });
 }
 
