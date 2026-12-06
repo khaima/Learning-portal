@@ -76,7 +76,8 @@ const names = (rows) => (rows.length > 3 ? `${rows.length} groups` : rows.length
 /** Horizontal bars, one per group: the name and its value on one line,
     the bar across the full width beneath — so a long name never squeezes
     the bar, on a phone either.
-      rows   [{ label, value, note?, html?, href?, drill? }]   (html: a ready-made label, e.g. a link)
+      rows   [{ label, value, note?, html?, href?, drill?, colour? }]   (html: a ready-made label, e.g. a link;
+             colour: the bar's own CSS colour, when colour carries the category or the step)
              href: the row opens that page (its detail, with the filter set)
              drill: the row narrows the dashboard — { county } / { school } /
              { term } / { month }, handled by the page (console.js, data-drill)
@@ -119,7 +120,7 @@ export function barList(rows, { unit = "", max = null, share: withShare = false,
     <div class="bars-row${r.value ? "" : " is-zero"}${r.href || r.drill ? " is-drill" : ""}" role="listitem"${tip(r.label, rows, withPeriod(r.note || "", period))}>
       <div class="bars-head"><span class="bars-label">${name}</span>
         <span class="bars-val"><b>${esc(value)}</b>${part ? `<small>${part}</small>` : ""}${r.note ? `<small>${esc(r.note)}</small>` : ""}</span></div>
-      <div class="bars-track"><span class="bars-fill" style="width:${Math.min(100, (r.value / scaleTop) * 100).toFixed(1)}%"></span></div>
+      <div class="bars-track"><span class="bars-fill" style="width:${Math.min(100, (r.value / scaleTop) * 100).toFixed(1)}%${r.colour ? `;background:${r.colour}` : ""}"></span></div>
     </div>`;
   };
   // A long ranked list: its top rows, the rest one click away — never dropped.
@@ -572,10 +573,11 @@ let gradSeq = 0;
     zero (0–100 for "%"); the period still under way is paler and dashed and
     says "so far". `line` is a reference across them — an approved target or
     the overall figure — always named in the key, never assumed.
-      points [{ label, full?, sub?, value, note?, partial?, drill?, base? }]
+      points [{ label, full?, sub?, value, note?, partial?, drill?, base?, colour? }]  colour: the column's own
       time   the points are periods in order: the sentence is the latest against the one before
-      line   { value, label } */
-export function columnChart(points, { unit = "", noun = "", title = "", empty = "Nothing recorded yet.", period = "", drill = false, line = null, insight = false, time = false, height = 0 } = {}) {
+      line   { value, label }
+      key    [{ label, colour }]  what the columns' own colours mean (Q1…Q4), named under the chart */
+export function columnChart(points, { unit = "", noun = "", title = "", empty = "Nothing recorded yet.", period = "", drill = false, line = null, insight = false, time = false, height = 0, key = [] } = {}) {
   const pts = points || [];
   if (!pts.some((p) => p.value)) return none(empty);
   const vals = pts.map((p) => p.value).filter((v) => v != null);
@@ -591,7 +593,8 @@ export function columnChart(points, { unit = "", noun = "", title = "", empty = 
     if (ref && p.value != null) rows.push([show(ref.value, unit), ref.label.toLowerCase()]);
     const note = withPeriod([p.partial ? "So far: this period isn't over" : "", p.note].filter(Boolean).join(" · "), p.partial ? "" : period);
     const inner = p.value != null
-      ? `<b class="col-val">${esc(show(p.value, unit))}</b><i class="col-bar" style="height:${y(p.value).toFixed(1)}%"></i>`
+      ? `<b class="col-val">${esc(show(p.value, unit))}</b><i class="col-bar" style="height:${y(p.value).toFixed(1)}%${
+        p.colour ? `;background:linear-gradient(to top, color-mix(in srgb, ${p.colour} 72%, var(--paper-raised)), ${p.colour})` : ""}"></i>`
       : `<b class="col-val is-none">—</b>`;
     const cls = `col${p.partial ? " is-partial" : ""}`;
     // A column that narrows the page is a button; the others are marks.
@@ -607,7 +610,8 @@ export function columnChart(points, { unit = "", noun = "", title = "", empty = 
     <div class="cols-plot"><i class="lc-grid" style="bottom:100%"></i><i class="lc-grid" style="bottom:50%"></i>${
       ref ? `<i class="cols-ref" style="bottom:${y(ref.value).toFixed(1)}%" aria-hidden="true"></i>` : ""}${pts.map(col).join("")}</div>
     <div class="cols-x" aria-hidden="true">${pts.map((p) => `<span>${esc(p.label)}${p.sub ? `<small>${esc(p.sub)}</small>` : ""}</span>`).join("")}</div>
-  </div>${ref ? `<ul class="chart-key"><li><i class="key-ref"></i>${esc(ref.label)}: ${esc(show(ref.value, unit))}</li></ul>` : ""}${
+  </div>${key.length ? `<ul class="chart-key">${key.map((k) => `<li><i style="background:${k.colour}"></i>${esc(k.label)}</li>`).join("")}</ul>` : ""}${
+    ref ? `<ul class="chart-key"><li><i class="key-ref"></i>${esc(ref.label)}: ${esc(show(ref.value, unit))}</li></ul>` : ""}${
     pts.at(-1)?.partial && pts.at(-1).value != null ? `<p class="chart-note">${esc(pts.at(-1).full || pts.at(-1).label)} isn't over yet: its column is paler.</p>` : ""}`;
 }
 

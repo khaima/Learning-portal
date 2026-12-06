@@ -22,7 +22,7 @@
    (console.js).
    ============================================================ */
 import { apiGet } from "./api.js";
-import { barList, bulletList, columnChart, groupedBars, histogram, lineChart, stackBar, stackRows, trendOrBars } from "./charts.js";
+import { barList, bulletList, columnChart, donut, groupedBars, histogram, lineChart, stackRows, trendOrBars } from "./charts.js";
 import { esc, skeleton, errorState, emptyState, filteredEmpty, friendlyError } from "./util.js";
 
 /* Colour (app.css, .at-viz): one fixed pair for the two countries, wherever they are compared,
@@ -93,6 +93,15 @@ function tile(label, value, sub, warn = false) {
     <div class="s-num">${esc(typeof value === "number" ? n(value) : value)}</div><div class="s-sub">${esc(sub)}</div></div>`;
 }
 /** The kind of picture, and in a few words why an analyst would pick it for this data. */
+/** Colour by the job it does (dataviz): a category with no order gets its own hue, in a fixed
+    order (the field's options as set in Airtable), never cycled; an ordered step is the programme's
+    hue, light to dark; a ninth category is "Other". */
+const CAT = [1, 2, 3, 4, 5, 6, 7, 8].map((i) => `var(--at-c${i})`);
+const OTHER = "var(--neutral)";
+const catOf = (f, label, i) => { const at = f?.order?.indexOf(label) ?? -1; const k = at >= 0 ? at : i; return k < CAT.length ? CAT[k] : OTHER; };
+const step = (i, count) => `color-mix(in srgb, var(--chart-1) ${Math.round(count < 2 ? 100 : 48 + (52 * i) / (count - 1))}%, var(--paper-raised))`;
+const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
+const quarterOf = (label) => { const m = calendarAt(label); if (m == null) return null; const q = label.trim().match(/^q([1-4])/i); return q ? Number(q[1]) - 1 : Math.floor(((m % 100) - 1) / 3); };
 const why = (type, reason) => `<p class="at-why"><span class="at-why-type">${esc(type)}</span><span>${esc(reason)}</span></p>`;
 const card = (title, body, wide = false) => `<div class="chart-card${wide ? " at-wide" : ""}"><h3 class="chart-subhead">${esc(title)}</h3>${body}</div>`;
 /** One thin bar split Kenya / Nepal (read out, so it needn't be seen). */
@@ -195,7 +204,8 @@ function breakdown(k, c) {
     return card(title, groupedBars(k.by.values.map((v) => ({ label: v.label, values: [v.Kenya, v.Nepal] })), COUNTRY_SERIES,
       { noun: k.noun, title, colours: [KE, NP] }));
   }
-  return card(title, columnChart(k.by.values.map((v) => ({ label: v.label, value: valueIn(v, k, c) })), { noun: k.noun, title }));
+  const vals = k.by.values;
+  return card(title, columnChart(vals.map((v, i) => ({ label: v.label, value: valueIn(v, k, c), colour: step(i, vals.length) })), { noun: k.noun, title }));
 }
 
 function overviewHtml(data, c) {
@@ -279,8 +289,8 @@ function fieldCard(f, t, c) {
     }
     if (f.type === "checkbox") {
       const yes = f.choices.values.find((v) => v.label === "Yes")?.value ?? 0;
-      return card(f.name, `${meta}${why("Part of a whole", "A tick box: one bar split into ticked and not.")}${
-        stackBar([{ label: "Ticked", value: yes, colour: "var(--chart-1)" }, { label: "Not ticked", value: Math.max(0, records - yes), colour: "var(--paper-sunk)" }], { noun: "records", title: f.name })}`);
+      return card(f.name, `${meta}${why("Pie", "A tick box makes one whole: the ring shows the ticked share at a glance, the counts sit beside it.")}${
+        donut([{ label: "Ticked", value: yes, colour: CAT[0] }, { label: "Not ticked", value: Math.max(0, records - yes), colour: OTHER }], { noun: "records", title: f.name, centre: `${pct(yes, records)}%` })}`);
     }
     const scale = ordinal(f);
     const calendar = scale && f.choices.values.every((v) => calendarAt(v.label) != null);
@@ -293,19 +303,23 @@ function fieldCard(f, t, c) {
       return card(f.name, `${meta}${why("Grouped bars", scale ? "Kenya beside Nepal at each step, in the scale's own order." : "Kenya beside Nepal, value by value, on one scale.")}${
         groupedBars(split.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${f.name}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
     }
-    if (k === 2 && !f.multi) {
-      const [a, b] = f.choices.values;
-      return card(f.name, `${meta}${why("Part of a whole", "Two answers: one bar split in two says it best.")}${
-        stackBar([{ label: a.label, value: a.value, colour: "var(--chart-1)" }, { label: b.label, value: b.value, colour: "color-mix(in srgb, var(--chart-1) 38%, var(--paper-raised))" }], { noun: "records", title: f.name })}${chipsFor(f)}`);
+    // A few answers that make one whole: a pie, each slice its own colour, counts and shares beside it.
+    if (!f.multi && !scale && k >= 2 && k <= 5 && !f.choices.other) {
+      return card(f.name, `${meta}${why("Pie", `${k} answers that together make every filled record: the ring shows each share at a glance, the exact counts sit beside it.`)}${
+        donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title: f.name })}${chipsFor(f)}`);
     }
     if (scale && k <= 12) {
-      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${calendar ? ", in calendar order" : f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order.`)}${
-        columnChart(rows, { noun: "records", title: f.name, drill: true })}${other}`);
+      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${calendar ? ", in calendar order" : f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order${
+        calendar ? (rows.length > 4 ? "; each quarter has its own colour" : "") : ", shaded light to dark along the scale"}.`)}${
+        columnChart(rows.map((r, i) => ({ ...r, colour: calendar ? CAT[quarterOf(r.full)] : step(i, rows.length) })),
+          { noun: "records", title: f.name, drill: true, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
     }
     return card(f.name, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", f.multi
       ? "A record can hold several values, so each bar is a share of records and they needn't add up to 100%."
       : k > 12 ? `${n(k)} different values: the ten most common, largest first.` : `${k} categories with no order of their own: largest first, each with its share.`)}${
-      barList(rows, { noun: "records", sort: true, top: 10, insight: true, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
+      barList(k <= CAT.length && !f.choices.other ? rows.map((r, i) => ({ ...r, colour: catOf(f, r.full, i) }))
+        : [...rows].sort((a, b) => b.value - a.value).map((r, i, all) => ({ ...r, colour: step(all.length - 1 - Math.min(i, all.length - 1), all.length) })),
+      { noun: "records", sort: true, top: 10, insight: true, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
   }
   if (f.kind === "number") {
     const s = f.number;
@@ -315,18 +329,19 @@ function fieldCard(f, t, c) {
     if (f.filled < 3 || s.min === s.max) return card(f.name, `${meta}${figs}${why("Figures only", s.min === s.max ? "Every record holds the same value: there is nothing to spread." : "Too few values to chart.")}`);
     if (s.exact?.length === 2 && s.exact.every((e) => e.label === "0" || e.label === "1")) {
       const yes = s.exact.find((e) => e.label === "1")?.value ?? 0, no = s.exact.find((e) => e.label === "0")?.value ?? 0;
-      return card(f.name, `${meta}${why("Part of a whole", "Only 0 and 1: a yes-or-no flag, so one bar split in two.")}${
-        stackBar([{ label: "Yes (1)", value: yes, colour: "var(--chart-1)" }, { label: "No (0)", value: no, colour: "color-mix(in srgb, var(--chart-1) 38%, var(--paper-raised))" }], { noun: "records", title: f.name })}`);
+      return card(f.name, `${meta}${why("Pie", "Only 0 and 1: a yes-or-no flag, so one whole in two slices.")}${
+        donut([{ label: "Yes (1)", value: yes, colour: CAT[0] }, { label: "No (0)", value: no, colour: OTHER }], { noun: "records", title: f.name, centre: `${pct(yes, yes + no)}%` })}`);
     }
     if (s.exact && s.exact.length >= 2) {
-      return card(f.name, `${meta}${figs}${why("Columns per value", `${s.exact.length} whole-number values: each gets its own column, so nothing is lumped into ranges.`)}${
-        columnChart(s.exact, { noun: "records", title: `${f.name}: records with each value` })}`);
+      return card(f.name, `${meta}${figs}${why("Columns per value", `${s.exact.length} whole-number values: each gets its own column, shaded light to dark from the smallest value up.`)}${
+        columnChart(s.exact.map((e, i, all) => ({ ...e, colour: step(i, all.length) })), { noun: "records", title: `${f.name}: records with each value` })}`);
     }
     if (s.bins.length > 1 && s.bins.every((b) => b.from != null)) {
       return card(f.name, `${meta}${figs}${why("Histogram", skew
         ? `A few large values pull the average (${short(s.average)}) well above the median (${short(s.median)}): most records sit in the lower ranges.`
         : "Values grouped into equal ranges, to show where most records sit.")}${
-        histogram(s.bins.map((b) => ({ from: b.from, to: b.to, value: b.value })), { noun: "records", title: `${f.name}: how the values spread`, fmt: short })}`);
+        histogram(s.bins.map((b, i, all) => ({ from: b.from, to: b.to, value: b.value, colour: s.median != null && s.median >= b.from && (s.median < b.to || i === all.length - 1) ? CAT[1] : "var(--chart-1)" })),
+          { noun: "records", title: `${f.name}: how the values spread`, fmt: short, key: s.median != null ? [{ label: `The median (${short(s.median)}) falls here`, colour: CAT[1], value: s.bins.find((b, i, all) => s.median >= b.from && (s.median < b.to || i === all.length - 1))?.value ?? 0 }] : [] })}`);
     }
     return card(f.name, `${meta}${figs}${columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
   }

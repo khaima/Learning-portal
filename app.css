@@ -3116,15 +3116,23 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
      --at-qep … --at-reg one quiet accent per programme, for its single-measure charts and its
                          card's top edge; always beside the programme's name, never two in one chart
                          (neighbours validated: colour-blind ΔE ≥ 7.4 light / 8.1 dark, everyone ≥ 16.8;
-                         all ≥ 3:1). Registries are shared, so they stay neutral slate. */
+                         all ≥ 3:1). Registries are shared, so they stay neutral slate.
+     --at-c1 … --at-c8   categories with no order (a pie's slices, a short list's bars, quarters):
+                         in this fixed order, never cycled; a ninth value is "Other". Validated
+                         (adjacent colour-blind ΔE ≥ 11.8 light / 10.1 dark, everyone ≥ 20.5); four
+                         light-mode hues sit under 3:1, so every slice and bar also carries its
+                         name and count. Ordered steps are one hue, light to dark, not these. */
 .at-viz{ --at-ke:#2A62B8; --at-np:#D9772E;
-  --at-qep:#00899E; --at-inf:#6A4CE2; --at-mep:#C2457F; --at-sdp:#1E8C3E; --at-reg:#5F6B7A; }
+  --at-qep:#00899E; --at-inf:#6A4CE2; --at-mep:#C2457F; --at-sdp:#1E8C3E; --at-reg:#5F6B7A;
+  --at-c1:#257DE0; --at-c2:#F47230; --at-c3:#00B894; --at-c4:#F2A600; --at-c5:#EE7FAC; --at-c6:#008A17; --at-c7:#6A4CE2; --at-c8:#EC4647; }
 @media (prefers-color-scheme: dark){
   :root:where(:not([data-theme="light"])) .at-viz{ --at-ke:#5B8EE0; --at-np:#D9772E;
-    --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8; }
+    --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8;
+    --at-c1:#338CED; --at-c2:#E76624; --at-c3:#00A888; --at-c4:#D28E05; --at-c5:#E24D8B; --at-c6:#0AAC23; --at-c7:#9887EF; --at-c8:#EB6263; }
 }
 :root[data-theme="dark"] .at-viz{ --at-ke:#5B8EE0; --at-np:#D9772E;
-  --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8; }
+  --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8;
+  --at-c1:#338CED; --at-c2:#E76624; --at-c3:#00A888; --at-c4:#D28E05; --at-c5:#E24D8B; --at-c6:#0AAC23; --at-c7:#9887EF; --at-c8:#EB6263; }
 
 /* Each Airtable chart names its kind and why it suits the data (airtable-automations-ui.js: why()). */
 .at-why{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .5rem; margin:.1rem 0 .7rem; font-size:var(--text-xs); line-height:1.4; color:var(--ink-soft); }
