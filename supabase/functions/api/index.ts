@@ -51,7 +51,7 @@ import { type Jwk, verifyAccessToken } from "./jwt.ts";
 import { buildNotifications, missingVisitForms } from "./notifications.ts";
 import { type Column, GENDER_TEXT, REPORTS, STATUS_TEXT, reportsFor, rowCount, type Section } from "./reports.ts";
 import {
-  counts as countsOnDashboards, detectMapping, type KoboMapping, type KoboSchema, nameKey, parseKoboSchema,
+  CLEAN_KINDS, type CleanKind, cleanKind, counts as countsOnDashboards, detectMapping, type KoboMapping, type KoboSchema, nameKey, parseKoboSchema,
   type PipelineContext, processBatch, RULES as KOBO_RULES, sha256, stableStringify, suggestSchool, summarizeAnswers,
 } from "./kobo_pipeline.ts";
 import {
@@ -10765,6 +10765,11 @@ async function processKoboForm(form: Record<string, any>, officerField: string) 
     const { error } = await admin.from("kobo_record_issues").insert(issues.slice(i, i + 500));
     if (error) throw new Error(error.message);
   }
+  // The survey cleans what this run brought in or changed, if M&E switched that on.
+  const auto = cleanKindsOf(form.auto_clean) ?? [];
+  const autoCleaned = auto.length && changedIds.length
+    ? (await cleanKoboForm(form.id, auto, { actor: null, note: `Cleaned automatically after a sync: ${cleanWords(auto)}`, only: new Set(changedIds) })).excluded
+    : 0;
   const live = results.filter((r) => r.status !== "removed");
   const by = (s: string) => results.filter((r) => r.status === s).length;
   await admin.from("kobo_forms").update({
@@ -10784,7 +10789,7 @@ async function processKoboForm(form: Record<string, any>, officerField: string) 
   return {
     received: live.length, valid: by("valid"), invalid: by("invalid"), duplicate: by("duplicate"),
     rejected: by("rejected"), removed: by("removed"), withWarnings: live.filter((r) => r.warningCount > 0).length,
-    updated: changed.length,
+    updated: changed.length, autoCleaned,
   };
 }
 
@@ -10832,7 +10837,7 @@ async function runKoboSync(): Promise<{ ok: true; forms: Record<string, unknown>
     values it couldn't match, and the field mapping. */
 async function koboPipelineSummary(form: Record<string, any>, scope?: PlaceScope) {
   const [recs, issues, schools] = await Promise.all([
-    selectAll(() => admin.from("kobo_records").select("id, status, review, warning_count, school_id, county").eq("kobo_form_id", form.id).order("id")),
+    selectAll(() => admin.from("kobo_records").select("id, status, review, review_batch, review_note, reviewed_by, reviewed_at, warning_count, school_id, county").eq("kobo_form_id", form.id).order("id")),
     selectAll(() => admin.from("kobo_record_issues").select("record_id, rule, severity, value, message").eq("kobo_form_id", form.id).order("id")),
     selectAll(() => admin.from("schools").select("id, name, code, county").order("id")),
   ]);
@@ -10848,8 +10853,28 @@ async function koboPipelineSummary(form: Record<string, any>, scope?: PlaceScope
       unknown.set(i.value, (unknown.get(i.value) ?? 0) + 1);
     }
   }
+  // What a clean-up would take out now, and the clean-ups that can still be undone.
+  const issuesOf = new Map<string, { rule: string; severity: string }[]>();
+  for (const i of liveIssues) issuesOf.set(i.record_id, [...(issuesOf.get(i.record_id) ?? []), { rule: String(i.rule), severity: String(i.severity) }]);
+  const clean = Object.fromEntries(CLEAN_KINDS.map((k) => [k, 0])) as Record<CleanKind, number>;
+  for (const r of live) { const k = cleanKind(r.status, r.review, issuesOf.get(r.id) ?? []); if (k) clean[k]++; }
+  const batches = new Map<string, { batch: string; count: number; at: string | null; note: string | null; by: string | null }>();
+  for (const r of live) {
+    if (!r.review_batch || r.review !== "excluded") continue;
+    const b = batches.get(r.review_batch) ?? { batch: r.review_batch, count: 0, at: r.reviewed_at ?? null, note: r.review_note ?? null, by: r.reviewed_by ?? null };
+    b.count++;
+    batches.set(r.review_batch, b);
+  }
+  const recent = [...batches.values()].sort((a, b) => String(b.at ?? "").localeCompare(String(a.at ?? ""))).slice(0, 6);
+  const who = recent.some((b) => b.by)
+    ? new Map(((await admin.from("profiles").select("id, full_name").in("id", [...new Set(recent.map((b) => b.by).filter(Boolean))])).data ?? [])
+      .map((p: Record<string, unknown>) => [p.id, p.full_name]))
+    : new Map();
   const schema = form.schema as KoboSchema | null;
   return {
+    clean,
+    autoClean: cleanKindsOf(form.auto_clean) ?? [],
+    cleanups: recent.map((b) => ({ ...b, by: b.by ? who.get(b.by) ?? null : "Automatic, after a sync" })),
     form: {
       id: form.id, title: form.title, active: form.active, syncedAt: form.synced_at ?? null,
       processedAt: form.processed_at ?? null, schemaSyncedAt: form.schema_synced_at ?? null,
@@ -10933,8 +10958,8 @@ app.post("/kobo/forms/:id/reprocess", requirePermission("kobo.manage", "kobo.syn
 });
 
 /* The review queue: ?formId= &status= (or needs_review: failing or duplicate,
-   no decision yet) &rule= &review=none|accepted|excluded &limit= &offset=.
-   Newest first; each with its issues, without answers. */
+   no decision yet) &rule= &review=none|accepted|excluded &sort= &limit= &offset=.
+   Newest first unless sorted; each with its issues, without answers. */
 app.get("/kobo/records", requirePermission("kobo.results.view"), async (c) => {
   const f = (k: string) => String(c.req.query(k) ?? "");
   if (!f("formId")) return c.json({ error: "Pick a survey" }, 400);
@@ -10956,7 +10981,14 @@ app.get("/kobo/records", requirePermission("kobo.results.view"), async (c) => {
     const hit = new Set(issues.filter((i) => i.rule === f("rule")).map((i) => i.record_id));
     rows = rows.filter((r) => hit.has(r.id));
   }
-  rows.sort((a, b) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? "")));
+  // ?sort= newest (default) · oldest · most_issues · place (county, then the school given)
+  const newest = (a: Record<string, any>, b: Record<string, any>) => String(b.submitted_at ?? "").localeCompare(String(a.submitted_at ?? ""));
+  const sorts: Record<string, (a: Record<string, any>, b: Record<string, any>) => number> = {
+    oldest: (a, b) => -newest(a, b),
+    most_issues: (a, b) => (b.error_count - a.error_count) || (b.warning_count - a.warning_count) || newest(a, b),
+    place: (a, b) => String(a.county ?? "~").localeCompare(String(b.county ?? "~")) || String(a.school_value ?? "~").localeCompare(String(b.school_value ?? "~")) || newest(a, b),
+  };
+  rows.sort(sorts[f("sort")] ?? newest);
   const total = rows.length;
   const offset = Math.max(0, Number(f("offset")) || 0);
   const page = rows.slice(offset, offset + Math.max(1, Math.min(200, Number(f("limit")) || 50)));
@@ -11030,13 +11062,105 @@ app.post("/kobo/records/:id/review", requirePermission("kobo.review"), async (c)
   const note = String(b.note ?? "").trim().slice(0, 1000);
   if (decision !== "clear" && note.length < 3) return c.json({ error: "Say why, for the record" }, 400);
   const patch = decision === "clear"
-    ? { review: null, review_note: null, reviewed_by: null, reviewed_at: null }
-    : { review: decision, review_note: note, reviewed_by: c.get("actor").id, reviewed_at: new Date().toISOString() };
+    ? { review: null, review_note: null, reviewed_by: null, reviewed_at: null, review_batch: null }
+    : { review: decision, review_note: note, reviewed_by: c.get("actor").id, reviewed_at: new Date().toISOString(), review_batch: null };
   const { error } = await admin.from("kobo_records").update(patch).eq("id", r.id);
   if (error) return c.json({ error: error.message }, 400);
   await audit(c, `kobo.record_${decision === "clear" ? "review_cleared" : decision}`, "kobo_record", r.id,
     { formId: r.kobo_form_id, koboId: r.kobo_id, status: r.status, note: decision === "clear" ? undefined : note });
   return c.json({ ok: true, counted: countsOnDashboards(r.status, patch.review) });
+});
+
+/* ------------------------------------------------------------ cleaning (7 December 2026)
+   M&E clears what the checks flagged in one go — copies sent twice, outliers, other failing
+   checks — by excluding them: kept, with who, when and why, and undone as one batch. A clean-up
+   never overrides a person's decision. KoboToolbox and Airtable are never changed. */
+const CLEAN_WORD: Record<CleanKind, string> = { duplicate: "duplicates", outlier: "outliers", invalid: "other failing checks" };
+const cleanWords = (kinds: CleanKind[]) => kinds.map((k) => CLEAN_WORD[k]).join(", ");
+function cleanKindsOf(v: unknown): CleanKind[] | null {
+  if (!Array.isArray(v)) return null;
+  const kinds = [...new Set(v.map(String))];
+  return kinds.every((k) => (CLEAN_KINDS as readonly string[]).includes(k)) ? (kinds as CleanKind[]) : null;
+}
+async function cleanKoboForm(formId: string, kinds: CleanKind[], o: { actor: string | null; note: string; scope?: PlaceScope; only?: Set<string> }) {
+  const [recs, issues] = await Promise.all([
+    selectAll(() => admin.from("kobo_records").select("id, status, review, school_id, county").eq("kobo_form_id", formId).order("id")),
+    selectAll(() => admin.from("kobo_record_issues").select("record_id, rule, severity").eq("kobo_form_id", formId).order("id")),
+  ]);
+  const failed = [recs, issues].find((r) => r.error);
+  if (failed) throw new Error(failed.error!.message);
+  const issuesOf = new Map<string, { rule: string; severity: string }[]>();
+  for (const i of issues.data) issuesOf.set(i.record_id, [...(issuesOf.get(i.record_id) ?? []), { rule: String(i.rule), severity: String(i.severity) }]);
+  const want = new Set<string>(kinds);
+  const picked = recs.data
+    .filter((r) => (!o.only || o.only.has(r.id)) && (!o.scope || inPlaceScope(o.scope, r.school_id, r.county)))
+    .map((r) => ({ id: r.id as string, kind: cleanKind(r.status, r.review, issuesOf.get(r.id) ?? []) }))
+    .filter((r): r is { id: string; kind: CleanKind } => !!r.kind && want.has(r.kind));
+  const batch = rid("kcl");
+  const patch = { review: "excluded", review_note: o.note, reviewed_by: o.actor, reviewed_at: new Date().toISOString(), review_batch: batch };
+  for (let i = 0; i < picked.length; i += 150) {
+    const { error } = await admin.from("kobo_records").update(patch).in("id", picked.slice(i, i + 150).map((r) => r.id));
+    if (error) throw new Error(error.message);
+  }
+  const byKind = Object.fromEntries(CLEAN_KINDS.map((k) => [k, picked.filter((r) => r.kind === k).length])) as Record<CleanKind, number>;
+  return { batch: picked.length ? batch : null, excluded: picked.length, byKind };
+}
+
+app.post("/kobo/forms/:id/clean", requirePermission("kobo.review"), async (c) => {
+  const form = await loadKoboForm(c.req.param("id"));
+  if (!form) return c.json({ error: "Survey not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const kinds = cleanKindsOf(b.kinds);
+  if (!kinds?.length) return c.json({ error: "Pick what to clean: duplicates, outliers or other failing checks" }, 400);
+  const said = String(b.note ?? "").trim().slice(0, 500);
+  try {
+    const res = await cleanKoboForm(form.id, kinds, { actor: c.get("actor").id, note: `Cleaned: ${cleanWords(kinds)}${said ? ` — ${said}` : ""}`, scope: scopeOf(c) });
+    if (res.excluded) await audit(c, "kobo.cleaned", "kobo_forms", form.id, { batch: res.batch, ...res.byKind });
+    return c.json({ ...res, pipeline: await koboPipelineSummary(form, scopeOf(c)) });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
+});
+
+app.post("/kobo/forms/:id/clean/undo", requirePermission("kobo.review"), async (c) => {
+  const form = await loadKoboForm(c.req.param("id"));
+  if (!form) return c.json({ error: "Survey not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const batch = String(b.batch ?? "").trim();
+  if (!batch) return c.json({ error: "Say which clean-up to undo" }, 400);
+  const { data, error } = await selectAll(() => admin.from("kobo_records").select("id, review, review_batch, school_id, county")
+    .eq("kobo_form_id", form.id).eq("review_batch", batch).order("id"));
+  if (error) return c.json({ error: error.message }, 500);
+  const scope = scopeOf(c);
+  const ids = data.filter((r) => r.review === "excluded" && inPlaceScope(scope, r.school_id, r.county)).map((r) => r.id as string);
+  for (let i = 0; i < ids.length; i += 150) {
+    const { error: e } = await admin.from("kobo_records").update({ review: null, review_note: null, reviewed_by: null, reviewed_at: null, review_batch: null })
+      .in("id", ids.slice(i, i + 150));
+    if (e) return c.json({ error: e.message }, 500);
+  }
+  if (ids.length) await audit(c, "kobo.clean_undone", "kobo_forms", form.id, { batch, restored: ids.length });
+  return c.json({ restored: ids.length, pipeline: await koboPipelineSummary(form, scope) });
+});
+
+/* Clean automatically: what each sync brings in (or changes) is cleaned as it arrives.
+   Switching it on also cleans what is waiting now; [] switches it off. */
+app.put("/kobo/forms/:id/auto-clean", requirePermission("kobo.review"), async (c) => {
+  const form = await loadKoboForm(c.req.param("id"));
+  if (!form) return c.json({ error: "Survey not found" }, 404);
+  const b = await c.req.json().catch(() => ({}));
+  const kinds = cleanKindsOf(b.kinds);
+  if (!kinds) return c.json({ error: "kinds must list duplicate, outlier or invalid" }, 400);
+  const { error } = await admin.from("kobo_forms").update({ auto_clean: kinds }).eq("id", form.id);
+  if (error) return c.json({ error: error.message }, 400);
+  try {
+    const cleaned = kinds.length
+      ? await cleanKoboForm(form.id, kinds, { actor: c.get("actor").id, note: `Cleaned automatically: ${cleanWords(kinds)}`, scope: scopeOf(c) })
+      : null;
+    await audit(c, "kobo.auto_clean_set", "kobo_forms", form.id, { kinds, excluded: cleaned?.excluded ?? 0 });
+    return c.json({ autoClean: kinds, cleaned, pipeline: await koboPipelineSummary({ ...form, auto_clean: kinds }, scopeOf(c)) });
+  } catch (e) {
+    return c.json({ error: (e as Error).message }, 500);
+  }
 });
 
 /* School aliases: a value a survey uses for a school → the portal school.

@@ -7,7 +7,7 @@
  */
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
-  counts, detectMapping, type KoboMapping, normalizeValue, parseKoboSchema, type PipelineContext,
+  cleanKind, counts, detectMapping, type KoboMapping, normalizeValue, outlierFence, parseKoboSchema, type PipelineContext,
   processBatch, processOne, type RawSubmission, resolveSchool, summarizeAnswers,
 } from "./kobo_pipeline.ts";
 
@@ -203,4 +203,35 @@ Deno.test("dashboards: charts come from the normalized answers", () => {
   assertEquals(q["lessons/used_tablet"].data, [{ label: "Yes", value: 2 }, { label: "No", value: 2 }]);
   assertEquals([q.learners_present.data.count, q.learners_present.data.mean], [2, 27]);
   assert(!q.officer_ref);
+});
+
+Deno.test("outliers: a number far from the survey's other answers is held back, with what is usual", () => {
+  // Ten real visits (30–39 learners), one typed as 950, each its own visit.
+  const visit = (id: number, learners: string) => raw(good({
+    _id: id, _uuid: `u${id}`, "meta/instanceID": `uuid:a${id}`, start: `2026-09-${String(id).padStart(2, "0")}T08:00:00.000+03:00`,
+    end: `2026-09-${String(id).padStart(2, "0")}T09:00:00.000+03:00`, "school_info/visit_date": `2026-09-${String(id).padStart(2, "0")}`,
+    today: `2026-09-${String(id).padStart(2, "0")}`, _submission_time: `2026-09-${String(id).padStart(2, "0")}T10:00:00`, learners_present: learners,
+  }));
+  const batch = processBatch([...Array.from({ length: 10 }, (_, i) => visit(i + 1, String(30 + i))), visit(20, "950")], ctx());
+  const odd = batch.find((r) => r.koboId === 20)!;
+  assertEquals([odd.status, rules(odd)], ["invalid", ["outlier:error"]]);
+  assert(odd.issues[0].message.includes("is 950") && odd.issues[0].message.includes("most answers are 30–39"), odd.issues[0].message);
+  assert(batch.filter((r) => r.koboId !== 20).every((r) => r.status === "valid"), "the usual answers pass");
+  assertEquals(cleanKind(odd.status, null, odd.issues), "outlier");
+
+  // Too few answers to judge, or nothing varies: no outliers.
+  assertEquals(processBatch([visit(1, "30"), visit(2, "31"), visit(3, "500")], ctx()).filter((r) => r.issues.some((i) => i.rule === "outlier")).length, 0);
+  assertEquals(outlierFence([5, 5, 5, 5, 5, 5, 5, 5, 5]), null);
+  // Most answers the same: the mean deviation still catches a wild one.
+  const f = outlierFence([0, 0, 0, 0, 0, 0, 0, 0, 1, 2, 300])!;
+  assert(f.hi < 300 && f.hi > 2, JSON.stringify(f));
+});
+
+Deno.test("cleaning: what a clean-up may take out, and never a person's decision", () => {
+  const err = (rule: string) => ({ rule, severity: "error" });
+  assertEquals(cleanKind("duplicate", null, []), "duplicate");
+  assertEquals(cleanKind("invalid", null, [err("outlier"), { rule: "officer", severity: "warning" }]), "outlier");
+  assertEquals(cleanKind("invalid", null, [err("outlier"), err("school")]), "invalid", "another failing check comes first");
+  assertEquals(cleanKind("invalid", "accepted", [err("school")]), null, "a person decided");
+  assertEquals([cleanKind("valid", null, []), cleanKind("rejected", null, []), cleanKind("removed", null, [])], [null, null, null]);
 });

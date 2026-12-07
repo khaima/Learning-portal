@@ -3,7 +3,8 @@
  *
  *   KOBO ─→ API (raw submission stored as received)
  *        ─→ VALIDATION   required fields · data types · school code · county ·
- *                        officer · duplicates · dates
+ *                        officer · duplicates · dates · outliers (a number far
+ *                        from the survey's other answers)
  *        ─→ NORMALIZATION  trimmed text, numbers, choice lists, ISO dates,
  *                          canonical school / county / officer links
  *        ─→ PORTAL DATA MODEL (kobo_records + kobo_record_issues)
@@ -47,7 +48,7 @@ export type KoboMapping = {
   date: string | null;        // xpath holding the visit / observation date
 };
 export type Severity = "error" | "warning";
-export const RULES = ["required", "type", "school", "county", "officer", "duplicate", "date"] as const;
+export const RULES = ["required", "type", "school", "county", "officer", "duplicate", "date", "outlier"] as const;
 export type Rule = (typeof RULES)[number];
 export type Issue = { rule: Rule; severity: Severity; field: string | null; message: string; value: string | null };
 export const RECORD_STATUSES = ["valid", "invalid", "duplicate", "rejected", "removed"] as const;
@@ -526,7 +527,73 @@ export function processBatch(raws: RawSubmission[], ctx: PipelineContext): Proce
     }
     out.push(r);
   }
+  flagOutliers(out, ctx.schema);
   return out;
+}
+
+/* ------------------------------------------------------------ 8. outliers (7 December 2026) */
+
+const NUMERIC = new Set(["integer", "decimal", "range"]);
+/** A robust fence for one question's numbers: the median, and how far from it an answer may
+    sit before it is an outlier: 3.5 "modified z-scores" (Iglewicz & Hoaglin), from the median
+    absolute deviation, or from the mean absolute deviation when most answers are the same.
+    Null when there are under 8 answers, or nothing varies: too little to judge. */
+export function outlierFence(values: number[]): { median: number; lo: number; hi: number } | null {
+  const xs = values.filter((v) => Number.isFinite(v)).sort((a, b) => a - b);
+  if (xs.length < 8) return null;
+  const mid = (s: number[]) => (s.length % 2 ? s[(s.length - 1) / 2] : (s[s.length / 2 - 1] + s[s.length / 2]) / 2);
+  const median = mid(xs);
+  const mad = mid(xs.map((x) => Math.abs(x - median)).sort((a, b) => a - b));
+  const spread = mad > 0 ? (3.5 * mad) / 0.6745
+    : 3.5 * 1.253314 * (xs.reduce((t, x) => t + Math.abs(x - median), 0) / xs.length);
+  if (!(spread > 0)) return null;
+  return { median, lo: median - spread, hi: median + spread };
+}
+const shown = (v: number) => (Number.isInteger(v) ? String(v) : String(Math.round(v * 100) / 100));
+
+/** Every number question, across the survey's countable submissions (not copies, nor those
+    rejected or deleted in Kobo): an answer outside the fence is an ERROR, so it stays off the
+    dashboards until a person accepts it, or excludes it. The message says what is usual. */
+function flagOutliers(records: ProcessedRecord[], schema: KoboSchema) {
+  const pool = records.filter((r) => r.status === "valid" || r.status === "invalid");
+  for (const f of schema.fields) {
+    if (!NUMERIC.has(f.type)) continue;
+    const hits: { r: ProcessedRecord; v: number; i: number }[] = [];
+    for (const r of pool) {
+      const a = r.answers[f.xpath];
+      (Array.isArray(a) ? a : [a]).forEach((v, i) => { if (typeof v === "number" && Number.isFinite(v)) hits.push({ r, v, i }); });
+    }
+    const fence = outlierFence(hits.map((h) => h.v));
+    if (!fence) continue;
+    const inside = hits.filter((h) => h.v >= fence.lo && h.v <= fence.hi).map((h) => h.v);
+    const usual = inside.length ? `most answers are ${shown(Math.min(...inside))}–${shown(Math.max(...inside))}` : "";
+    for (const h of hits) {
+      if (h.v >= fence.lo && h.v <= fence.hi) continue;
+      const where = f.repeats.length ? ` (entry ${h.i + 1})` : "";
+      h.r.issues.push({
+        rule: "outlier", severity: "error", field: f.xpath, value: String(h.v),
+        message: `“${f.label}”${where} is ${shown(h.v)} — far from this survey's other answers (${usual}${usual ? "; " : ""}median ${shown(fence.median)})`,
+      });
+      h.r.errorCount++;
+      if (h.r.status === "valid") h.r.status = "invalid";
+    }
+  }
+}
+
+/* ------------------------------------------------------------ cleaning: what a clean-up may exclude */
+
+/** What M&E can clear in one go: copies sent twice, records whose only errors are outliers,
+    and records failing any other check. */
+export const CLEAN_KINDS = ["duplicate", "outlier", "invalid"] as const;
+export type CleanKind = (typeof CLEAN_KINDS)[number];
+/** Which clean-up a record falls under — or null: it counts, it was rejected or deleted in
+    Kobo, or a person already decided (a clean-up never overrides a person). */
+export function cleanKind(status: string, review: string | null | undefined, issues: { rule: string; severity: string }[]): CleanKind | null {
+  if (review) return null;
+  if (status === "duplicate") return "duplicate";
+  if (status !== "invalid") return null;
+  const errors = issues.filter((i) => i.severity === "error");
+  return errors.length && errors.every((i) => i.rule === "outlier") ? "outlier" : "invalid";
 }
 
 /** Does this record count on the dashboards? Valid ones do, unless a

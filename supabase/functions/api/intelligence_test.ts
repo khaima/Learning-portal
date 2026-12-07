@@ -152,7 +152,7 @@ Deno.test("data collection: response rates, Kobo, and data-quality checks", () =
     "inactive surveys and submissions deleted in Kobo are left out; an accepted record counts");
   assertEquals(k.byStatus, { valid: 1, invalid: 2, duplicate: 1, rejected: 1 });
   assertEquals(Object.fromEntries(k.issuesByRule.map((x) => [x.rule, [x.errors, x.warnings]])),
-    { required: [0, 0], type: [0, 0], school: [1, 0], county: [0, 0], officer: [0, 1], duplicate: [1, 0], date: [1, 0] });
+    { required: [0, 0], type: [0, 0], school: [1, 0], county: [0, 0], officer: [0, 1], duplicate: [1, 0], date: [1, 0], outlier: [0, 0] });
   assertEquals(r.dataCollection.kobo.officerCompletion, { expected: 1, done: 1, rate: 100 });
   const q = Object.fromEntries(r.dataCollection.quality.map((x) => [x.key, [x.value, x.total]]));
   assertEquals(q.kobo_needs_review, [2, 5]);

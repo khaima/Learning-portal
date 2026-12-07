@@ -404,6 +404,9 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/kobo/records", KOBO_REVIEW, undefined, "/kobo/records?formId=kb_1"),
   r("GET", "/kobo/records/:id", KOBO_REVIEW, undefined, "/kobo/records/{record}", { setup: koboSynced }),
   r("POST", "/kobo/records/:id/review", KOBO_REVIEW, { decision: "accepted", note: "Checked by phone" }, "/kobo/records/{record}/review", { setup: koboSynced }),
+  r("POST", "/kobo/forms/:id/clean", KOBO_REVIEW, { kinds: ["duplicate"] }, "/kobo/forms/kb_1/clean", { setup: koboSynced }),
+  r("POST", "/kobo/forms/:id/clean/undo", KOBO_REVIEW, { batch: "kcl_none" }, "/kobo/forms/kb_1/clean/undo", { setup: koboSynced }),
+  r("PUT", "/kobo/forms/:id/auto-clean", KOBO_REVIEW, { kinds: [] }, "/kobo/forms/kb_1/auto-clean", { setup: koboSynced }),
   r("GET", "/kobo/school-aliases", KOBO_REVIEW),
   r("POST", "/kobo/school-aliases", KOBO_REVIEW, { value: "Aitong Pri", schoolId: "sch_1" }),
   r("DELETE", "/kobo/school-aliases/:key", KOBO_REVIEW, undefined, "/kobo/school-aliases/aitong%20pri", { setup: async () => { await made("POST", "/kobo/school-aliases", { value: "Aitong Pri", schoolId: "sch_1" }); } }),
@@ -2548,4 +2551,67 @@ Deno.test("access: overviews, badges, the users list and account activity", asyn
   assertEquals((await call("GET", "/users/teacher2-id/history", "tok_admin")).status, 200, "a teacher: the Admin's to see");
   assertEquals((await call("GET", "/users/super_admin-id/history", "tok_admin")).status, 404, "a Super Admin: not theirs");
   assertEquals((await call("GET", "/users/teacher2-id/history", "tok_education_team")).status, 403, "the Education Team keeps no accounts");
+});
+
+Deno.test("Kobo cleaning: outliers held back; M&E clears duplicates and outliers in one go, undoes it, and can clean each sync", async () => {
+  const db = freshWorld();
+  connectKobo(db);
+  // Ten usual classes, a copy sent twice, one class typed as 950, one school it can't place.
+  let rows = [
+    ...Array.from({ length: 10 }, (_, i) => kRow(i + 1, { learners_present: String(30 + i) })),
+    { ...kRow(1, { learners_present: "30" }), _id: 11, _uuid: "u11", "meta/instanceID": "uuid:11" },
+    kRow(12, { learners_present: "950" }),
+    kRow(13, { school_code: "Nowhere Primary", learners_present: "33" }),
+  ];
+  const restore = stubKobo(() => rows);
+  try {
+    assertEquals((await call("POST", "/kobo/sync", "tok_super_admin")).status, 200);
+    assertEquals([recByKobo(db, 11).status, recByKobo(db, 12).status, recByKobo(db, 13).status], ["duplicate", "invalid", "invalid"]);
+    assert(db.kobo_record_issues.some((i) => i.record_id === recByKobo(db, 12).id && i.rule === "outlier"), "950 is an outlier");
+    let pipe = (await call("GET", "/kobo/forms/kb_1/pipeline", "tok_me")).json;
+    assertEquals(pipe.clean, { duplicate: 1, outlier: 1, invalid: 1 });
+    assertEquals(pipe.issuesByRule.find((r: Row) => r.rule === "outlier").errors, 1);
+
+    // Sorted: most problems first.
+    const sorted = (await call("GET", "/kobo/records?formId=kb_1&status=needs_review&sort=most_issues", "tok_me")).json.records;
+    assertEquals(sorted.length, 3);
+
+    // Only those who review may clean.
+    assertEquals((await call("POST", "/kobo/forms/kb_1/clean", "tok_education_team", { kinds: ["duplicate"] })).status, 403);
+    assertEquals((await call("POST", "/kobo/forms/kb_1/clean", "tok_me", { kinds: [] })).status, 400, "say what to clean");
+    assertEquals((await call("POST", "/kobo/forms/kb_1/clean", "tok_me", { kinds: ["everything"] })).status, 400);
+
+    const res = await call("POST", "/kobo/forms/kb_1/clean", "tok_me", { kinds: ["duplicate", "outlier"] });
+    assertEquals(res.status, 200, JSON.stringify(res.json));
+    assertEquals([res.json.excluded, res.json.byKind], [2, { duplicate: 1, outlier: 1, invalid: 0 }]);
+    assertEquals([recByKobo(db, 11).review, recByKobo(db, 12).review, recByKobo(db, 13).review ?? null], ["excluded", "excluded", null], "the school problem waits for a person");
+    assert(recByKobo(db, 12).review_note.startsWith("Cleaned: duplicates, outliers"));
+    assertEquals(res.json.pipeline.clean, { duplicate: 0, outlier: 0, invalid: 1 });
+    assertEquals(res.json.pipeline.cleanups[0].count, 2);
+    assertEquals(res.json.pipeline.cleanups[0].by, "me person");
+    assert(db.audit_log.some((a) => a.action === "kobo.cleaned" && a.details.outlier === 1));
+    assertEquals(db.kobo_raw_submissions.length, 13, "nothing is deleted");
+
+    // Undone as one batch.
+    const undo = await call("POST", "/kobo/forms/kb_1/clean/undo", "tok_me", { batch: res.json.batch });
+    assertEquals([undo.status, undo.json.restored], [200, 2]);
+    assertEquals([recByKobo(db, 11).review ?? null, recByKobo(db, 12).review ?? null], [null, null]);
+    // A person's decision is never overridden by a clean-up.
+    await call("POST", `/kobo/records/${recByKobo(db, 12).id}/review`, "tok_me", { decision: "accepted", note: "950 is the whole school assembly" });
+    assertEquals((await call("POST", "/kobo/forms/kb_1/clean", "tok_me", { kinds: ["outlier"] })).json.excluded, 0);
+
+    // Clean each sync: on now cleans what waits; a later copy is cleaned as it arrives.
+    const auto = await call("PUT", "/kobo/forms/kb_1/auto-clean", "tok_me", { kinds: ["duplicate"] });
+    assertEquals([auto.status, auto.json.cleaned.excluded, db.kobo_forms[0].auto_clean], [200, 1, ["duplicate"]]);
+    rows = [...rows, { ...kRow(2, { learners_present: "31" }), _id: 14, _uuid: "u14", "meta/instanceID": "uuid:14" }];
+    const sync = await call("POST", "/kobo/sync", "tok_super_admin");
+    assertEquals(sync.json.forms[0].autoCleaned, 1);
+    assertEquals([recByKobo(db, 14).status, recByKobo(db, 14).review, recByKobo(db, 14).reviewed_by ?? null], ["duplicate", "excluded", null]);
+    pipe = (await call("GET", "/kobo/forms/kb_1/pipeline", "tok_me")).json;
+    assertEquals(pipe.autoClean, ["duplicate"]);
+    assert(pipe.cleanups.some((b: Row) => b.by === "Automatic, after a sync"));
+    assertEquals((await call("PUT", "/kobo/forms/kb_1/auto-clean", "tok_me", { kinds: [] })).json.autoClean, []);
+  } finally {
+    restore();
+  }
 });
