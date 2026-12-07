@@ -1488,6 +1488,22 @@ a.btn.form-open{ margin-bottom:.2rem; }
 .kp-decide input{ flex:1 1 14rem; min-width:0; border:1px solid var(--line-control); background:var(--paper-raised); color:var(--ink); border-radius:var(--radius-sm); padding:.4rem .6rem; font:inherit; font-size:var(--text-body); }
 .lms-table tr.kp-flagged td{ background:var(--danger-soft); }
 .kp-push{ border:1px solid var(--line); border-radius:var(--radius-md); padding:.75rem .9rem; margin-bottom:1rem; background:var(--paper-sunk); }
+/* Clean the data (kobo-ui.js, cleanHtml): one card per kind, its count on the right. */
+.kp-clean{ margin-top:1rem; border:1px solid var(--line); border-radius:var(--radius-md); padding:.75rem .9rem; background:var(--paper-sunk); }
+.kp-clean h3{ margin:0 0 .2rem; }
+.kp-clean > .field-hint{ margin:.2rem 0 .6rem; }
+.kp-clean-kinds{ display:grid; grid-template-columns:repeat(auto-fill,minmax(14rem,1fr)); gap:.5rem; }
+.kp-clean-kind{ display:flex; align-items:flex-start; gap:.55rem; padding:.55rem .7rem; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--paper-raised); cursor:pointer; }
+.kp-clean-kind input{ margin-top:.2rem; accent-color:var(--brand); }
+.kp-clean-kind span{ flex:1; display:flex; flex-direction:column; gap:.1rem; min-width:0; }
+.kp-clean-kind b{ font-size:var(--text-sm); }
+.kp-clean-kind small{ font-size:var(--text-xs); color:var(--ink-soft); line-height:1.35; }
+.kp-clean-kind em{ font-style:normal; font-weight:800; font-size:var(--text-lg); font-variant-numeric:tabular-nums; color:var(--ink-soft); }
+.kp-clean-kind.has-some{ border-color:var(--danger); }
+.kp-clean-kind.has-some em{ color:var(--danger-fg); }
+.kp-clean-kind:has(input:focus-visible){ outline:2px solid var(--focus, var(--brand)); outline-offset:2px; }
+.kp-clean-actions{ display:flex; flex-wrap:wrap; align-items:center; gap:.6rem 1rem; margin-top:.7rem; }
+.kp-clean-sub{ margin:.9rem 0 .3rem; font-size:var(--text-sm); }
 .kp-secret{ margin-top:.7rem; padding:.7rem .8rem; border-radius:var(--radius-sm); background:var(--paper-raised); border:1px solid var(--brand); font-size:var(--text-body); }
 .kp-secret dl{ display:grid; grid-template-columns:auto 1fr; gap:.3rem .8rem; margin:.4rem 0; }
 .kp-secret dt{ font-weight:700; }

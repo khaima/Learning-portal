@@ -2188,7 +2188,7 @@ async function main() {
               } · ${f.officerSubmissions} officer${f.officerSubmissions === 1 ? "" : "s"} done</div>
             </div>
             <div class="kobo-actions">
-              <button type="button" data-kobo-pipeline="${esc(f.id)}">Data pipeline</button>
+              <button type="button" data-kobo-pipeline="${esc(f.id)}">${has("kobo.review") ? "Review &amp; clean data" : "Data pipeline"}</button>
               ${!has("kobo.manage") ? "" : f.active
                 ? `<button type="button" data-kobo-archive="${esc(f.id)}" class="danger">Archive</button>`
                 : `<button type="button" data-kobo-restore="${esc(f.id)}">Restore</button>`}

@@ -1168,7 +1168,7 @@ export async function saveKoboMapping(id, mapping) {
 export async function reprocessKobo(id) {
   return apiSend("POST", `/kobo/forms/${id}/reprocess`, {});
 }
-/** { total, records } — ?formId &status &rule &review=none|accepted|excluded &limit &offset */
+/** { total, records } — ?formId &status &rule &review=none|accepted|excluded &sort=newest|oldest|most_issues|place &limit &offset */
 export async function koboRecords(params) {
   return apiGet(`/kobo/records${qs(params)}`);
 }
@@ -1177,6 +1177,18 @@ export async function koboRecord(id) {
 }
 export async function reviewKoboRecord(id, decision, note = "") {
   return apiSend("POST", `/kobo/records/${id}/review`, { decision, note });
+}
+/** Exclude every flagged submission of these kinds (duplicate, outlier, invalid) in one go:
+    { batch, excluded, byKind, pipeline }. Undone with undoKoboClean(batch). */
+export async function cleanKobo(id, kinds, note = "") {
+  return apiSend("POST", `/kobo/forms/${id}/clean`, { kinds, note });
+}
+export async function undoKoboClean(id, batch) {
+  return apiSend("POST", `/kobo/forms/${id}/clean/undo`, { batch });
+}
+/** Clean what each sync brings in ([] switches it off): { autoClean, cleaned, pipeline }. */
+export async function setKoboAutoClean(id, kinds) {
+  return apiSend("PUT", `/kobo/forms/${id}/auto-clean`, { kinds });
 }
 export async function koboSchoolAliases() {
   const { aliases } = await apiGet("/kobo/school-aliases");

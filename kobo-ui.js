@@ -5,8 +5,10 @@
    records → dashboards. For each attached survey the Education Team sees
    what came in, what passed, and why anything didn't; tells the portal
    which questions hold the school, county, officer and date; teaches it
-   school names it couldn't place; and accepts or excludes flagged
-   submissions (with a reason). M&E can look but not change anything.
+   school names it couldn't place. M&E accepts or excludes flagged
+   submissions (with a reason), and cleans them in bulk: duplicates,
+   outliers and other failing checks excluded in one go, each clean-up
+   undone as one, and optionally after every sync (7 December 2026).
 
    The rules themselves live server-side (kobo_pipeline.ts).
    ============================================================ */
@@ -15,13 +17,21 @@ import { esc, toast, friendlyError, skeleton, errorState, confirmDialog } from "
 import { openContentPanel } from "./viewer.js";
 import {
   koboPipeline, saveKoboMapping, reprocessKobo, koboRecords, koboRecord, reviewKoboRecord,
-  saveKoboSchoolAlias, createKoboWebhook, removeKoboWebhook,
+  saveKoboSchoolAlias, createKoboWebhook, removeKoboWebhook, cleanKobo, undoKoboClean, setKoboAutoClean,
 } from "./store.js";
 
 const RULE_LABEL = {
   required: "Required answers", type: "Answer types", school: "School code", county: "County",
-  officer: "Field officer", duplicate: "Duplicates", date: "Dates",
+  officer: "Field officer", duplicate: "Duplicates", date: "Dates", outlier: "Outliers",
 };
+/** What a clean-up can take out, as the API counts it (kobo_pipeline.ts, cleanKind). */
+const CLEAN = [
+  ["duplicate", "Duplicates", "Copies of a submission sent twice"],
+  ["outlier", "Outliers", "Numbers far from the survey's other answers (a typo like 950 learners)"],
+  ["invalid", "Other failing checks", "Unknown school or officer, wrong dates, missing or mistyped answers"],
+];
+const CLEAN_WORD = { duplicate: "duplicates", outlier: "outliers", invalid: "other failing checks" };
+const SORTS = { newest: "Newest first", oldest: "Oldest first", most_issues: "Most problems first", place: "By county and school" };
 const STATUS_LABEL = { valid: "Valid", invalid: "Failing checks", duplicate: "Duplicate", rejected: "Rejected in Kobo", removed: "Deleted in Kobo" };
 const fmt = (iso) => (iso ? new Date(iso).toLocaleString(undefined, { day: "numeric", month: "short", year: "numeric", hour: "2-digit", minute: "2-digit" }) : "—");
 
@@ -55,7 +65,7 @@ const VIEWS = {
    survey up and sees its counts, but its answers are M&E's. */
 export async function openKoboPipeline(formId, { canManage = false, canRecheck = canManage, canReview = canManage, canRead = canReview, schools = [], onChange = () => {} } = {}) {
   const panel = openContentPanel({ title: "Data pipeline", html: skeleton(5) });
-  const state = { view: "review", rule: "", offset: 0 };
+  const state = { view: "review", rule: "", sort: "newest", offset: 0, clean: null };
   let p;
 
   async function load() {
@@ -106,6 +116,35 @@ export async function openKoboPipeline(formId, { canManage = false, canRecheck =
         </div>`).join("")}`;
   }
 
+  /** Clean the data: counts of what each clean-up would take out, one command, undo, and auto-clean. */
+  function cleanHtml() {
+    if (!canReview || !p.clean) return "";
+    if (!state.clean) state.clean = new Set(p.autoClean?.length ? p.autoClean : ["duplicate", "outlier"]);
+    const n = CLEAN.reduce((t, [k]) => t + (state.clean.has(k) ? p.clean[k] || 0 : 0), 0);
+    const auto = p.autoClean || [];
+    return `
+      <section class="kp-clean" aria-labelledby="kpCleanTitle">
+        <h3 id="kpCleanTitle">Clean the data</h3>
+        <p class="field-hint">Takes flagged submissions off the dashboards in one go. They stay stored, with who cleaned them, when and why, and a clean-up can be undone. KoboToolbox and Airtable are not changed.</p>
+        <div class="kp-clean-kinds">${CLEAN.map(([k, label, hint]) => `
+          <label class="kp-clean-kind${p.clean[k] ? " has-some" : ""}">
+            <input type="checkbox" data-clean-kind="${k}" ${state.clean.has(k) ? "checked" : ""}>
+            <span><b>${esc(label)}</b><small>${esc(hint)}</small></span>
+            <em>${p.clean[k] || 0}</em>
+          </label>`).join("")}</div>
+        <div class="kp-clean-actions">
+          <button type="button" class="btn btn-danger" data-clean-run ${n ? "" : "disabled"}>${n ? `Exclude ${n} submission${n === 1 ? "" : "s"}` : "Nothing to clean"}</button>
+          <label class="q-choice"><input type="checkbox" data-auto-clean ${auto.length ? "checked" : ""}> Clean ${auto.length ? esc(auto.map((k) => CLEAN_WORD[k]).join(" and ")) : "the ticked kinds"} automatically after every sync</label>
+        </div>
+        <p class="field-hint">To keep a flagged submission, accept it below: a clean-up never overrides a person's decision.</p>
+        ${p.cleanups?.length ? `<h4 class="kp-clean-sub">Recent clean-ups</h4>${p.cleanups.map((b) => `
+          <div class="task-row">
+            <div style="flex:1;min-width:12rem"><b>${b.count} excluded</b><span>${esc(b.note || "")} · ${esc(b.by || "—")} · ${esc(fmt(b.at))}</span></div>
+            <div class="roster-actions"><button type="button" data-undo-clean="${esc(b.batch)}">Undo</button></div>
+          </div>`).join("")}` : ""}
+      </section>`;
+  }
+
   function render() {
     const s = p.stats;
     panel.innerHTML = `
@@ -125,6 +164,7 @@ export async function openKoboPipeline(formId, { canManage = false, canRecheck =
           <b>${esc(RULE_LABEL[r.rule] || r.rule)}</b>
           <span>${r.errors ? `${r.errors} failing` : "✓ passing"}${r.warnings ? ` · ${r.warnings} warning${r.warnings === 1 ? "" : "s"}` : ""}</span>
         </button>`).join("")}</div>
+      ${cleanHtml()}
       <details class="kp-section" ${p.mapping ? "" : "open"}>
         <summary>Which questions hold the school, county, officer and date</summary>
         ${mappingHtml()}
@@ -136,6 +176,8 @@ export async function openKoboPipeline(formId, { canManage = false, canRecheck =
           <select id="kq_view">${Object.entries(VIEWS).map(([k, v]) => `<option value="${k}"${k === state.view ? " selected" : ""}>${esc(v.label)}</option>`).join("")}</select></div>
         <div class="field"><label for="kq_rule">Check</label>
           <select id="kq_rule"><option value="">Any</option>${Object.entries(RULE_LABEL).map(([k, v]) => `<option value="${k}"${k === state.rule ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
+        <div class="field"><label for="kq_sort">Sort</label>
+          <select id="kq_sort">${Object.entries(SORTS).map(([k, v]) => `<option value="${k}"${k === state.sort ? " selected" : ""}>${esc(v)}</option>`).join("")}</select></div>
       </div>
       <div data-queue>${skeleton(3)}</div>` : `<p class="field-hint" style="margin-top:1.2rem">The submissions themselves are read and reviewed by the M&amp;E team.</p>`}`;
   }
@@ -146,7 +188,7 @@ export async function openKoboPipeline(formId, { canManage = false, canRecheck =
     box.innerHTML = skeleton(3);
     let res;
     try {
-      res = await koboRecords({ formId, ...VIEWS[state.view].params, rule: state.rule, limit: 25, offset: state.offset });
+      res = await koboRecords({ formId, ...VIEWS[state.view].params, rule: state.rule, sort: state.sort, limit: 25, offset: state.offset });
     } catch (err) {
       box.innerHTML = errorState(friendlyError(err), loadQueue);
       return;
@@ -176,17 +218,87 @@ export async function openKoboPipeline(formId, { canManage = false, canRecheck =
       + (res.total > 25 ? `
         <div class="lms-actions" style="justify-content:space-between;margin-top:.5rem;font-size:.82rem">
           <span>${state.offset + 1}–${Math.min(res.total, state.offset + 25)} of ${res.total}</span>
-          <span><button type="button" class="btn btn-outline q-small" data-page="-25" ${state.offset ? "" : "disabled"}>← Newer</button>
-          <button type="button" class="btn btn-outline q-small" data-page="25" ${state.offset + 25 < res.total ? "" : "disabled"}>Older →</button></span>
+          <span><button type="button" class="btn btn-outline q-small" data-page="-25" ${state.offset ? "" : "disabled"}>← Previous</button>
+          <button type="button" class="btn btn-outline q-small" data-page="25" ${state.offset + 25 < res.total ? "" : "disabled"}>Next →</button></span>
         </div>` : "");
   }
 
-  panel.addEventListener("change", (e) => {
+  /** After a clean-up, an undo or a change to auto-clean: the new counts, and the queue again. */
+  function cleaned(pipeline) {
+    p = pipeline;
+    onChange();
+    render();
+    loadQueue();
+  }
+
+  panel.addEventListener("change", async (e) => {
     if (e.target.id === "kq_view") { state.view = e.target.value; state.offset = 0; loadQueue(); }
     if (e.target.id === "kq_rule") { state.rule = e.target.value; state.offset = 0; loadQueue(); }
+    if (e.target.id === "kq_sort") { state.sort = e.target.value; state.offset = 0; loadQueue(); }
+    const kind = e.target.closest("[data-clean-kind]");
+    if (kind) {
+      if (kind.checked) state.clean.add(kind.dataset.cleanKind); else state.clean.delete(kind.dataset.cleanKind);
+      const n = CLEAN.reduce((t, [k]) => t + (state.clean.has(k) ? p.clean[k] || 0 : 0), 0);
+      const run = panel.querySelector("[data-clean-run]");
+      run.disabled = !n;
+      run.textContent = n ? `Exclude ${n} submission${n === 1 ? "" : "s"}` : "Nothing to clean";
+      return;
+    }
+    const autoBox = e.target.closest("[data-auto-clean]");
+    if (autoBox) {
+      const kinds = autoBox.checked ? CLEAN.map(([k]) => k).filter((k) => state.clean.has(k)) : [];
+      if (autoBox.checked && !kinds.length) { autoBox.checked = false; toast("Tick what to clean first", "Duplicates, outliers or other failing checks.", "error"); return; }
+      autoBox.disabled = true;
+      try {
+        const res = await setKoboAutoClean(formId, kinds);
+        toast(kinds.length ? "Cleaning after every sync" : "Automatic cleaning off",
+          kinds.length ? `Each sync now excludes new ${kinds.map((k) => CLEAN_WORD[k]).join(" and ")}${res.cleaned?.excluded ? `; ${res.cleaned.excluded} excluded now` : ""}.` : "Flagged submissions wait for a person again.", "success");
+        cleaned(res.pipeline);
+      } catch (err) {
+        autoBox.checked = !autoBox.checked;
+        autoBox.disabled = false;
+        toast("Couldn't change that", friendlyError(err), "error");
+      }
+    }
   });
 
   panel.addEventListener("click", async (e) => {
+    const run = e.target.closest("[data-clean-run]");
+    if (run) {
+      const kinds = CLEAN.map(([k]) => k).filter((k) => state.clean.has(k));
+      const n = kinds.reduce((t, k) => t + (p.clean[k] || 0), 0);
+      const ok = await confirmDialog({
+        title: `Exclude ${n} submission${n === 1 ? "" : "s"}?`,
+        body: `${kinds.map((k) => CLEAN_WORD[k]).join(", ").replace(/^./, (c) => c.toUpperCase())} leave the dashboards. They stay stored, and you can undo this clean-up under Recent clean-ups.`,
+        confirmLabel: "Exclude", danger: true,
+      });
+      if (!ok) return;
+      run.disabled = true;
+      run.textContent = "Cleaning…";
+      try {
+        const res = await cleanKobo(formId, kinds);
+        toast("Cleaned", `${res.excluded} submission${res.excluded === 1 ? "" : "s"} excluded from the dashboards.`, "success");
+        cleaned(res.pipeline);
+      } catch (err) {
+        run.disabled = false;
+        run.textContent = `Exclude ${n} submission${n === 1 ? "" : "s"}`;
+        toast("Couldn't clean the data", friendlyError(err), "error");
+      }
+      return;
+    }
+    const undo = e.target.closest("[data-undo-clean]");
+    if (undo) {
+      undo.disabled = true;
+      try {
+        const res = await undoKoboClean(formId, undo.dataset.undoClean);
+        toast("Clean-up undone", `${res.restored} submission${res.restored === 1 ? "" : "s"} back in the review queue.`, "success");
+        cleaned(res.pipeline);
+      } catch (err) {
+        undo.disabled = false;
+        toast("Couldn't undo it", friendlyError(err), "error");
+      }
+      return;
+    }
     const recheck = e.target.closest("[data-recheck]");
     if (recheck) {
       recheck.disabled = true;
