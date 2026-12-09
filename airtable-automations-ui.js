@@ -169,6 +169,11 @@ function sayChoice(f, s, { split, scale, calendar, records }) {
   const ranked = [...vals].sort((a, b) => b.value - a.value);
   const top = ranked[0];
   if (!top) return "Nobody has answered this yet.";
+  // Answers level at the top are named together; "the fewest" only when one answer alone has the least.
+  const level = ranked.filter((v) => v.value === top.value), low = ranked.at(-1);
+  const lowAlone = ranked.length > 2 && low.value < top.value && ranked.filter((v) => v.value === low.value).length === 1;
+  const names = (list, q = quote) => (list.length > 4 ? `${list.length} answers` : list.length === 1 ? q(list[0].label)
+    : `${list.slice(0, -1).map((v) => q(v.label)).join(", ")} and ${q(list.at(-1).label)}`);
   let say;
   if (split) {
     const per = ["Kenya", "Nepal"].map((k) => {
@@ -178,20 +183,26 @@ function sayChoice(f, s, { split, scale, calendar, records }) {
     });
     say = `${cap(per[0])}; ${per[1]}.`;
   } else if (calendar || (scale && vals.every((v) => /^\d/.test(v.label.trim())))) {
-    const ordered = inOrder(f, vals), low = ranked.at(-1), last = ordered.at(-1);
-    say = `The most were in ${top.label}: ${count(top.value, s)} (${pct(top.value, of)}%)${
-      ranked.length > 2 && low !== top ? `; the fewest in ${low.label} (${n(low.value)})` : ""}.${
-      ordered.length > 2 && last !== top && last !== low ? ` The latest, ${last.label}, has ${n(last.value)}.` : ""}`;
+    const ordered = inOrder(f, vals), last = ordered.at(-1), plain = (x) => x;
+    say = level.length === ranked.length ? `Spread evenly: ${count(top.value, s)} in each of ${names(ordered, plain)}.`
+      : `The most were in ${names(level, plain)}: ${count(top.value, s)}${level.length > 1 ? " each" : ""} (${pct(top.value, of)}%)${
+        lowAlone ? `; the fewest in ${low.label} (${n(low.value)})` : ""}.${
+        ordered.length > 2 && !level.includes(last) && !(lowAlone && last === low) ? ` The latest, ${last.label}, has ${n(last.value)}.` : ""}`;
   } else if (scale) {
     const ordered = inOrder(f, vals), first = ordered[0], end = ordered.at(-1);
     say = `${pct(end.value, of)}% of ${s.ones} are at ${quote(end.label)}, the end of the scale, and ${pct(first.value, of)}% at ${quote(first.label)}, the start.${
       top !== end && top !== first ? ` Most sit in between, at ${quote(top.label)} (${pct(top.value, of)}%).` : ""}`;
   } else if (ranked.length === 1) {
     say = `All ${count(top.value, s)} who answered say ${quote(top.label)}.`;
+  } else if (level.length === ranked.length && !f.choices.other) {
+    say = `Spread evenly: ${names(ranked)} have ${count(top.value, s)} each (${pct(top.value, of)}%).`;
+  } else if (level.length > 1) {
+    say = `${names(level)} are level at the top, with ${count(top.value, s)} each (${pct(top.value, of)}%).${
+      lowAlone && !f.choices.other ? ` The fewest: ${quote(low.label)} (${n(low.value)}).` : ""}`;
   } else {
-    const next = ranked[1], low = ranked.at(-1);
+    const next = ranked[1];
     say = `${quote(top.label)} leads: ${count(top.value, s)} (${pct(top.value, of)}%), then ${quote(next.label)} with ${n(next.value)} (${pct(next.value, of)}%).${
-      ranked.length > 2 && !f.choices.other ? ` The fewest: ${quote(low.label)} (${n(low.value)}).` : ""}`;
+      lowAlone && low !== next && !f.choices.other ? ` The fewest: ${quote(low.label)} (${n(low.value)}).` : ""}`;
     if (f.multi && vals.reduce((t, v) => t + v.value, 0) > f.filled) say += ` Some ${s.ones} have more than one answer, so the shares add up to more than 100%.`;
   }
   return say + blanks(f, records, s);
