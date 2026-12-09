@@ -419,17 +419,15 @@ function fieldCard(f, t, c) {
   const records = t.records;
   const subj = subjectOf(t.table.name);
   const title = titleFor(f, subj);
-  const full = `${n(f.filled)} of ${n(records)} filled (${pct(f.filled, records)}%)`;
-  const meta = `<p class="chart-meta">${esc(`Question: ${quote(f.name)} · ${typeName(f.type)} · ${full}`)}</p>`;
   if (f.kind === "choice") {
     const k = f.choices.distinct;
     const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(k - f.choices.values.length)} other values.`)}</p>` : "";
     if (f.filled < 3) {
-      return card(title, `${meta}${why("Listed", f.filled ? `Only ${count(f.filled, subj)} answered: too few to chart.` : "Nobody has answered this yet.")}<p class="at-figs">${f.choices.values.map((v) => `<span><b>${esc(n(v.value))}</b> ${esc(v.label)}</span>`).join("")}</p>`);
+      return card(title, `${why("Listed", f.filled ? `Only ${count(f.filled, subj)} answered: too few to chart.` : "Nobody has answered this yet.")}<p class="at-figs">${f.choices.values.map((v) => `<span><b>${esc(n(v.value))}</b> ${esc(v.label)}</span>`).join("")}</p>`);
     }
     if (f.type === "checkbox") {
       const yes = f.choices.values.find((v) => v.label === "Yes")?.value ?? 0;
-      return card(title, `${meta}${why("Pie", `${pct(yes, records)}% of ${subj.ones} are ticked: ${n(yes)} of ${n(records)}.`)}${
+      return card(title, `${why("Pie", `${pct(yes, records)}% of ${subj.ones} are ticked: ${n(yes)} of ${n(records)}.`)}${
         donut([{ label: "Ticked", value: yes, colour: CAT[0] }, { label: "Not ticked", value: Math.max(0, records - yes), colour: OTHER }], { noun: "records", title, centre: `${pct(yes, records)}%` })}`);
     }
     const scale = ordinal(f);
@@ -442,20 +440,20 @@ function fieldCard(f, t, c) {
     const say = sayChoice(f, subj, { split, scale, calendar, records });
     if (split) {
       const both = scale ? inOrder(f, f.split) : f.split;
-      return card(title, `${meta}${why("Grouped bars", say)}${
+      return card(title, `${why("Grouped bars", say)}${
         groupedBars(both.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${title}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
     }
     // A few answers that make one whole: a pie, each slice its own colour, counts and shares beside it.
     if (!f.multi && !scale && k >= 2 && k <= 5 && !f.choices.other) {
-      return card(title, `${meta}${why("Pie", say)}${
+      return card(title, `${why("Pie", say)}${
         donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title })}${chipsFor(f)}`);
     }
     if (scale && k <= 12) {
-      return card(title, `${meta}${why("Columns in order", say)}${
+      return card(title, `${why("Columns in order", say)}${
         columnChart(rows.map((r, i) => ({ ...r, colour: calendar ? CAT[quarterOf(r.full)] : step(i, rows.length) })),
           { noun: "records", title, drill: true, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
     }
-    return card(title, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", say)}${
+    return card(title, `${why(k > 12 ? "Top 10, ranked" : "Ranked bars", say)}${
       barList(k <= CAT.length && !f.choices.other ? rows.map((r, i) => ({ ...r, colour: catOf(f, r.full, i) }))
         : [...rows].sort((a, b) => b.value - a.value).map((r, i, all) => ({ ...r, colour: step(all.length - 1 - Math.min(i, all.length - 1), all.length) })),
       { noun: "records", sort: true, top: 10, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
@@ -466,24 +464,24 @@ function fieldCard(f, t, c) {
       s.median != null ? `<span><b>${esc(n(s.median))}</b> median</span>` : ""}<span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>`;
     if (isFlag(f)) {
       const yes = s.exact.find((e) => e.label === "1")?.value ?? 0, no = s.exact.find((e) => e.label === "0")?.value ?? 0;
-      return card(title, `${meta}${why("Pie", `${n(yes)} of ${n(yes + no)} ${subj.ones} (${pct(yes, yes + no)}%) are marked ${quote(cap(spoken(f.name)))}.`)}${
+      return card(title, `${why("Pie", `${n(yes)} of ${n(yes + no)} ${subj.ones} (${pct(yes, yes + no)}%) are marked ${quote(cap(spoken(f.name)))}.`)}${
         donut([{ label: "Yes (1)", value: yes, colour: CAT[0] }, { label: "No (0)", value: no, colour: OTHER }], { noun: "records", title, centre: `${pct(yes, yes + no)}%` })}`);
     }
     const say = sayNumber(f, subj, records);
-    if (f.filled < 3 || s.min === s.max) return card(title, `${meta}${figs}${why("Figures only", f.filled < 3 && s.min !== s.max ? `Only ${count(f.filled, subj)} answered: too few to chart.` : say)}`);
+    if (f.filled < 3 || s.min === s.max) return card(title, `${figs}${why("Figures only", f.filled < 3 && s.min !== s.max ? `Only ${count(f.filled, subj)} answered: too few to chart.` : say)}`);
     if (s.exact && s.exact.length >= 2) {
-      return card(title, `${meta}${figs}${why("Columns per value", say)}${
+      return card(title, `${figs}${why("Columns per value", say)}${
         columnChart(s.exact.map((e, i, all) => ({ ...e, colour: step(i, all.length) })), { noun: "records", title: `${title}: records with each value` })}`);
     }
     if (s.bins.length > 1 && s.bins.every((b) => b.from != null)) {
-      return card(title, `${meta}${figs}${why("Histogram", say)}${
+      return card(title, `${figs}${why("Histogram", say)}${
         histogram(s.bins.map((b, i, all) => ({ from: b.from, to: b.to, value: b.value, colour: s.median != null && s.median >= b.from && (s.median < b.to || i === all.length - 1) ? CAT[1] : "var(--chart-1)" })),
           { noun: "records", title: `${title}: how the values spread`, fmt: short, key: s.median != null ? [{ label: `The median (${short(s.median)}) falls here`, colour: CAT[1], value: s.bins.find((b, i, all) => s.median >= b.from && (s.median < b.to || i === all.length - 1))?.value ?? 0 }] : [] })}`);
     }
-    return card(title, `${meta}${figs}${why("Columns", say)}${columnChart(s.bins, { noun: "records", title: `${title}: how the values spread` })}`);
+    return card(title, `${figs}${why("Columns", say)}${columnChart(s.bins, { noun: "records", title: `${title}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(title, `${meta}${monthsChart(f.months, { noun: "records", title }, sayMonths(f.months, subj))}`);
+    return card(title, `${monthsChart(f.months, { noun: "records", title }, sayMonths(f.months, subj))}`);
   }
   return "";
 }
