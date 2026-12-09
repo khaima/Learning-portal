@@ -16,6 +16,10 @@
    bar narrows the table to that value (and the "×" on its chip widens
    it again). Automations: the snapshot of the account's automations.
 
+   Each chart is named after its form and question ("Teachers trained by
+   county", "Leaders' training status"), and says in a sentence what its
+   numbers show, worked out from the data (9 December 2026).
+
    The picks are remembered on this device. Airtable is only read.
    Without the AIRTABLE_TOKEN secret the page says how to add it, and
    shows the automations alone. Loaded the first time the page opens
@@ -63,15 +67,15 @@ function monthRun(list) {
 }
 /** Counts by month, drawn as an analyst would: one month is a figure, a short run is columns
     to compare, a longer one a line for the direction. */
-function monthsChart(list, opts) {
+function monthsChart(list, opts, say = "") {
   const { pts, cut, earlier } = monthRun(list);
   if (!pts.length) return trendOrBars([], opts);
   const total = pts.reduce((t, p) => t + p.value, 0);
-  if (pts.length === 1) return `${why("Figure", "Everything falls in one month, so there is no trend to draw.")}<p class="at-figs"><span><b>${esc(n(total))}</b> ${esc(`in ${pts[0].full}`)}</span></p>`;
-  if (pts.length <= 6) return `${why("Columns by month", `${pts.length} months: side by side they compare at a glance.`)}${columnChart(pts, { ...opts, time: true })}`;
+  if (pts.length === 1) return `${why("Figure", say || "Everything falls in one month, so there is no trend to draw.")}<p class="at-figs"><span><b>${esc(n(total))}</b> ${esc(`in ${pts[0].full}`)}</span></p>`;
+  if (pts.length <= 6) return `${why("Columns by month", say || `${pts.length} months: side by side they compare at a glance.`)}${columnChart(pts, { ...opts, time: true })}`;
   const step = Math.ceil(pts.length / 6);
   const ticks = pts.map((_, i) => i).filter((i) => i % step === 0 && pts.length - 1 - i >= step / 2).concat(pts.length - 1);
-  return `${why("Trend line", `${pts.length} months in a row: a line shows the direction better than ${pts.length} columns.`)}${lineChart(pts, { ...opts, ticks })}${
+  return `${why("Trend line", say || `${pts.length} months in a row: a line shows the direction better than ${pts.length} columns.`)}${lineChart(pts, { ...opts, ticks })}${
     cut ? `<p class="chart-note">${esc(`The last ${MONTHS} months; ${n(earlier)} earlier records are left out of the line.`)}</p>` : ""}`;
 }
 const TYPE = {
@@ -102,8 +106,131 @@ const catOf = (f, label, i) => { const at = f?.order?.indexOf(label) ?? -1; cons
 const step = (i, count) => `color-mix(in srgb, var(--chart-1) ${Math.round(count < 2 ? 100 : 48 + (52 * i) / (count - 1))}%, var(--paper-raised))`;
 const QUARTERS = ["Q1", "Q2", "Q3", "Q4"];
 const quarterOf = (label) => { const m = calendarAt(label); if (m == null) return null; const q = label.trim().match(/^q([1-4])/i); return q ? Number(q[1]) - 1 : Math.floor(((m % 100) - 1) / 3); };
-const why = (type, reason) => `<p class="at-why"><span class="at-why-type">${esc(type)}</span><span>${esc(reason)}</span></p>`;
+const why = (type, reason) => `<p class="at-why"><span class="at-why-type">${esc(type)}</span><span class="at-says">${esc(reason)}</span></p>`;
 const card = (title, body, wide = false) => `<div class="chart-card${wide ? " at-wide" : ""}"><h3 class="chart-subhead">${esc(title)}</h3>${body}</div>`;
+
+/* ---- each chart named after its form and question, and what it shows said in a sentence ---- */
+
+/** Who a table's records are, read from its name (the form): a teachers' training table holds
+    teachers trained. single / many name the records, one / ones the people or things in them. */
+const SUBJECTS = [
+  [/teacher.*train|train.*teacher/i, "teacher trained", "teachers trained", "teacher", "teachers"],
+  [/leader.*train|train.*leader/i, "leader trained", "leaders trained", "leader", "leaders"],
+  [/teacher/i, "teacher", "teachers", "teacher", "teachers"],
+  [/leader/i, "leader", "leaders", "leader", "leaders"],
+  [/observation/i, "classroom observation", "classroom observations", "classroom observation", "classroom observations"],
+  [/learners? participation/i, "learner taking part", "learners taking part", "learner", "learners"],
+  [/parent/i, "parenting session", "parenting sessions", "session", "sessions"],
+  [/exam/i, "exam result", "exam results", "result", "results"],
+  [/school results/i, "school result", "school results", "school", "schools"],
+  [/casel|\bsel\b/i, "SEL assessment", "SEL assessments", "assessment", "assessments"],
+  [/assessment/i, "learner assessment", "learner assessments", "assessment", "assessments"],
+  [/inspection/i, "inspection", "inspections", "inspection", "inspections"],
+  [/review/i, "review", "reviews", "review", "reviews"],
+  [/pipeline|scope line/i, "pipeline line", "pipeline lines", "pipeline line", "pipeline lines"],
+  [/project/i, "project", "projects", "project", "projects"],
+  [/activit/i, "activity", "activities", "activity", "activities"],
+  [/contractor/i, "contractor", "contractors", "contractor", "contractors"],
+  [/donor/i, "donor", "donors", "donor", "donors"],
+  [/staff/i, "staff member", "staff members", "staff member", "staff members"],
+  [/school/i, "school", "schools", "school", "schools"],
+];
+function subjectOf(tableName) {
+  const hit = SUBJECTS.find(([re]) => re.test(tableName || ""));
+  return hit ? { single: hit[1], many: hit[2], one: hit[3], ones: hit[4] }
+    : { single: "record", many: "records", one: "record", ones: "records", generic: true };
+}
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
+const possessive = (s) => (/s$/i.test(s) ? `${s}'` : `${s}'s`);
+const quote = (s) => `“${s}”`;
+/** A question as it reads in a sentence: underscores spaced, a trailing "flag" dropped, lower case but for acronyms. */
+const spoken = (name) => String(name).replace(/_+/g, " ").replace(/\s+flag$/i, "").replace(/\s+/g, " ").trim()
+  .split(" ").map((w) => (/^[^a-z]*[A-Z][^a-z]*$/.test(w) ? w : w.toLowerCase())).join(" ");
+const STATE_NAME = /status|stage|phase|progress|condition|milestone|schedule|complet/i;
+const isFlag = (f) => f.kind === "number" && f.number?.exact?.length === 2 && f.number.exact.every((e) => e.label === "0" || e.label === "1");
+const yesNo = (f) => f.kind === "choice" && f.choices.values.length > 0 && f.choices.values.every((v) => /^(yes|no)$/i.test(v.label.trim()));
+/** A chart's title, from the form and the question: "Teachers trained by county", "Leaders' training status". */
+function titleFor(f, s) {
+  const q = spoken(f.name);
+  if (f.type === "checkbox" || isFlag(f) || yesNo(f)) return `Share of ${s.many} marked ${quote(cap(q))}`;
+  if (f.kind === "date") return `Number of ${s.many}, by ${q}`;
+  if (f.kind === "number") return s.generic ? cap(q) : adds(f) ? `${cap(q)} per ${s.one}` : `${cap(q)} across ${s.ones}`;
+  if (STATE_NAME.test(f.name)) return s.generic || new RegExp(`\\b${s.one}`, "i").test(q) ? cap(q) : `${cap(possessive(s.ones))} ${q}`;
+  return `${cap(s.many)} by ${q}`;
+}
+/** "1 leader trained", "4 leaders trained". */
+const count = (v, s) => `${n(v)} ${v === 1 ? s.single : s.many}`;
+/** The blanks, when one record in ten or more leaves the question empty. */
+const blanks = (f, records, s) => (records && (records - f.filled) / records >= 0.1
+  ? ` ${n(records - f.filled)} of ${n(records)} ${s.ones} (${pct(records - f.filled, records)}%) leave it blank.` : "");
+/** What a choice question's answers show: the leading answer and the next, each country's lead, the ends of a scale, the busiest month. */
+function sayChoice(f, s, { split, scale, calendar, records }) {
+  const vals = f.choices.values, of = f.filled || 1;
+  const ranked = [...vals].sort((a, b) => b.value - a.value);
+  const top = ranked[0];
+  if (!top) return "Nobody has answered this yet.";
+  let say;
+  if (split) {
+    const per = ["Kenya", "Nepal"].map((k) => {
+      const tot = f.split.reduce((t, r) => t + (r[k] || 0), 0);
+      const best = [...f.split].sort((a, b) => (b[k] || 0) - (a[k] || 0))[0];
+      return tot ? `in ${k}, ${quote(best.label)} leads with ${n(best[k])} of ${n(tot)} (${pct(best[k], tot)}%)` : `${k} has none yet`;
+    });
+    say = `${cap(per[0])}; ${per[1]}.`;
+  } else if (calendar || (scale && vals.every((v) => /^\d/.test(v.label.trim())))) {
+    const ordered = inOrder(f, vals), low = ranked.at(-1), last = ordered.at(-1);
+    say = `The most were in ${top.label}: ${count(top.value, s)} (${pct(top.value, of)}%)${
+      ranked.length > 2 && low !== top ? `; the fewest in ${low.label} (${n(low.value)})` : ""}.${
+      ordered.length > 2 && last !== top && last !== low ? ` The latest, ${last.label}, has ${n(last.value)}.` : ""}`;
+  } else if (scale) {
+    const ordered = inOrder(f, vals), first = ordered[0], end = ordered.at(-1);
+    say = `${pct(end.value, of)}% of ${s.ones} are at ${quote(end.label)}, the end of the scale, and ${pct(first.value, of)}% at ${quote(first.label)}, the start.${
+      top !== end && top !== first ? ` Most sit in between, at ${quote(top.label)} (${pct(top.value, of)}%).` : ""}`;
+  } else if (ranked.length === 1) {
+    say = `All ${count(top.value, s)} who answered say ${quote(top.label)}.`;
+  } else {
+    const next = ranked[1], low = ranked.at(-1);
+    say = `${quote(top.label)} leads: ${count(top.value, s)} (${pct(top.value, of)}%), then ${quote(next.label)} with ${n(next.value)} (${pct(next.value, of)}%).${
+      ranked.length > 2 && !f.choices.other ? ` The fewest: ${quote(low.label)} (${n(low.value)}).` : ""}`;
+    if (f.multi && vals.reduce((t, v) => t + v.value, 0) > f.filled) say += ` Some ${s.ones} have more than one answer, so the shares add up to more than 100%.`;
+  }
+  return say + blanks(f, records, s);
+}
+/** What a number question shows: the usual value, the range, the total where adding up means something, and a skew. */
+function sayNumber(f, s, records) {
+  const st = f.number;
+  const u = f.type === "percent" || /%|percent/i.test(f.name) ? "%" : "";
+  const v = (x) => `${short(x)}${u}`;
+  if (st.min === st.max) return `Every ${s.one} has ${v(st.min)}.${blanks(f, records, s)}`;
+  let say;
+  if (st.exact?.length >= 2) {
+    const mode = [...st.exact].sort((a, b) => b.value - a.value)[0], share = pct(mode.value, f.filled);
+    say = `${share >= 50 ? `Most ${s.ones} (${n(mode.value)} of ${n(f.filled)}, ${share}%) answer` : `The most common answer, from ${n(mode.value)} of ${n(f.filled)} ${s.ones} (${share}%), is`} ${mode.label}${u}; answers run from ${v(st.min)} to ${v(st.max)}.`;
+  } else {
+    say = `${st.median != null ? `A typical ${s.one}: about ${v(st.median)}; answers` : "Answers"} run from ${v(st.min)} to ${v(st.max)}.`;
+  }
+  if (adds(f)) say += ` In total: ${short(st.sum)}.`;
+  if (st.median != null && st.median > 0 && st.average > st.median * 1.4) say += ` A few large values pull the average up to ${v(st.average)}, well above the typical ${v(st.median)}.`;
+  return say + blanks(f, records, s);
+}
+/** What counts by month show: how many, the busiest month, and the latest against the one before. */
+function sayMonths(list, s) {
+  const { pts } = monthRun(list);
+  if (!pts.length) return "";
+  const total = pts.reduce((t, p) => t + p.value, 0);
+  if (pts.length === 1) return `All ${count(total, s)} fall in ${pts[0].full}.`;
+  const peak = pts.reduce((a, b) => (b.value > a.value ? b : a)), last = pts.at(-1), prev = pts.at(-2);
+  const move = last.value > prev.value ? "up from" : last.value < prev.value ? "down from" : "the same as";
+  return `${count(total, s)} across ${pts.length} months. ${peak === last ? `The latest month, ${last.full}, is the busiest` : `The busiest was ${peak.full}, with ${n(peak.value)}; ${last.full} has`} ${
+    peak === last ? `with ${n(last.value)},` : `${n(last.value)},`} ${move} ${n(prev.value)} in ${prev.full}.`;
+}
+/** How complete the table is: questions answered on every record, and the ones most often left blank. */
+function sayFill(fields, records) {
+  const full = fields.filter((f) => f.filled >= records).length;
+  const gaps = fields.filter((f) => f.filled < records).sort((a, b) => a.filled - b.filled).slice(0, 2);
+  return `${n(full)} of ${n(fields.length)} questions are answered on every record.${
+    gaps.length ? ` Most often left blank: ${gaps.map((f) => `${quote(f.name)} (${pct(f.filled, records)}% filled)`).join(" and ")}.` : " Nothing is missing."}`;
+}
 /** One thin bar split Kenya / Nepal (read out, so it needn't be seen). */
 const miniSplit = (k, p) => (k + p ? `<div class="at-mini" role="img" aria-label="${esc(`Kenya ${n(k)}, Nepal ${n(p)}`)}"><span style="flex:${k};background:${KE}"></span><span style="flex:${p};background:${NP}"></span></div>` : "");
 const dot = (c) => `<i class="at-dot${c ? "" : " at-both"}"${c ? ` style="background:${c === "Kenya" ? KE : NP}"` : ""} aria-hidden="true"></i>`;
@@ -279,18 +406,20 @@ const adds = (f) => !["percent", "rating"].includes(f.type) && !/%|percent|rate|
 
 function fieldCard(f, t, c) {
   const records = t.records;
+  const subj = subjectOf(t.table.name);
+  const title = titleFor(f, subj);
   const full = `${n(f.filled)} of ${n(records)} filled (${pct(f.filled, records)}%)`;
-  const meta = `<p class="chart-meta">${esc(`${typeName(f.type)} · ${full}`)}</p>`;
+  const meta = `<p class="chart-meta">${esc(`Question: ${quote(f.name)} · ${typeName(f.type)} · ${full}`)}</p>`;
   if (f.kind === "choice") {
     const k = f.choices.distinct;
     const other = f.choices.other ? `<p class="chart-note">${esc(`And ${n(f.choices.other)} more across ${n(k - f.choices.values.length)} other values.`)}</p>` : "";
     if (f.filled < 3) {
-      return card(f.name, `${meta}${why("Listed", "Too few filled in to chart.")}<p class="at-figs">${f.choices.values.map((v) => `<span><b>${esc(n(v.value))}</b> ${esc(v.label)}</span>`).join("")}</p>`);
+      return card(title, `${meta}${why("Listed", f.filled ? `Only ${count(f.filled, subj)} answered: too few to chart.` : "Nobody has answered this yet.")}<p class="at-figs">${f.choices.values.map((v) => `<span><b>${esc(n(v.value))}</b> ${esc(v.label)}</span>`).join("")}</p>`);
     }
     if (f.type === "checkbox") {
       const yes = f.choices.values.find((v) => v.label === "Yes")?.value ?? 0;
-      return card(f.name, `${meta}${why("Pie", "A tick box makes one whole: the ring shows the ticked share at a glance, the counts sit beside it.")}${
-        donut([{ label: "Ticked", value: yes, colour: CAT[0] }, { label: "Not ticked", value: Math.max(0, records - yes), colour: OTHER }], { noun: "records", title: f.name, centre: `${pct(yes, records)}%` })}`);
+      return card(title, `${meta}${why("Pie", `${pct(yes, records)}% of ${subj.ones} are ticked: ${n(yes)} of ${n(records)}.`)}${
+        donut([{ label: "Ticked", value: yes, colour: CAT[0] }, { label: "Not ticked", value: Math.max(0, records - yes), colour: OTHER }], { noun: "records", title, centre: `${pct(yes, records)}%` })}`);
     }
     const scale = ordinal(f);
     const calendar = scale && f.choices.values.every((v) => calendarAt(v.label) != null);
@@ -298,61 +427,59 @@ function fieldCard(f, t, c) {
     const shortLabel = (label) => (calendar && /^[a-z]/i.test(label.trim()) && !/^q\d/i.test(label.trim())
       ? label.trim().replace(/^([a-z]{3})[a-z.]*/i, "$1") : label);
     const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, label: shortLabel(v.label), full: v.label, drill: { atField: f.id, atValue: v.label } }));
-    if (!c && k <= 8 && f.split?.some((r) => r.Kenya || r.Nepal)) {
-      const split = scale ? inOrder(f, f.split) : f.split;
-      return card(f.name, `${meta}${why("Grouped bars", scale ? "Kenya beside Nepal at each step, in the scale's own order." : "Kenya beside Nepal, value by value, on one scale.")}${
-        groupedBars(split.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${f.name}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
+    const split = !c && k <= 8 && f.split?.some((r) => r.Kenya || r.Nepal);
+    const say = sayChoice(f, subj, { split, scale, calendar, records });
+    if (split) {
+      const both = scale ? inOrder(f, f.split) : f.split;
+      return card(title, `${meta}${why("Grouped bars", say)}${
+        groupedBars(both.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${title}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
     }
     // A few answers that make one whole: a pie, each slice its own colour, counts and shares beside it.
     if (!f.multi && !scale && k >= 2 && k <= 5 && !f.choices.other) {
-      return card(f.name, `${meta}${why("Pie", `${k} answers that together make every filled record: the ring shows each share at a glance, the exact counts sit beside it.`)}${
-        donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title: f.name })}${chipsFor(f)}`);
+      return card(title, `${meta}${why("Pie", say)}${
+        donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title })}${chipsFor(f)}`);
     }
     if (scale && k <= 12) {
-      return card(f.name, `${meta}${why("Columns in order", `${k} values on a scale${calendar ? ", in calendar order" : f.order?.length ? ", in the field's own order" : ""}: the shape across the steps is the point, so they stay in order${
-        calendar ? (rows.length > 4 ? "; each quarter has its own colour" : "") : ", shaded light to dark along the scale"}.`)}${
+      return card(title, `${meta}${why("Columns in order", say)}${
         columnChart(rows.map((r, i) => ({ ...r, colour: calendar ? CAT[quarterOf(r.full)] : step(i, rows.length) })),
-          { noun: "records", title: f.name, drill: true, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
+          { noun: "records", title, drill: true, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
     }
-    return card(f.name, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", f.multi
-      ? "A record can hold several values, so each bar is a share of records and they needn't add up to 100%."
-      : k > 12 ? `${n(k)} different values: the ten most common, largest first.` : `${k} categories with no order of their own: largest first, each with its share.`)}${
+    return card(title, `${meta}${why(k > 12 ? "Top 10, ranked" : "Ranked bars", say)}${
       barList(k <= CAT.length && !f.choices.other ? rows.map((r, i) => ({ ...r, colour: catOf(f, r.full, i) }))
         : [...rows].sort((a, b) => b.value - a.value).map((r, i, all) => ({ ...r, colour: step(all.length - 1 - Math.min(i, all.length - 1), all.length) })),
-      { noun: "records", sort: true, top: 10, insight: true, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
+      { noun: "records", sort: true, top: 10, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
   }
   if (f.kind === "number") {
     const s = f.number;
-    const skew = s.median != null && s.median > 0 && s.average > s.median * 1.4;
     const figs = `<p class="at-figs">${adds(f) ? `<span><b>${esc(n(s.sum))}</b> total</span>` : ""}<span><b>${esc(n(s.average))}</b> average</span>${
       s.median != null ? `<span><b>${esc(n(s.median))}</b> median</span>` : ""}<span><b>${esc(`${n(s.min)}–${n(s.max)}`)}</b> range</span></p>`;
-    if (f.filled < 3 || s.min === s.max) return card(f.name, `${meta}${figs}${why("Figures only", s.min === s.max ? "Every record holds the same value: there is nothing to spread." : "Too few values to chart.")}`);
-    if (s.exact?.length === 2 && s.exact.every((e) => e.label === "0" || e.label === "1")) {
+    if (isFlag(f)) {
       const yes = s.exact.find((e) => e.label === "1")?.value ?? 0, no = s.exact.find((e) => e.label === "0")?.value ?? 0;
-      return card(f.name, `${meta}${why("Pie", "Only 0 and 1: a yes-or-no flag, so one whole in two slices.")}${
-        donut([{ label: "Yes (1)", value: yes, colour: CAT[0] }, { label: "No (0)", value: no, colour: OTHER }], { noun: "records", title: f.name, centre: `${pct(yes, yes + no)}%` })}`);
+      return card(title, `${meta}${why("Pie", `${n(yes)} of ${n(yes + no)} ${subj.ones} (${pct(yes, yes + no)}%) are marked ${quote(cap(spoken(f.name)))}.`)}${
+        donut([{ label: "Yes (1)", value: yes, colour: CAT[0] }, { label: "No (0)", value: no, colour: OTHER }], { noun: "records", title, centre: `${pct(yes, yes + no)}%` })}`);
     }
+    const say = sayNumber(f, subj, records);
+    if (f.filled < 3 || s.min === s.max) return card(title, `${meta}${figs}${why("Figures only", f.filled < 3 && s.min !== s.max ? `Only ${count(f.filled, subj)} answered: too few to chart.` : say)}`);
     if (s.exact && s.exact.length >= 2) {
-      return card(f.name, `${meta}${figs}${why("Columns per value", `${s.exact.length} whole-number values: each gets its own column, shaded light to dark from the smallest value up.`)}${
-        columnChart(s.exact.map((e, i, all) => ({ ...e, colour: step(i, all.length) })), { noun: "records", title: `${f.name}: records with each value` })}`);
+      return card(title, `${meta}${figs}${why("Columns per value", say)}${
+        columnChart(s.exact.map((e, i, all) => ({ ...e, colour: step(i, all.length) })), { noun: "records", title: `${title}: records with each value` })}`);
     }
     if (s.bins.length > 1 && s.bins.every((b) => b.from != null)) {
-      return card(f.name, `${meta}${figs}${why("Histogram", skew
-        ? `A few large values pull the average (${short(s.average)}) well above the median (${short(s.median)}): most records sit in the lower ranges.`
-        : "Values grouped into equal ranges, to show where most records sit.")}${
+      return card(title, `${meta}${figs}${why("Histogram", say)}${
         histogram(s.bins.map((b, i, all) => ({ from: b.from, to: b.to, value: b.value, colour: s.median != null && s.median >= b.from && (s.median < b.to || i === all.length - 1) ? CAT[1] : "var(--chart-1)" })),
-          { noun: "records", title: `${f.name}: how the values spread`, fmt: short, key: s.median != null ? [{ label: `The median (${short(s.median)}) falls here`, colour: CAT[1], value: s.bins.find((b, i, all) => s.median >= b.from && (s.median < b.to || i === all.length - 1))?.value ?? 0 }] : [] })}`);
+          { noun: "records", title: `${title}: how the values spread`, fmt: short, key: s.median != null ? [{ label: `The median (${short(s.median)}) falls here`, colour: CAT[1], value: s.bins.find((b, i, all) => s.median >= b.from && (s.median < b.to || i === all.length - 1))?.value ?? 0 }] : [] })}`);
     }
-    return card(f.name, `${meta}${figs}${columnChart(s.bins, { noun: "records", title: `${f.name}: how the values spread` })}`);
+    return card(title, `${meta}${figs}${why("Columns", say)}${columnChart(s.bins, { noun: "records", title: `${title}: how the values spread` })}`);
   }
   if (f.kind === "date") {
-    return card(f.name, `${meta}${monthsChart(f.months, { noun: "records", insight: true, title: `${f.name} by month` })}`);
+    return card(title, `${meta}${monthsChart(f.months, { noun: "records", title }, sayMonths(f.months, subj))}`);
   }
   return "";
 }
 
 function tableHtml(t, c) {
   const fields = t.fields || [];
+  const subj = subjectOf(t.table.name);
   const cf = t.country?.field, counts = t.country?.counts || { Kenya: 0, Nepal: 0, neither: 0 };
   const avgFill = fields.length && t.records ? Math.round(fields.reduce((s, f) => s + pct(f.filled, t.records), 0) / fields.length) : 0;
   // The most telling first: choices (what the filters ask about), then amounts, then dates, each
@@ -372,15 +499,15 @@ function tableHtml(t, c) {
   return `<div class="panel-head"><h2>${esc(t.table.name)}</h2><span class="chart-meta" style="margin:0">${esc(`${n(t.records)} of ${n(t.country?.of ?? t.records)} records${c && cf ? ` · ${c}` : ""}`)}</span></div>
     ${drill}${scope}
     <div class="stat-row at-fade">
-      ${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : t.drill ? "with the value picked" : c && cf ? `in ${c}` : "in this table")}
+      ${tile(subj.generic ? "Records" : cap(subj.many), t.records, t.truncated ? `the first ${n(t.cap)} read` : t.drill ? "with the value picked" : c && cf ? `in ${c}` : "in this table")}
       ${cf && !c ? `<div class="stat-tile"><div class="s-label"><span class="s-title">Kenya · Nepal</span></div>
           <div class="s-num">${esc(`${n(counts.Kenya)} · ${n(counts.Nepal)}`)}</div><div class="s-sub">${esc(`${pct(counts.Kenya, counts.Kenya + counts.Nepal)}% in Kenya`)}</div>${miniSplit(counts.Kenya, counts.Nepal)}</div>` : ""}
       ${tile("Fields", fields.length, `${n(charts.length + rareCharts.length)} drawn as charts`)}
       ${tile("Filled in", `${avgFill}%`, "average across fields", avgFill < 50)}
     </div>
     ${t.records ? `<div class="body-grid at-fade">
-      ${card("Records added by month", monthsChart(t.added, { noun: "records", insight: true, title: "Records added by month", empty: "No records yet." }))}
-      ${card("How full each field is", `${why("Bars to a line", "Each field against 100% filled: the short bars are the gaps to close.")}${bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 100, label: "100% filled" }, top: 10, insight: true, empty: "No records yet." })}`)}
+      ${card(subj.generic ? "Records added by month" : `Number of ${subj.many}, by month recorded`, monthsChart(t.added, { noun: "records", title: subj.generic ? "Records added by month" : `Number of ${subj.many}, by month recorded`, empty: "No records yet." }, sayMonths(t.added, subj)))}
+      ${card("How complete each question is", `${why("Bars to a line", sayFill(fields, t.records))}${bulletList(fields.map((f) => ({ label: f.name, value: pct(f.filled, t.records) })), { unit: "%", noun: "filled", line: { value: 100, label: "100% filled" }, top: 10, empty: "No records yet." })}`)}
       ${charts.join("")}
     </div>${rareCharts.length ? `<details class="at-rare"><summary>${esc(`Rarely filled in (${rareCharts.length} fields, under 10% of records)`)}</summary><div class="body-grid">${rareCharts.join("")}</div></details>` : ""}` : emptyState(c ? `No records in ${c} here.` : "No records here.", t.drill ? "Clear the value picked to see more." : "")}
     ${rest.length ? `<h3 class="chart-subhead">Other fields</h3><ul class="at-fields">${rest.map((f) => `<li><b>${esc(f.name)}</b> <span class="hint-inline">${esc(`${typeName(f.type)} · ${restLine(f)}`)}</span></li>`).join("")}</ul>` : ""}

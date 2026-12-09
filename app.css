@@ -3150,8 +3150,10 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
   --at-qep:#1AA3B8; --at-inf:#9887EF; --at-mep:#E0609A; --at-sdp:#2FAE52; --at-reg:#8A97A8;
   --at-c1:#338CED; --at-c2:#E76624; --at-c3:#00A888; --at-c4:#D28E05; --at-c5:#E24D8B; --at-c6:#0AAC23; --at-c7:#9887EF; --at-c8:#EB6263; }
 
-/* Each Airtable chart names its kind and why it suits the data (airtable-automations-ui.js: why()). */
+/* Each Airtable chart names its kind and says what its numbers show (airtable-automations-ui.js: why()). */
 .at-why{ display:flex; flex-wrap:wrap; align-items:baseline; gap:.3rem .5rem; margin:.1rem 0 .7rem; font-size:var(--text-xs); line-height:1.4; color:var(--ink-soft); }
+/* The sentence beside the chart's kind: what its numbers show, so it reads at body size. */
+.at-says{ font-size:var(--text-sm); line-height:1.45; color:var(--ink); }
 .at-why-type{ flex:none; padding:.1rem .55rem; border-radius:999px; font-weight:600; color:var(--ink); background:color-mix(in srgb, var(--chart-1) 12%, var(--paper-raised)); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--chart-1) 30%, transparent); }
 .at-rare{ margin-top:var(--gap); }
 .at-rare > summary{ cursor:pointer; padding:.5rem 0; font-size:var(--text-sm); font-weight:600; color:var(--ink-soft); }
