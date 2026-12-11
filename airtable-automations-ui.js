@@ -554,7 +554,7 @@ function sayParts(items, noun, { time = false } = {}) {
   const total = list.reduce((t, i) => t + i.value, 0);
   const ranked = [...list].sort((a, b) => b.value - a.value), top = ranked[0], low = ranked.at(-1);
   const level = ranked.filter((i) => i.value === top.value);
-  if (list.length === 1) return `All ${many(total, noun)} fall under ${quote(top.label)}.`;
+  if (list.length === 1) return total === 1 ? `The one ${nounFor(1, noun || "record")} recorded is ${quote(top.label)}.` : `All ${many(total, noun)} fall under ${quote(top.label)}.`;
   if (level.length === list.length) return `An even split: ${listed(level.map((i) => quote(i.label)))}, ${n(top.value)} each (${pct(top.value, total)}%).`;
   const lowAlone = ranked.length > 2 && ranked.filter((i) => i.value === low.value).length === 1;
   let say = level.length > 1
@@ -639,7 +639,7 @@ function indChart(ch, ind) {
 }
 /** An indicator's headline figure as a tile: a count of some records carries its share of all. */
 function indTile(g, ind) {
-  const value = g.value == null ? "—" : g.unit === "%" ? `${n(g.value)}%` : g.value;
+  const value = g.value == null ? "—" : g.unit === "%" ? `${Math.round(g.value * 10) / 10}%` : g.value;
   const sub = g.value == null ? "not found in the table"
     : g.kind === "count" && g.where && g.of ? `${pct(g.value, g.of)}% of ${many(g.of, ind.noun)}`
     : g.kind === "average" && g.of ? `average over ${many(g.of, ind.noun)}`
