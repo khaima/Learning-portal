@@ -64,7 +64,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, listBases, nameLinkedRecords, overview, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, listBases, nameLinkedRecords, overview, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8329,6 +8329,17 @@ app.get("/me/airtable/projects", requirePermission("me.view"), async (c) => {
   if (!token) return c.json({ configured: false, countries: ["Kenya", "Nepal"], projects: [] });
   try { return c.json({ configured: true, ...(await overview(token)) }); }
   catch (e) { return airtableFailed(c, e); }
+});
+/* A programme's indicators, as its Airtable monitoring dashboard lays them out (airtable.ts,
+   INDICATORS): each with its definition, headline figures and charts; ?country=Kenya|Nepal. */
+app.get("/me/airtable/indicators/:project", requirePermission("me.view"), async (c) => {
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false, indicators: [] });
+  try {
+    const out = await indicators(token, c.req.param("project"), c.req.query("country") ?? null);
+    if (!out) return c.json({ error: "This programme has no indicators set up yet." }, 404);
+    return c.json({ configured: true, ...out });
+  } catch (e) { return airtableFailed(c, e); }
 });
 app.get("/me/airtable/:baseId", requirePermission("me.view"), async (c) => {
   const baseId = c.req.param("baseId");

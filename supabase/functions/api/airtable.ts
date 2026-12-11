@@ -12,7 +12,8 @@
    Needs the AIRTABLE_TOKEN secret: an Airtable personal access token with
    the data.records:read and schema.bases:read scopes and access to the
    M&E bases. Without it every route says { configured: false } and the
-   page explains how to add one. Answers are kept for a few minutes, as
+   page explains how to add one. A programme's indicators (INDICATORS) are
+   worked out the same way, as its Airtable monitoring dashboard shows them. Answers are kept for a few minutes, as
    Airtable allows five requests a second per base.
    ============================================================ */
 
@@ -497,5 +498,287 @@ export async function overview(token: string, f: Fetch = fetch) {
       }
     }
   }));
-  return { countries: COUNTRIES, projects: projects.map((p) => ({ ...p, kpis: kpis[p.code] ?? [] })) };
+  return { countries: COUNTRIES, projects: projects.map((p) => ({ ...p, kpis: kpis[p.code] ?? [], indicators: INDICATORS.filter((i) => i.project === p.code).length })) };
+}
+
+/* ---- indicators: a programme's results framework, section by section ----
+   As the programme's own monitoring dashboard in Airtable lays it out (QEP's
+   MONITORING DASHBOARD interface): each indicator from the results
+   framework, by code, with its definition, its headline figures and its
+   charts, all read from one table. */
+
+/** Records whose field holds a value matching `is` (a choice, a lookup's text; spaces either side ignored). */
+type Where = { field: RegExp; is: RegExp };
+/** A headline figure: the records (counted), the different values of a field (schools), a field
+    summed, or the average share (%) a record gives to some percent fields together. */
+type IndFigure = { label: string; where?: Where; distinct?: RegExp; sum?: RegExp; average?: RegExp[] };
+/** A chart: the records counted by a field's values (split by another field's values), or some
+    fields summed or averaged by them. kind is the picture: pie (parts of one whole), bars (ranked),
+    columns (values in their own order: grades, terms, months), groups (two or three amounts side
+    by side), stack (shares that make 100%). `good` names the parts that count as meeting the mark. */
+type IndChart = { title: string; kind: "pie" | "bars" | "columns" | "groups" | "stack"; by: RegExp; where?: Where; split?: RegExp; sum?: RegExp[]; average?: RegExp[]; good?: RegExp; top?: number };
+export type Indicator = { project: string; code: string; title: string; definition: string; table: RegExp; noun: string; figures: IndFigure[]; charts: IndChart[] };
+
+const COMPLETED: Where = { field: /^Training status$/i, is: /^completed$/i };
+const YES = /^yes$/i;
+const LITERACY: Where = { field: /^Learning Area$/i, is: /^(english|kiswahili|nepali|literacy)$/i };
+const NUMERACY: Where = { field: /^Learning Area$/i, is: /^(mathematics|maths?|numeracy)$/i };
+const LEVELS = [/^L4\. Exceeding$/i, /^L3\. Meeting$/i, /^L2\. Approaching$/i, /^L1\. Below$/i];
+const SEL = (country: string, table: RegExp): Indicator => ({
+  project: "QEP", code: "OC 012 & 014", title: `Social-emotional learning and home learning, ${country}`, table, noun: "students",
+  definition: "Students improving across the five CASEL competencies, and students with the space, materials and parental support to study at home.",
+  figures: [
+    { label: "Schools taking part in SEL", distinct: /^School ID$/i },
+    { label: "Students with improved SEL competencies", where: { field: /^SEL Rating$/i, is: /^improved$/i } },
+    { label: "Students with a favourable home learning environment", where: { field: /^Home Learning Rating\s*$/i, is: /^met$/i } },
+  ],
+  charts: [
+    { title: "Students with improved SEL competencies, by gender", kind: "pie", by: /^Gender$/i, where: { field: /^SEL Rating$/i, is: /^improved$/i } },
+    { title: "Students with improved SEL competencies, by grade", kind: "columns", by: /^Grade$/i, where: { field: /^SEL Rating$/i, is: /^improved$/i } },
+    { title: "Students with a favourable home learning environment, by gender", kind: "pie", by: /^Gender$/i, where: { field: /^Home Learning Rating\s*$/i, is: /^met$/i } },
+    { title: "Students with a favourable home learning environment, by grade", kind: "columns", by: /^Grade$/i, where: { field: /^Home Learning Rating\s*$/i, is: /^met$/i } },
+  ],
+});
+/** Each programme's indicators, in the results framework's order. */
+export const INDICATORS: Indicator[] = [
+  {
+    project: "QEP", code: "OUT 007", title: "Teachers training", table: /^L-Teachers Training Participation$/i, noun: "teachers",
+    definition: "Teachers who have taken part in any HPF-supported training programme.",
+    figures: [
+      { label: "Schools taking part in teacher training", distinct: /^School ID$/i },
+      { label: "Teachers attending training" },
+      { label: "Teachers completing training", where: COMPLETED },
+    ],
+    charts: [
+      { title: "Teachers' training status", kind: "pie", by: /^Training status$/i },
+      { title: "Teachers attending training, by gender", kind: "pie", by: /^Gender$/i },
+      { title: "Teachers completing training, by gender", kind: "pie", by: /^Gender$/i, where: COMPLETED },
+      { title: "Teachers attending training, by quarter", kind: "columns", by: /^Quarter$/i, split: /^Training status$/i },
+      { title: "Teachers attending training, by school", kind: "bars", by: /^School ID$/i, top: 10 },
+    ],
+  },
+  {
+    project: "QEP", code: "OUT 008", title: "Teacher coaching", table: /^L-Classroom Observation$/i, noun: "observations",
+    definition: "Teachers receiving at least one structured classroom coaching or observation session.",
+    figures: [
+      { label: "Schools receiving coaching", distinct: /^School$/i, where: { field: /^Counts for Monthly Coaching Indicator$/i, is: YES } },
+      { label: "Teachers receiving coaching", where: { field: /^Counts for Monthly Coaching Indicator$/i, is: YES } },
+    ],
+    charts: [
+      { title: "Observations that count as coaching", kind: "pie", by: /^Counts for Monthly Coaching Indicator$/i },
+      { title: "Coaching and observation visits, by month", kind: "columns", by: /^Month$/i },
+    ],
+  },
+  {
+    project: "QEP", code: "OUT 009", title: "Learners participation", table: /^S- Learners Participation$/i, noun: "sessions",
+    definition: "Learners taking part in HPF QEP learning activities.",
+    figures: [
+      { label: "Schools taking part", distinct: /^School ID$/i },
+      { label: "Learners taking part", sum: /^Total Learners$/i },
+    ],
+    charts: [
+      { title: "Boys and girls taking part, by grade", kind: "groups", by: /^Grade$/i, sum: [/^Boys$/i, /^Girls$/i] },
+      { title: "Learners taking part, by school", kind: "bars", by: /^School ID$/i, sum: [/^Total Learners$/i], top: 10 },
+    ],
+  },
+  {
+    project: "QEP", code: "OUT 010", title: "Learners receiving literacy and numeracy lessons", table: /^L-Classroom Observation$/i, noun: "observations",
+    definition: "Learners attending at least one structured literacy or numeracy lesson delivered by an HPF-trained teacher.",
+    figures: [
+      { label: "Schools observed", distinct: /^School$/i },
+      { label: "Learners receiving literacy lessons", sum: /^Students Present$/i, where: { field: /^B1\. Delivers Literacy/i, is: YES } },
+      { label: "Learners receiving numeracy lessons", sum: /^Students Present$/i, where: { field: /^B2\. Delivers Numeracy/i, is: YES } },
+    ],
+    charts: [
+      { title: "Learners in observed lessons, by subject", kind: "bars", by: /^Subject Observed$/i, sum: [/^Students Present$/i] },
+    ],
+  },
+  {
+    project: "QEP", code: "OUT 011", title: "Leaders training", table: /^Leaders Training Participation$/i, noun: "leaders",
+    definition: "School leaders (head teachers, BOM and PTA members, senior teachers) taking part in HPF training.",
+    figures: [
+      { label: "Schools taking part in leadership training", distinct: /^School ID$/i },
+      { label: "Leaders taking part in training" },
+      { label: "Leaders completing training", where: COMPLETED },
+    ],
+    charts: [
+      { title: "Leaders' training status", kind: "pie", by: /^Training status$/i },
+      { title: "Leaders taking part, by role", kind: "pie", by: /^Role$/i },
+      { title: "Sessions leaders were trained in", kind: "bars", by: /^Session trained \/ capacity built$/i },
+    ],
+  },
+  {
+    project: "QEP", code: "OUT 012", title: "Parents and caregivers training", table: /^L-Parenting Session Details$/i, noun: "sessions",
+    definition: "Parents or caregivers taking part in HPF-supported parenting education sessions.",
+    figures: [
+      { label: "Schools holding parenting sessions", distinct: /^School ID$/i },
+      { label: "Parents and caregivers taking part", sum: /^Total Participants$/i },
+    ],
+    charts: [
+      { title: "Fathers and mothers taking part, by county or region", kind: "groups", by: /^County\/Province\/Region/i, sum: [/^Male Parents$/i, /^Female Parents$/i] },
+    ],
+  },
+  {
+    project: "QEP", code: "OC 007", title: "Literacy and numeracy delivery", table: /^L-Classroom Observation$/i, noun: "teachers observed",
+    definition: "Teachers delivering literacy and numeracy lessons competently and independently, observed with a structured checklist.",
+    figures: [
+      { label: "Schools observed", distinct: /^School$/i },
+      { label: "Teachers delivering literacy and numeracy independently", where: { field: /^Independent Literacy\/Numeracy Delivery Rating$/i, is: /^advanced$/i } },
+    ],
+    charts: [
+      { title: "Teachers' literacy and numeracy delivery rating", kind: "pie", by: /^Independent Literacy\/Numeracy Delivery Rating$/i },
+      { title: "Literacy and numeracy delivery, by grade", kind: "columns", by: /^Grade \/ Class$/i, split: /^Independent Literacy\/Numeracy Delivery Rating$/i },
+      { title: "Literacy and numeracy delivery, by subject", kind: "bars", by: /^Subject Observed$/i, split: /^Independent Literacy\/Numeracy Delivery Rating$/i },
+    ],
+  },
+  {
+    project: "QEP", code: "OC 008", title: "Child-centred pedagogy", table: /^L-Classroom Observation$/i, noun: "teachers observed",
+    definition: "Teachers using structured, child-centred teaching during their lessons, whatever the subject.",
+    figures: [
+      { label: "Schools observed", distinct: /^School$/i },
+      { label: "Teachers applying structured, child-centred pedagogy", where: { field: /^Child-Centred Pedagogy Rating$/i, is: /^advanced$/i } },
+    ],
+    charts: [
+      { title: "Teachers' child-centred pedagogy rating", kind: "pie", by: /^Child-Centred Pedagogy Rating$/i },
+      { title: "Child-centred pedagogy, by grade", kind: "columns", by: /^Grade \/ Class$/i, split: /^Child-Centred Pedagogy Rating$/i },
+      { title: "Child-centred pedagogy, by subject", kind: "bars", by: /^Subject Observed$/i, split: /^Child-Centred Pedagogy Rating$/i },
+    ],
+  },
+  {
+    project: "QEP", code: "OC 009 & 010", title: "Literacy and numeracy assessment", table: /^Learner Assessment \(School Results\)$/i, noun: "school results",
+    definition: "Learners meeting the expected minimum literacy and numeracy level in each assessment.",
+    figures: [
+      { label: "Schools taking part", distinct: /^School$/i },
+      { label: "Learners at grade level in literacy", average: [LEVELS[0], LEVELS[1]], where: LITERACY },
+      { label: "Learners at grade level in numeracy", average: [LEVELS[0], LEVELS[1]], where: NUMERACY },
+    ],
+    charts: [
+      { title: "Literacy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: LITERACY, good: /exceeding|meeting/i },
+      { title: "Numeracy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: NUMERACY, good: /exceeding|meeting/i },
+    ],
+  },
+  {
+    project: "QEP", code: "OC 011", title: "Learner digital skills", table: /^Learner Assessment-Digital Skills$/i, noun: "learners",
+    definition: "Learners meeting the minimum level of basic digital skills.",
+    figures: [
+      { label: "Schools assessing digital skills", distinct: /^School ID$/i },
+      { label: "Learners assessed" },
+      { label: "Learners showing basic digital skills", where: { field: /^Digital Skills Competence Level$/i, is: /^(?!not\b)/i } },
+    ],
+    charts: [
+      { title: "Learners' digital skills level", kind: "pie", by: /^Digital Skills Competence Level$/i },
+    ],
+  },
+  SEL("Nepal", /^L-CASEL \(Nepal\)$/i),
+  SEL("Kenya", /^L-SEL \(Kenya\)$/i),
+  {
+    project: "QEP", code: "OC 013", title: "Leadership and school management practices", table: /^L- Leaders Governance and School Management$/i, noun: "schools observed",
+    definition: "Leaders at HPF-supported schools showing the target leadership and school management practices.",
+    figures: [
+      { label: "Schools observed", distinct: /^School ID$/i },
+      { label: "Leaders showing the target practices", where: { field: /^Target leadership and school management practices demonstrated$/i, is: /^demonstrated$/i } },
+    ],
+    charts: [
+      { title: "Target leadership practices shown", kind: "pie", by: /^Target leadership and school management practices demonstrated$/i },
+      { title: "Target leadership practices, by county or district", kind: "bars", by: /^District\/County$/i, split: /^Target leadership and school management practices demonstrated$/i },
+    ],
+  },
+];
+
+const tidy = (s: string) => s.trim();
+/** One indicator worked out from its table's records (already narrowed to a country). */
+export function indicatorFrom(ind: Indicator, table: TableInfo, records: AirtableRecord[]) {
+  const field = (re?: RegExp) => (re ? table.fields.find((f) => re.test(f.name)) ?? null : null);
+  const keep = (w?: Where) => {
+    if (!w) return () => true;
+    const f = field(w.field);
+    return (r: AirtableRecord) => !!f && labels(r.fields[f.id]).some((v) => w.is.test(tidy(v)));
+  };
+  const pctOf = (f: FieldInfo, v: number) => (f.type === "percent" ? v * 100 : v);
+  const missing: string[] = [];
+  const figures = ind.figures.map((g) => {
+    const rows = records.filter(keep(g.where));
+    if (g.where && !field(g.where.field)) missing.push(String(g.where.field));
+    if (g.distinct) {
+      const f = field(g.distinct);
+      if (!f) { missing.push(String(g.distinct)); return { label: g.label, value: null, kind: "distinct" }; }
+      return { label: g.label, value: new Set(rows.flatMap((r) => labels(r.fields[f.id]).map(tidy))).size, kind: "distinct" };
+    }
+    if (g.sum) {
+      const f = field(g.sum);
+      if (!f) { missing.push(String(g.sum)); return { label: g.label, value: null, kind: "sum" }; }
+      return { label: g.label, value: round(rows.reduce((t, r) => t + (numberOf(r.fields[f.id]) ?? 0), 0)), kind: "sum", of: rows.length };
+    }
+    if (g.average) {
+      const fs = g.average.map(field).filter((f): f is FieldInfo => !!f);
+      const each = rows.map((r) => fs.reduce((t, f) => t + pctOf(f, numberOf(r.fields[f.id]) ?? 0), 0)).filter((v) => Number.isFinite(v));
+      return { label: g.label, value: each.length ? round(each.reduce((t, v) => t + v, 0) / each.length) : null, kind: "average", unit: "%", of: each.length };
+    }
+    return { label: g.label, value: rows.length, kind: "count", of: records.length, where: !!g.where };
+  });
+  const order = (f: FieldInfo, seen: string[]) => (f.choices?.length
+    ? [...f.choices.map(tidy).filter((c) => seen.includes(c)), ...seen.filter((v) => !f.choices!.map(tidy).includes(v))] : seen);
+  const valuesOf = (f: FieldInfo, rows: AirtableRecord[]) => {
+    const seen: string[] = [];
+    for (const r of rows) for (const v of labels(r.fields[f.id]).map(tidy)) if (v && !seen.includes(v)) seen.push(v);
+    return order(f, seen);
+  };
+  const charts = ind.charts.map((ch) => {
+    const rows = records.filter(keep(ch.where));
+    const bf = field(ch.by);
+    if (!bf) { missing.push(String(ch.by)); return null; }
+    const keys = valuesOf(bf, rows);
+    const has = (r: AirtableRecord, v: string) => labels(r.fields[bf.id]).map(tidy).includes(v);
+    let series: string[], value: (v: string) => (number | null)[];
+    const sf = field(ch.split);
+    if (sf) {
+      series = valuesOf(sf, rows);
+      value = (v) => series.map((s) => rows.filter((r) => has(r, v) && labels(r.fields[sf.id]).map(tidy).includes(s)).length);
+    } else if (ch.sum) {
+      const fs = ch.sum.map(field).filter((f): f is FieldInfo => !!f);
+      series = fs.map((f) => f.name);
+      value = (v) => fs.map((f) => round(rows.filter((r) => has(r, v)).reduce((t, r) => t + (numberOf(r.fields[f.id]) ?? 0), 0)));
+    } else if (ch.average) {
+      const fs = ch.average.map(field).filter((f): f is FieldInfo => !!f);
+      series = fs.map((f) => f.name);
+      value = (v) => {
+        const mine = rows.filter((r) => has(r, v));
+        return fs.map((f) => (mine.length ? round(mine.reduce((t, r) => t + pctOf(f, numberOf(r.fields[f.id]) ?? 0), 0) / mine.length) : null));
+      };
+    } else {
+      series = [ind.noun];
+      value = (v) => [rows.filter((r) => has(r, v)).length];
+    }
+    const blank = rows.filter((r) => !labels(r.fields[bf.id]).some((v) => tidy(v))).length;
+    return {
+      title: ch.title, kind: ch.kind, by: bf.name, series, top: ch.top ?? null, unit: ch.average ? "%" : "",
+      measure: sf ? "split" : ch.sum ? "sum" : ch.average ? "average" : "count",
+      good: ch.good ? series.map((s) => ch.good!.test(s)) : null,
+      rows: keys.map((k) => ({ label: k, values: value(k) })), records: rows.length, blank,
+    };
+  }).filter(Boolean);
+  return { code: ind.code, title: ind.title, definition: ind.definition, noun: ind.noun, records: records.length, figures, charts, missing };
+}
+
+/** A programme's indicators for a country (or both): each table read once, linked records named. */
+export async function indicators(token: string, code: string, country: string | null, f: Fetch = fetch) {
+  const p = PROJECTS.find((x) => x.code === code);
+  const list = INDICATORS.filter((i) => i.project === code);
+  if (!p || !list.length) return null;
+  const tables = await baseSchema(token, p.baseId, f);
+  const read = new Map<string, AirtableRecord[]>();
+  const out = [];
+  for (const ind of list) {
+    const table = tables.find((t) => ind.table.test(t.name));
+    if (!table) continue;
+    let named = read.get(table.id);
+    if (!named) {
+      const { records } = await tableRecords(token, p.baseId, table.id, f);
+      named = await nameLinkedRecords(token, p.baseId, table, tables, records, f);
+      read.set(table.id, named);
+    }
+    const picked = filterRecords(table, named, { country });
+    out.push({ ...indicatorFrom(ind, table, picked.records), table: { id: table.id, name: table.name }, hasCountry: !!picked.countryField });
+  }
+  return { project: { code: p.code, name: p.name }, country: COUNTRIES.find((c) => c === country) ?? null, indicators: out };
 }

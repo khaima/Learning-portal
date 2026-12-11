@@ -6,7 +6,7 @@
  */
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { call, freshWorld } from "./test_world.ts";
-import { baseSchema, clearAirtableCache, countriesOf, countryField, describeTables, filterRecords, KPIS, kpiFrom, nameLinkedRecords, projectsFrom, summarizeField, summarizeTable, tableRecords, type TableInfo } from "./airtable.ts";
+import { baseSchema, clearAirtableCache, countriesOf, countryField, describeTables, filterRecords, indicatorFrom, INDICATORS, KPIS, kpiFrom, nameLinkedRecords, projectsFrom, summarizeField, summarizeTable, tableRecords, type TableInfo } from "./airtable.ts";
 
 const F = (id: string, name: string, type: string) => ({ id, name, type });
 
@@ -213,4 +213,43 @@ Deno.test("Airtable: without the token the routes say so, and only M&E may ask",
   const projects = await call("GET", "/me/airtable/projects", "tok_me");
   assertEquals([projects.status, projects.json.configured, projects.json.projects], [200, false, []], "/projects isn't taken for a base id");
   for (const tok of ["tok_admin", "tok_education_team", "tok_teacher"]) assertEquals((await call("GET", "/me/airtable", tok)).status, 403, tok);
+});
+
+Deno.test("Airtable: a programme's indicators, as its monitoring dashboard shows them", async () => {
+  const fields: TableInfo["fields"] = [F("f1", "Session ID", "formula"), F("f2", "School ID", "multipleRecordLinks"), F("f3", "Country", "multipleLookupValues"),
+    { ...F("f4", "Gender", "singleSelect"), choices: ["Male", "Female"] }, { ...F("f5", "Training status", "singleSelect"), choices: ["Completed", "Ongoing"] },
+    { ...F("f6", "Quarter", "singleSelect"), choices: ["Q1", "Q2", "Q3", "Q4"] }];
+  const table: TableInfo = { id: "tblT", name: "L-Teachers Training Participation", primaryFieldId: "f1", fields };
+  const rec = (school: string, country: string, gender: string | null, status: string, q: string) =>
+    ({ id: `r${Math.random()}`, createdTime: "", fields: { f2: [school], f3: [country], ...(gender ? { f4: gender } : {}), f5: status, f6: q } });
+  const records = [rec("Aitong", "Kenya", "Female", "Completed", "Q2"), rec("Aitong", "Kenya", "Male", "Ongoing", "Q1"),
+    rec("Ositeti", "Kenya", null, "Ongoing", "Q2"), rec("Adarsha", "Nepal", "Female", "Completed", "Q3")];
+  const ind = indicatorFrom(INDICATORS.find((i) => i.code === "OUT 007")!, table, records);
+  assertEquals(ind.figures.map((g) => g.value), [3, 4, 2], "schools (different ones), teachers attending, teachers completing");
+  assertEquals(ind.missing, []);
+  const status = ind.charts.find((ch) => ch!.title === "Teachers' training status")!;
+  assertEquals(status.rows, [{ label: "Completed", values: [2] }, { label: "Ongoing", values: [2] }]);
+  const done = ind.charts.find((ch) => ch!.title === "Teachers completing training, by gender")!;
+  assertEquals([done.rows, done.records], [[{ label: "Female", values: [2] }], 2], "only those who completed");
+  const gender = ind.charts.find((ch) => ch!.title === "Teachers attending training, by gender")!;
+  assertEquals([gender.rows.map((r) => r.label), gender.blank], [["Male", "Female"], 1], "in the field's own order; a blank counted apart");
+  const quarter = ind.charts.find((ch) => ch!.kind === "columns")!;
+  assertEquals([quarter.series, quarter.rows], [["Completed", "Ongoing"], [{ label: "Q1", values: [0, 1] }, { label: "Q2", values: [1, 1] }, { label: "Q3", values: [1, 0] }]]);
+
+  const kenya = indicatorFrom(INDICATORS.find((i) => i.code === "OUT 007")!, table, filterRecords(table, records, { country: "Kenya" }).records);
+  assertEquals(kenya.figures.map((g) => g.value), [2, 3, 1], "one country");
+
+  const results: TableInfo = { id: "tblR", name: "Learner Assessment (School Results)", primaryFieldId: "f1", fields: [F("f1", "Assessment ID", "formula"), F("f2", "School", "multipleRecordLinks"),
+    { ...F("f3", "Learning Area", "singleSelect"), choices: ["English", "Mathematics"] }, { ...F("f4", "Term", "singleSelect"), choices: ["Term 1", "Term 2"] },
+    F("f5", "L4. Exceeding", "percent"), F("f6", "L3. Meeting", "percent"), F("f7", "L2. Approaching", "percent"), F("f8", "L1. Below", "percent")] };
+  const res = (area: string, term: string, l4: number, l3: number, l2: number, l1: number) => ({ id: `r${Math.random()}`, createdTime: "", fields: { f2: ["A"], f3: area, f4: term, f5: l4, f6: l3, f7: l2, f8: l1 } });
+  const a = indicatorFrom(INDICATORS.find((i) => i.code === "OC 009 & 010")!, results, [res("English", "Term 1", 0.1, 0.2, 0.3, 0.4), res("English", "Term 2", 0.2, 0.3, 0.3, 0.2), res("Mathematics", "Term 1", 0, 0.1, 0.4, 0.5)]);
+  assertEquals(a.figures.map((g) => g.value), [1, 40, 10], "the average share at or above the level, literacy and numeracy apart");
+  assertEquals(a.charts[0]!.rows, [{ label: "Term 1", values: [10, 20, 30, 40] }, { label: "Term 2", values: [20, 30, 30, 20] }]);
+  assertEquals(a.charts[0]!.good, [true, true, false, false]);
+
+  freshWorld();
+  const none = await call("GET", "/me/airtable/indicators/QEP", "tok_me");
+  assertEquals([none.status, none.json.configured], [200, false], "not taken for a base id");
+  assertEquals((await call("GET", "/me/airtable/indicators/QEP", "tok_teacher")).status, 403);
 });
