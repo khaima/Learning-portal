@@ -16,6 +16,11 @@
    bar narrows the table to that value (and the "×" on its chip widens
    it again). Automations: the snapshot of the account's automations.
 
+   A programme with indicators (QEP) opens on its indicator dashboard,
+   laid out as its MONITORING DASHBOARD in Airtable: per indicator, its
+   code, definition, headline figures and charts, each explained; its
+   tables are a click away.
+
    Each chart is named after its form and question ("Teachers trained by
    county", "Leaders' training status"), and says in a sentence what its
    numbers show, worked out from the data (9 December 2026).
@@ -90,7 +95,7 @@ const typeName = (t) => TYPE[t] || t;
 
 const STORE = "hpf.airtable.picks";
 const loadPicks = () => { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } };
-const savePicks = (s) => { try { localStorage.setItem(STORE, JSON.stringify({ country: s.country, project: s.project, table: s.table })); } catch { /* private mode */ } };
+const savePicks = (s) => { try { localStorage.setItem(STORE, JSON.stringify({ country: s.country, project: s.project, table: s.table, pview: s.pview })); } catch { /* private mode */ } };
 
 function tile(label, value, sub, warn = false) {
   return `<div class="stat-tile${warn ? " intel-warn" : ""}"><div class="s-label"><span class="s-title">${esc(label)}</span></div>
@@ -525,6 +530,136 @@ function tableHtml(t, c) {
       <tbody>${t.preview.rows.map((r) => `<tr>${r.map((cell) => `<td class="lms-name wrap">${esc(cell)}</td>`).join("")}</tr>`).join("")}</tbody></table></div>` : ""}`;
 }
 
+/* ---- a programme's indicator dashboard ----
+   As its monitoring dashboard in Airtable lays it out (GET /me/airtable/indicators/:project):
+   one section per indicator of the results framework, its code and definition on top, its
+   headline figures as tiles, then its charts, each titled for what it shows and explained in
+   a sentence worked out from the numbers. */
+
+/** "1 teacher", "4 teachers"; "1 teacher observed". */
+const nounFor = (v, noun) => {
+  if (v !== 1) return noun;
+  const words = noun.split(" "), i = words.findIndex((w) => /s$/.test(w));
+  if (i >= 0) words[i] = words[i].replace(/s$/, "");
+  return words.join(" ");
+};
+const many = (v, noun) => (noun ? `${n(v)} ${nounFor(v, noun)}` : n(v));
+const listed = (xs) => (xs.length > 4 ? `${xs.length} values` : xs.length === 1 ? xs[0] : `${xs.slice(0, -1).join(", ")} and ${xs.at(-1)}`);
+const TIME_FIELD = /month|quarter|term|year|date/i;
+/** The parts of one whole, read out: the largest and the next (or those level at the top), the
+    smallest when it alone is smallest, and the latest when the parts follow time. */
+function sayParts(items, noun, { time = false } = {}) {
+  const list = items.filter((i) => i.value > 0);
+  if (!list.length) return "Nothing recorded yet.";
+  const total = list.reduce((t, i) => t + i.value, 0);
+  const ranked = [...list].sort((a, b) => b.value - a.value), top = ranked[0], low = ranked.at(-1);
+  const level = ranked.filter((i) => i.value === top.value);
+  if (list.length === 1) return `All ${many(total, noun)} fall under ${quote(top.label)}.`;
+  if (level.length === list.length) return `An even split: ${listed(level.map((i) => quote(i.label)))}, ${n(top.value)} each (${pct(top.value, total)}%).`;
+  const lowAlone = ranked.length > 2 && ranked.filter((i) => i.value === low.value).length === 1;
+  let say = level.length > 1
+    ? `${listed(level.map((i) => quote(i.label)))} are level at the top, with ${n(top.value)} each (${pct(top.value, total)}%).`
+    : `${quote(top.label)} is the largest: ${many(top.value, noun)} of ${n(total)} (${pct(top.value, total)}%), then ${quote(ranked[1].label)} with ${n(ranked[1].value)} (${pct(ranked[1].value, total)}%).`;
+  if (lowAlone && low !== ranked[1]) say += ` The smallest: ${quote(low.label)} (${n(low.value)}).`;
+  const last = list.at(-1);
+  if (time && list.length > 2 && !level.includes(last) && !(lowAlone && last === low)) say += ` The latest, ${last.label}, has ${n(last.value)}.`;
+  return say;
+}
+/** Two or more amounts side by side: each one's total and share, and where most sit. */
+function saySeries(ch, noun) {
+  const tot = ch.series.map((s, i) => ({ label: s, value: ch.rows.reduce((t, r) => t + (r.values[i] || 0), 0) }));
+  const all = tot.reduce((t, s) => t + s.value, 0);
+  if (!all) return "Nothing recorded yet.";
+  const rows = ch.rows.map((r) => ({ label: r.label, value: r.values.reduce((t, v) => t + (v || 0), 0) })).sort((a, b) => b.value - a.value);
+  return `In all: ${listed(tot.map((s) => `${s.label} ${n(s.value)} (${pct(s.value, all)}%)`))}.${
+    rows.length > 1 ? ` ${rows[0].label} has the most${noun ? `, ${many(rows[0].value, noun)}` : ` (${n(rows[0].value)})`}${rows[1].value === rows[0].value ? `, level with ${rows[1].label}` : ""}.` : ""}`;
+}
+/** Shares that make 100% (levels by term): the share meeting the mark each time, and the change. */
+function sayStack(ch) {
+  const rows = ch.rows.filter((r) => r.values.some((v) => v != null));
+  if (!rows.length) return "Nothing recorded yet.";
+  if (ch.good?.some(Boolean)) {
+    const at = rows.map((r) => ({ label: r.label, v: Math.round(r.values.reduce((t, v, i) => t + (ch.good[i] ? v || 0 : 0), 0)) }));
+    let say = `Meeting or exceeding the expected level: ${at.map((a) => `${a.label} ${a.v}%`).join(", ")}.`;
+    if (at.length > 1) {
+      const d = at.at(-1).v - at[0].v;
+      say += d >= 1 ? ` Up ${d} points from ${at[0].label} to ${at.at(-1).label}.` : d <= -1 ? ` Down ${-d} points from ${at[0].label} to ${at.at(-1).label}.` : ` About the same from ${at[0].label} to ${at.at(-1).label}.`;
+    }
+    const last = rows.at(-1), big = last.values.reduce((b, v, i) => ((v || 0) > (last.values[b] || 0) ? i : b), 0);
+    return `${say} In ${last.label}, the largest group is ${ch.series[big]} (${Math.round(last.values[big] || 0)}%).`;
+  }
+  const last = rows.at(-1), big = last.values.reduce((b, v, i) => ((v || 0) > (last.values[b] || 0) ? i : b), 0);
+  return `In ${last.label}, the largest share is ${ch.series[big]} (${Math.round(last.values[big] || 0)}%).`;
+}
+/** One chart of an indicator, its picture chosen by its kind and how many amounts it holds. */
+function indChart(ch, ind) {
+  // Records are counted in the indicator's own noun; a sum (learners, parents) in none, as its series name it.
+  const noun = ch.measure === "sum" ? "" : ch.unit ? "%" : ind.noun;
+  const single = ch.series.length === 1;
+  const time = TIME_FIELD.test(ch.by);
+  const blankNote = ch.blank && ch.records && ch.blank / ch.records >= 0.1 ? ` ${n(ch.blank)} of ${n(ch.records)} have no ${spoken(ch.by)} recorded.` : "";
+  const items = ch.rows.map((r) => ({ label: r.label, value: r.values[0] || 0 }));
+  const colours = (k) => ch.series.map((_, i) => (i < CAT.length ? CAT[i] : OTHER)).slice(0, k);
+  let type, say, body;
+  if (!ch.rows.length) return card(ch.title, `${why("Nothing yet", "Nothing recorded for this yet.")}`);
+  if (ch.kind === "stack") {
+    type = "100% bars"; say = sayStack(ch);
+    const shade = ch.series.map((_, i) => step(ch.series.length - 1 - i, ch.series.length));
+    body = `<ul class="chart-key">${ch.series.map((s, i) => `<li><i style="background:${shade[i]}"></i>${esc(s)}</li>`).join("")}</ul>${
+      stackRows(ch.rows.map((r) => ({ label: r.label, parts: r.values.map((v) => v || 0),
+        figure: ch.good?.some(Boolean) ? `${Math.round(r.values.reduce((t, v, i) => t + (ch.good[i] ? v || 0 : 0), 0))}%` : null,
+        figureNote: ch.good?.some(Boolean) ? "meeting or above" : "" })), ch.series.map((s, i) => ({ label: s, colour: shade[i] })), { noun: "%", title: ch.title })}`;
+  } else if (!single) {
+    say = saySeries(ch, noun);
+    if (ch.kind === "bars" || ch.series.length > 3) {
+      type = "Stacked bars";
+      const rows = [...ch.rows].map((r) => ({ label: r.label, parts: r.values.map((v) => v || 0) }))
+        .sort((a, b) => b.parts.reduce((t, v) => t + v, 0) - a.parts.reduce((t, v) => t + v, 0)).slice(0, ch.top || 12)
+        .map((r) => ({ ...r, figure: n(r.parts.reduce((t, v) => t + v, 0)) }));
+      body = `<ul class="chart-key">${ch.series.map((s, i) => `<li><i style="background:${colours(ch.series.length)[i]}"></i>${esc(s)}</li>`).join("")}</ul>${
+        stackRows(rows, ch.series.map((s, i) => ({ label: s, colour: colours(ch.series.length)[i] })), { noun, title: ch.title })}`;
+    } else {
+      type = "Grouped bars";
+      body = groupedBars(ch.rows.map((r) => ({ label: r.label, values: r.values })), ch.series.map((s) => ({ label: s })), { noun, title: ch.title, colours: colours(ch.series.length) });
+    }
+  } else if (ch.kind === "pie" && items.filter((i) => i.value).length <= 5) {
+    type = "Pie"; say = sayParts(items, noun);
+    const total = items.reduce((t, i) => t + i.value, 0), top = [...items].sort((a, b) => b.value - a.value)[0];
+    body = donut(items.map((i, k) => ({ ...i, colour: k < CAT.length ? CAT[k] : OTHER })), { noun, title: ch.title, centre: `${pct(top.value, total)}%` });
+  } else if (ch.kind === "columns") {
+    type = time ? "Columns in time order" : "Columns in order"; say = sayParts(items, noun, { time });
+    body = columnChart(items.map((i, k) => ({ ...i, colour: step(k, items.length) })), { noun, title: ch.title });
+  } else {
+    type = ch.top && items.length > ch.top ? `Top ${ch.top}, ranked` : "Ranked bars"; say = sayParts(items, noun);
+    body = barList([...items].sort((a, b) => b.value - a.value).map((i, k, all) => ({ ...i, colour: step(all.length - 1 - k, all.length) })),
+      { noun, sort: true, top: ch.top || 10, shareOf: items.reduce((t, i) => t + i.value, 0) });
+  }
+  return card(ch.title, `${why(type, say + blankNote)}${body}`);
+}
+/** An indicator's headline figure as a tile: a count of some records carries its share of all. */
+function indTile(g, ind) {
+  const value = g.value == null ? "—" : g.unit === "%" ? `${n(g.value)}%` : g.value;
+  const sub = g.value == null ? "not found in the table"
+    : g.kind === "count" && g.where && g.of ? `${pct(g.value, g.of)}% of ${many(g.of, ind.noun)}`
+    : g.kind === "average" && g.of ? `average over ${many(g.of, ind.noun)}`
+    : g.kind === "sum" && g.of ? `across ${many(g.of, ind.noun)}` : "";
+  return tile(g.label, value, sub);
+}
+function indicatorsHtml(d, c) {
+  const list = d.indicators || [];
+  const shown = list.filter((i) => i.records > 0), none = list.filter((i) => !i.records);
+  if (!shown.length) return `<div class="panel">${emptyState(c ? `Nothing recorded in ${c} for these indicators yet.` : "Nothing recorded for these indicators yet.")}</div>`;
+  const nav = `<nav class="at-ind-nav" aria-label="Indicators">${shown.map((ind, i) =>
+    `<button type="button" class="at-chip at-chip-sm" data-ind-jump="${i}"><b>${esc(ind.code)}</b> ${esc(ind.title)}</button>`).join("")}</nav>`;
+  const sections = shown.map((ind, i) => `<section class="panel at-ind at-fade" id="atInd${i}" aria-labelledby="atIndH${i}">
+      <div class="at-ind-head"><span class="at-code">${esc(ind.code)}</span><h2 id="atIndH${i}">${esc(ind.title)}</h2></div>
+      <p class="at-ind-def">${esc(ind.definition)}</p>
+      <div class="stat-row">${ind.figures.map((g) => indTile(g, ind)).join("")}</div>
+      ${ind.charts.length ? `<div class="body-grid">${ind.charts.map((ch) => indChart(ch, ind)).join("")}</div>` : ""}
+    </section>`).join("");
+  return `<div class="panel at-ind-top">${nav}${none.length ? `<p class="at-note">${esc(`Nothing recorded${c ? ` in ${c}` : ""} yet for ${listed(none.map((i) => `${i.code} ${i.title}`))}.`)}</p>` : ""}</div>${sections}`;
+}
+
 /* ---- the page ---- */
 
 const SETUP = `<div class="panel at-setup"><div class="panel-head"><h2>Connect Airtable to see every table</h2></div>
@@ -561,7 +696,8 @@ export async function renderAirtableAutomations(el) {
   }
 
   const picks = loadPicks();
-  const state = { country: ["Kenya", "Nepal"].includes(picks.country) ? picks.country : "", project: picks.project || "overview", table: picks.table || "", drill: null };
+  const state = { country: ["Kenya", "Nepal"].includes(picks.country) ? picks.country : "", project: picks.project || "overview", table: picks.table || "", drill: null,
+    pview: picks.pview === "tables" ? "tables" : "indicators" };
   let data = null, seq = 0;
   const filters = el.querySelector("#atFilters"), crumb = el.querySelector("#atCrumb");
 
@@ -604,8 +740,29 @@ export async function renderAirtableAutomations(el) {
     } catch (e) { if (mine === seq) box.innerHTML = errorState(friendlyError(e), () => loadTable(p)); }
   };
 
+  const loadIndicators = async (p) => {
+    const box = view.querySelector("#atIndView");
+    if (!box) return;
+    const mine = ++seq;
+    box.innerHTML = `<div class="panel">${skeleton(4, { avatar: false })}<p class="hint-inline">Working out each indicator from Airtable: the first time takes a few seconds.</p></div>`;
+    try {
+      const d = await apiGet(`/me/airtable/indicators/${encodeURIComponent(p.code)}${state.country ? `?country=${encodeURIComponent(state.country)}` : ""}`);
+      if (mine === seq) box.innerHTML = indicatorsHtml(d, state.country);
+    } catch (e) { if (mine === seq) box.innerHTML = `<div class="panel">${errorState(friendlyError(e), () => loadIndicators(p))}</div>`; }
+  };
+  /** A programme with indicators: its dashboard or its tables. */
+  const viewSwitch = (p) => (p.indicators ? `<div class="at-seg at-pview" role="group" aria-label="Show">${[["indicators", "Indicator dashboard"], ["tables", "Tables"]].map(([id, label]) =>
+    `<button type="button" class="at-seg-btn" data-pview="${id}" aria-pressed="${state.pview === id}">${label}</button>`).join("")}</div>` : "");
+
   const showProject = (p) => {
     const c = state.country;
+    if (p.indicators && state.pview === "indicators") {
+      view.innerHTML = `<div class="panel at-fade at-proj-card"${hue(p.code)}><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
+          <span class="chart-meta" style="margin:0">${esc(`${n(p.indicators)} indicators${c ? ` · ${c}` : " · Kenya and Nepal"}`)}</span></div>${viewSwitch(p)}</div>
+        <div id="atIndView"${hue(p.code)}></div>`;
+      loadIndicators(p);
+      return;
+    }
     const current = p.tables.filter((t) => !t.archived), old = p.tables.filter((t) => t.archived);
     if (!p.tables.some((t) => t.id === state.table)) { state.table = p.kpis[0]?.table.id || current[0]?.id || p.tables[0]?.id || ""; state.drill = null; savePicks(state); }
     const chip = (t) => `<button type="button" class="at-chip" data-table="${esc(t.id)}" aria-pressed="${t.id === state.table}">${esc(t.name)}</button>`;
@@ -618,6 +775,7 @@ export async function renderAirtableAutomations(el) {
     const rows = (autos.automations || []).filter((r) => r.base === baseName);
     view.innerHTML = `<div class="panel at-fade at-proj-card"${hue(p.code)}><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
         <span class="chart-meta" style="margin:0">${esc(`${n(current.length)} tables in ${p.baseName}${c ? ` · ${c}` : " · Kenya and Nepal"}`)}</span></div>
+        ${viewSwitch(p)}
         ${p.kpis.length ? `<div class="stat-row at-kpis">${kpiTiles(p, c)}</div>` : ""}
         ${by ? `<div class="body-grid">${breakdown(by, c)}</div>` : ""}
         <h3 class="chart-subhead">Tables</h3>${chips}
@@ -640,12 +798,14 @@ export async function renderAirtableAutomations(el) {
   };
 
   el.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-country],[data-project],[data-open],[data-table],[data-drill],[data-at-field],[data-clear-drill]");
+    const b = e.target.closest("[data-country],[data-project],[data-pview],[data-ind-jump],[data-open],[data-table],[data-drill],[data-at-field],[data-clear-drill]");
     if (!b || !el.contains(b)) return;
     e.stopPropagation();
     if (b.dataset.country != null) { state.country = b.dataset.country; state.drill = null; go(); }
     else if (b.dataset.project != null) { if (state.project !== b.dataset.project) state.drill = null; state.project = b.dataset.project; go(); }
-    else if (b.dataset.open) { const [code, table] = b.dataset.open.split("|"); state.project = code; state.table = table; state.drill = null; go(); el.querySelector("#atTableView")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
+    else if (b.dataset.pview) { state.pview = b.dataset.pview; go(); }
+    else if (b.dataset.indJump != null) el.querySelector(`#atInd${b.dataset.indJump}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (b.dataset.open) { const [code, table] = b.dataset.open.split("|"); state.project = code; state.table = table; state.drill = null; state.pview = "tables"; go(); el.querySelector("#atTableView")?.scrollIntoView({ behavior: "smooth", block: "start" }); }
     else if (b.dataset.table) {
       state.table = b.dataset.table; state.drill = null; savePicks(state);
       view.querySelectorAll("[data-table]").forEach((x) => x.setAttribute("aria-pressed", String(x.dataset.table === state.table)));
