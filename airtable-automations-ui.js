@@ -580,7 +580,8 @@ function sayStack(ch) {
   if (!rows.length) return "Nothing recorded yet.";
   if (ch.good?.some(Boolean)) {
     const at = rows.map((r) => ({ label: r.label, v: Math.round(r.values.reduce((t, v, i) => t + (ch.good[i] ? v || 0 : 0), 0)) }));
-    let say = `Meeting or exceeding the expected level: ${at.map((a) => `${a.label} ${a.v}%`).join(", ")}.`;
+    const mark = ch.series.filter((_, i) => ch.good[i]).join(" or ");
+    let say = `At grade level (${mark}): ${at.map((a) => `${a.label} ${a.v}%`).join(", ")}.`;
     if (at.length > 1) {
       const d = at.at(-1).v - at[0].v;
       say += d >= 1 ? ` Up ${d} points from ${at[0].label} to ${at.at(-1).label}.` : d <= -1 ? ` Down ${-d} points from ${at[0].label} to ${at.at(-1).label}.` : ` About the same from ${at[0].label} to ${at.at(-1).label}.`;
@@ -608,7 +609,7 @@ function indChart(ch, ind) {
     body = `<ul class="chart-key">${ch.series.map((s, i) => `<li><i style="background:${shade[i]}"></i>${esc(s)}</li>`).join("")}</ul>${
       stackRows(ch.rows.map((r) => ({ label: r.label, parts: r.values.map((v) => v || 0),
         figure: ch.good?.some(Boolean) ? `${Math.round(r.values.reduce((t, v, i) => t + (ch.good[i] ? v || 0 : 0), 0))}%` : null,
-        figureNote: ch.good?.some(Boolean) ? "meeting or above" : "" })), ch.series.map((s, i) => ({ label: s, colour: shade[i] })), { noun: "%", title: ch.title })}`;
+        figureNote: ch.good?.some(Boolean) ? "at grade level" : "" })), ch.series.map((s, i) => ({ label: s, colour: shade[i] })), { noun: "%", title: ch.title })}`;
   } else if (!single) {
     say = saySeries(ch, noun);
     if (ch.kind === "bars" || ch.series.length > 3) {
