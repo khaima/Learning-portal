@@ -244,9 +244,9 @@ Deno.test("Airtable: a programme's indicators, as its monitoring dashboard shows
     F("f5", "L4. Exceeding", "percent"), F("f6", "L3. Meeting", "percent"), F("f7", "L2. Approaching", "percent"), F("f8", "L1. Below", "percent")] };
   const res = (area: string, term: string, l4: number, l3: number, l2: number, l1: number) => ({ id: `r${Math.random()}`, createdTime: "", fields: { f2: ["A"], f3: area, f4: term, f5: l4, f6: l3, f7: l2, f8: l1 } });
   const a = indicatorFrom(INDICATORS.find((i) => i.code === "OC 009 & 010")!, results, [res("English", "Term 1", 0.1, 0.2, 0.3, 0.4), res("English", "Term 2", 0.2, 0.3, 0.3, 0.2), res("Mathematics", "Term 1", 0, 0.1, 0.4, 0.5)]);
-  assertEquals(a.figures.map((g) => g.value), [1, 40, 10], "the average share at or above the level, literacy and numeracy apart");
+  assertEquals(a.figures.map((g) => g.value), [1, 15, 0], "the average share at L4, literacy and numeracy apart");
   assertEquals(a.charts[0]!.rows, [{ label: "Term 1", values: [10, 20, 30, 40] }, { label: "Term 2", values: [20, 30, 30, 20] }]);
-  assertEquals(a.charts[0]!.good, [true, true, false, false]);
+  assertEquals(a.charts[0]!.good, [true, false, false, false]);
 
   freshWorld();
   const none = await call("GET", "/me/airtable/indicators/QEP", "tok_me");

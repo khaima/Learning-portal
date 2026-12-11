@@ -586,8 +586,8 @@ export const INDICATORS: Indicator[] = [
     definition: "Learners attending at least one structured literacy or numeracy lesson delivered by an HPF-trained teacher.",
     figures: [
       { label: "Schools observed", distinct: /^School$/i },
-      { label: "Learners receiving literacy lessons", sum: /^Students Present$/i, where: { field: /^B1\. Delivers Literacy/i, is: YES } },
-      { label: "Learners receiving numeracy lessons", sum: /^Students Present$/i, where: { field: /^B2\. Delivers Numeracy/i, is: YES } },
+      { label: "Learners in observed literacy lessons", sum: /^Students Present$/i, where: { field: /^Subject Observed$/i, is: /^(english|kiswahili|nepali)$/i } },
+      { label: "Learners in observed numeracy lessons", sum: /^Students Present$/i, where: { field: /^Subject Observed$/i, is: /^(mathematics|maths?)$/i } },
     ],
     charts: [
       { title: "Learners in observed lessons, by subject", kind: "bars", by: /^Subject Observed$/i, sum: [/^Students Present$/i] },
@@ -646,15 +646,15 @@ export const INDICATORS: Indicator[] = [
   },
   {
     project: "QEP", code: "OC 009 & 010", title: "Literacy and numeracy assessment", table: /^Learner Assessment \(School Results\)$/i, noun: "school results",
-    definition: "Learners meeting the expected minimum literacy and numeracy level in each assessment.",
+    definition: "Learners at grade level in literacy and numeracy: the average share of each school's learners rated L4. Exceeding, as the Airtable dashboard counts it.",
     figures: [
       { label: "Schools taking part", distinct: /^School$/i },
-      { label: "Learners at grade level in literacy", average: [LEVELS[0], LEVELS[1]], where: LITERACY },
-      { label: "Learners at grade level in numeracy", average: [LEVELS[0], LEVELS[1]], where: NUMERACY },
+      { label: "Learners at grade level in literacy (L4)", average: [LEVELS[0]], where: LITERACY },
+      { label: "Learners at grade level in numeracy (L4)", average: [LEVELS[0]], where: NUMERACY },
     ],
     charts: [
-      { title: "Literacy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: LITERACY, good: /exceeding|meeting/i },
-      { title: "Numeracy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: NUMERACY, good: /exceeding|meeting/i },
+      { title: "Literacy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: LITERACY, good: /exceeding/i },
+      { title: "Numeracy levels, term by term", kind: "stack", by: /^Term$/i, average: LEVELS, where: NUMERACY, good: /exceeding/i },
     ],
   },
   {
