@@ -843,8 +843,8 @@ export function watchSchools(onData, onError) {
   refresh();
   return { refresh };
 }
-export async function createSchool(name, county) {
-  const { school } = await apiSend("POST", "/schools", { name, county });
+export async function createSchool(name, county, code = "") {
+  const { school } = await apiSend("POST", "/schools", code ? { name, county, code } : { name, county });
   return school;
 }
 export async function renameSchool(id, name) {

@@ -2616,3 +2616,16 @@ Deno.test("Kobo cleaning: outliers held back; M&E clears duplicates and outliers
     restore();
   }
 });
+
+Deno.test("schools: a new school can take its Airtable code; otherwise one from its county", async () => {
+  const db = freshWorld();
+  const add = (body: unknown) => call("POST", "/schools", "tok_admin", body);
+  const given = await add({ name: "Rekero Comprehensive School", county: "Narok", code: "knw16" });
+  assertEquals([given.status, given.json.school.code], [200, "KNW16"]);
+  assertEquals((await add({ name: "Talek Senior School", county: "Narok", code: "KNW16" })).status, 409, "a code belongs to one school");
+  assertEquals((await add({ name: "Talek Senior School", county: "Narok", code: "Talek!" })).status, 400);
+  const made = await add({ name: "Talek Senior School", county: "Narok" });
+  assertEquals(made.status, 200);
+  assert(/^NRK-\d{3}$/.test(made.json.school.code), made.json.school.code);
+  assertEquals(db.schools.filter((x) => x.code === "KNW16").length, 1);
+});

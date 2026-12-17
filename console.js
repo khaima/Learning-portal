@@ -2643,13 +2643,15 @@ async function main() {
     e.preventDefault();
     const county = $("#as_county").value;
     const name = $("#as_name").value.trim();
+    const code = $("#as_code").value.trim();
     if (!county || !name) return;
     const btn = e.target.querySelector("[type=submit]");
     btn.disabled = true;
     try {
-      const school = await createSchool(name, county);
+      const school = await createSchool(name, county, code);
       toast("School added", `${school.name} is ${school.code}.`, "success");
       $("#as_name").value = "";
+      $("#as_code").value = "";
       countiesOpen.add(county); // show it where it went
       await renderSchoolList();
     } catch (err) {

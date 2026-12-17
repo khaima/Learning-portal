@@ -407,7 +407,8 @@
           <div class="panel-head"><h2>School list</h2><span class="shelf-count" id="schoolListCount"></span></div>
           <form id="addSchoolForm" class="school-add">
             <select id="as_county" aria-label="County" required></select>
-            <input id="as_name" type="text" placeholder="School name, e.g. Aitong Primary" maxlength="80" aria-label="School name" required>
+            <input id="as_name" type="text" placeholder="School name, e.g. Aitong Comprehensive School" maxlength="80" aria-label="School name" required>
+            <input id="as_code" type="text" placeholder="Airtable code, e.g. KNW04" maxlength="10" aria-label="School code as in Airtable (optional)" pattern="[A-Za-z]{2,5}-?[0-9]{2,4}">
             <button class="btn btn-primary" type="submit">Add school</button>
           </form>
           <details class="county-manage">

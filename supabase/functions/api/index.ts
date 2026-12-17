@@ -1777,6 +1777,13 @@ app.post("/schools", requirePermission("schools.manage"), async (c) => {
   if (!name) return c.json({ error: "School name is required" }, 400);
   const { data: dup } = await admin.from("schools").select("id").eq("county", county).ilike("name", ilikeExact(name)).maybeSingle();
   if (dup) return c.json({ error: `${name} is already on the ${county} list` }, 409);
+  // The school's code as Airtable has it (KNW04), when given; otherwise one from its county (NRK-013).
+  const given = String(b.code ?? "").trim().toUpperCase();
+  if (given && !/^[A-Z]{2,5}-?\d{2,4}$/.test(given)) return c.json({ error: "A school code is 2–5 letters and 2–4 digits, e.g. KNW04" }, 400);
+  if (given) {
+    const { data: taken } = await admin.from("schools").select("name").eq("code", given).maybeSingle();
+    if (taken) return c.json({ error: `${given} is already ${taken.name}'s code` }, 409);
+  }
 
   for (let attempt = 0; attempt < 5; attempt++) {
     const { data: last } = await admin.from("schools").select("seq").eq("county", county)
@@ -1784,7 +1791,7 @@ app.post("/schools", requirePermission("schools.manage"), async (c) => {
     const seq = ((last?.[0]?.seq as number) ?? 0) + 1;
     const { data, error } = await admin.from("schools").insert({
       id: rid("sch"), name, county, seq,
-      code: `${countyRow.code}-${String(seq).padStart(3, "0")}`,
+      code: given || `${countyRow.code}-${String(seq).padStart(3, "0")}`,
       created_by: c.get("actor").fullName,
     }).select().single();
     if (!error) return c.json({ school: mapSchool(data) });
