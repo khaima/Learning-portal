@@ -1352,7 +1352,9 @@ app.get("/me", async (c) => {
       l.class_id ? admin.from("classes").select("name, grade").eq("id", l.class_id).maybeSingle() : { data: null },
       l.current_teacher_id ? admin.from("profiles").select("full_name").eq("id", l.current_teacher_id).maybeSingle() : { data: null },
     ]);
-    return c.json({ profile: withViewAs(c, { ...mapLearnerSelf(l), className: cls.data?.name ?? null, teacherName: teacher.data?.full_name ?? null }) });
+    const sch = await loadSchool(l.school_id);
+    return c.json({ profile: withViewAs(c, { ...mapLearnerSelf(l), className: cls.data?.name ?? null, teacherName: teacher.data?.full_name ?? null,
+      school: sch?.name ?? l.school ?? null, schoolCode: sch?.code ?? null }) });
   }
   const reads = accessReads(c.get("userId"));
   reads.catch(() => {}); // not awaited for an account that isn't active
@@ -1364,7 +1366,9 @@ app.get("/me", async (c) => {
   } catch {
     return c.json({ error: "Could not check your access just now — try again." }, 503);
   }
-  return c.json({ profile: withViewAs(c, mapProfile(profile, access)) });
+  // The school's own code, always with its name: a personal code keeps the code the school had when it was given.
+  const sch = await loadSchool(profile.school_id);
+  return c.json({ profile: withViewAs(c, { ...mapProfile(profile, access), ...(sch ? { school: sch.name, schoolCode: sch.code } : { schoolCode: null }) }) });
 });
 
 /* Switching view: start (a role) or end (null). Each is written to the audit log. */

@@ -2629,3 +2629,14 @@ Deno.test("schools: a new school can take its Airtable code; otherwise one from 
   assert(/^NRK-\d{3}$/.test(made.json.school.code), made.json.school.code);
   assertEquals(db.schools.filter((x) => x.code === "KNW16").length, 1);
 });
+
+Deno.test("/me: the school's current code comes with its name, for staff and learners", async () => {
+  const db = freshWorld();
+  const sch = db.schools.find((x) => x.id === "sch_1")!;
+  sch.code = "KNW04";
+  sch.name = "Aitong Comprehensive School";
+  const t = (await call("GET", "/me", "tok_teacher")).json.profile;
+  assertEquals([t.school, t.schoolCode], ["Aitong Comprehensive School", "KNW04"], "not the old code inside a personal code");
+  const l = (await call("GET", "/me", LEARNER)).json.profile;
+  assertEquals([l.school, l.schoolCode], ["Aitong Comprehensive School", "KNW04"]);
+});

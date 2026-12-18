@@ -1,7 +1,7 @@
 import { mountNavigation } from "./nav.js";
 // Staff dashboards always need Supabase Auth: fetched with the page, not after it.
 import "./supabase-auth.js";
-import { $, $$, esc, initials, schoolLine, formatDuration, skeleton, emptyState, errorState, friendlyError, toast, confirmDialog } from "./util.js";
+import { $, $$, esc, initials, schoolLine, codeWithSchool, formatDuration, skeleton, emptyState, errorState, friendlyError, toast, confirmDialog } from "./util.js";
 import { requireRole, signOut } from "./auth.js";
 import { normalizeLibraryAudience, GRADES, nextGrade } from "./data.js";
 import {
@@ -79,7 +79,7 @@ async function main() {
 
   $("#sideAvatar").textContent = initials(user.fullName);
   $("#sideName").textContent = user.fullName;
-  $("#sideMeta").textContent = `School Head · ${user.userCode || user.county || "—"}`;
+  $("#sideMeta").textContent = `School Head · ${codeWithSchool(user.userCode, user) || user.school || user.county || "—"}`;
   $("#greeting").textContent = `Habari, ${(user.fullName || "there").split(" ")[0]}`;
   // The menu (navigation.js). Everything here is this school's only — the server makes sure.
   enableSortableTables(document.querySelector(".app-main") || document.body); // sorting, phone layouts, "Show all"

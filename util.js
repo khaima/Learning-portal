@@ -12,13 +12,18 @@ export const esc = (s = "") =>
 export const initials = (name = "") =>
   name.trim().split(/\s+/).slice(0, 2).map((p) => p[0] || "").join("").toUpperCase() || "?";
 
-/* "Aitong Primary (NRK-003) · Narok" — the school line under a dashboard
-   title. A personal code is the school code plus a suffix
-   (NRK-003-T02), so the school's code is its first two parts. */
+/* "Aitong Comprehensive School (KNW04) · Narok" — the school line under a
+   dashboard title. The school's code comes from the school itself (/me),
+   never from a personal code, which keeps the code the school had then. */
 export function schoolLine(user) {
   if (!user.school) return "No school set";
-  const schoolCode = user.userCode ? user.userCode.split("-").slice(0, 2).join("-") : "";
-  return `${user.school}${schoolCode ? ` (${schoolCode})` : ""}${user.county ? ` · ${user.county}` : ""}`;
+  return `${user.school}${user.schoolCode ? ` (${user.schoolCode})` : ""}${user.county ? ` · ${user.county}` : ""}`;
+}
+
+/** A personal code with the school it belongs to: "NRK-001-T01 · Aitong Comprehensive School". */
+export function codeWithSchool(code, user) {
+  if (!code) return "";
+  return user?.school ? `${code} · ${user.school}` : code;
 }
 
 /* "1h 24m" / "24m" / "45s" — used everywhere library-usage time is shown. */

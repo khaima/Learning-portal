@@ -550,7 +550,7 @@ const ONBOARD_ROLES = ["teacher", "school_leader", "field_officer"];
 
 function codeHint(el, school, role) {
   el.textContent = school
-    ? `School code ${school.code}. Your personal code will be ${school.code}-${CODE_LETTER[role] || "T"}… — given to you as soon as you continue.`
+    ? `${school.name} — school code ${school.code}. Your personal code will be ${school.code}-${CODE_LETTER[role] || "T"}… — given to you as soon as you continue.`
     : "";
 }
 

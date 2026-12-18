@@ -33,7 +33,7 @@ export async function renderProfile(el, user) {
       </div>
       <dl class="profile-facts">
         ${learner ? "" : `<div><dt>Email</dt><dd>${esc(user.email || "—")}</dd></div>`}
-        ${user.userCode || user.learnerCode ? `<div><dt>Code</dt><dd><span class="code-chip">${esc(user.userCode || user.learnerCode)}</span></dd></div>` : ""}
+        ${user.userCode || user.learnerCode ? `<div><dt>Code</dt><dd><span class="code-chip">${esc(user.userCode || user.learnerCode)}</span>${user.school ? ` ${esc(user.school)}${user.schoolCode ? ` (${esc(user.schoolCode)})` : ""}` : ""}</dd></div>` : ""}
         ${place ? `<div><dt>${learner ? "Class and school" : "Based at"}</dt><dd>${esc(place)}</dd></div>` : ""}
         <div><dt>Your data</dt><dd>${esc(access.scope.label)}${access.scope.global ? "" : ` <span class="hint-inline">— lists, dashboards and exports show only this</span>`}</dd></div>
       </dl>

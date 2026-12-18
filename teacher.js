@@ -2,7 +2,7 @@ import { mountNavigation } from "./nav.js";
 import { parseCsv } from "./csv.js";
 // Staff dashboards always need Supabase Auth: fetched with the page, not after it.
 import "./supabase-auth.js";
-import { $, $$, esc, initials, schoolLine, toast, formatDuration, skeleton, skeletonCards, emptyState, errorState, friendlyError, confirmDialog } from "./util.js";
+import { $, $$, esc, initials, schoolLine, codeWithSchool, toast, formatDuration, skeleton, skeletonCards, emptyState, errorState, friendlyError, confirmDialog } from "./util.js";
 import { requireRole, signOut } from "./auth.js";
 import { normalizeLibraryAudience } from "./data.js";
 import {
@@ -47,7 +47,7 @@ async function main() {
 
   $("#sideAvatar").textContent = initials(user.fullName);
   $("#sideName").textContent = user.fullName;
-  $("#sideMeta").textContent = `Teacher · ${user.userCode || user.county || "—"}`;
+  $("#sideMeta").textContent = `Teacher · ${codeWithSchool(user.userCode, user) || user.school || user.county || "—"}`;
   $("#greeting").textContent = `Habari, ${(user.fullName || "there").split(" ")[0]}`;
   enableSortableTables(document.querySelector(".app-main") || document.body); // sorting, phone layouts, "Show all"
   // The menu (navigation.js). A page opened is set up once everything below is (onPageOpen, at the end).
@@ -574,7 +574,7 @@ async function main() {
 
   // Learners always join this teacher's own school — shown up front so
   // it's clear where they'll land and what code they'll get.
-  const schoolCode = user.userCode ? user.userCode.split("-").slice(0, 2).join("-") : "";
+  const schoolCode = user.schoolCode || "";
   $("#nl_school_hint").innerHTML = user.school
     ? `Placed automatically in <b>${esc(user.school)}</b>${schoolCode ? ` (${esc(schoolCode)})` : ""}${user.county ? ` · ${esc(user.county)} County` : ""}. Each learner gets their own code${schoolCode ? `, like <b>${esc(schoolCode)}-L0001</b>` : ""}.`
     : "Placed automatically in your own school and county.";

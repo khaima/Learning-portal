@@ -1,5 +1,5 @@
 import { mountNavigation } from "./nav.js";
-import { $, $$, esc, initials, schoolLine, formatDuration, skeleton, skeletonLine, emptyState, errorState, friendlyError, toast } from "./util.js";
+import { $, $$, esc, initials, schoolLine, codeWithSchool, formatDuration, skeleton, skeletonLine, emptyState, errorState, friendlyError, toast } from "./util.js";
 import { requireRole, signOut } from "./auth.js";
 import { normalizeLibraryAudience } from "./data.js";
 import {
@@ -43,7 +43,7 @@ async function main() {
   if (!user) return;
   $("#sideAvatar").textContent = initials(user.fullName);
   $("#sideName").textContent = user.fullName;
-  $("#sideMeta").textContent = `Learner · ${user.learnerCode || user.userCode || user.grade || "—"}`;
+  $("#sideMeta").textContent = `Learner · ${codeWithSchool(user.learnerCode || user.userCode, user) || user.grade || "—"}`;
   $("#greeting").textContent = `Habari, ${(user.fullName || "there").split(" ")[0]}`;
   enableSortableTables(document.querySelector(".app-main") || document.body); // sorting, phone layouts, "Show all"
   mountNavigation(user); // the menu (navigation.js)
@@ -60,7 +60,7 @@ async function main() {
           <span class="lc-icon" style="background:var(--panel)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg></span>
           <div><b>${esc(user.className || user.grade)}</b><span class="lc-meta">${esc(user.school || "")}${user.teacherName ? ` · ${esc(user.teacherName)}` : ""}</span></div>
         </div>
-        <div class="lc-next">${esc(termLabel)}${user.learnerCode ? ` · Your learner code: <b>${esc(user.learnerCode)}</b>` : ""}</div>
+        <div class="lc-next">${esc(termLabel)}${user.learnerCode ? ` · Your learner code: <b>${esc(user.learnerCode)}</b>${user.school ? ` (${esc(user.school)})` : ""}` : ""}</div>
       </div>`
     : `<div class="empty-state">You're not in a class yet — your teacher or school head will add you.</div>`;
   $("#classGrid").innerHTML = classHtml;
