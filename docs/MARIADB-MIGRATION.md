@@ -1,6 +1,6 @@
 # Moving the portal to HPF Kenya's own server (MariaDB)
 
-Status (22 December 2026): **phase 1 built** on the `mariadb` branch — the
+Status (22 December 2026): **route A confirmed; phase 1 built** on the `mariadb` branch — the
 MariaDB schema, its tests, and the copy tool ([mariadb/](../mariadb/README.md)).
 Nothing in the live portal has changed.
 
@@ -78,6 +78,14 @@ sleep 3; curl -s http://127.0.0.1:8787; echo; kill %1
 Then in DirectAdmin (Admin level): **Custom HTTPD Configurations** — if it
 opens for humanpracticekenya.org, Apache can forward `/api/` to Deno there
 (`ProxyPass /api/ http://127.0.0.1:8787/`), no root needed.
+
+**Result (22 December 2026): route A works.** Deno 2.9.10 runs from
+`~/bin`, and a two-line `.htaccess` (`RewriteEngine On` and
+`RewriteRule ^(.*)$ http://127.0.0.1:8787/$1 [P,L]`) in a folder of
+`public_html` made Apache pass requests to it and back (status 200). No root,
+no PHP rewrite. The site redirects `humanpracticekenya.org` to
+`www.humanpracticekenya.org`; the API already accepts both. The API keeps
+its code; phase 2 swaps its database layer for MariaDB.
 
 ## The phases
 
