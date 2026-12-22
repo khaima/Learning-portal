@@ -15,6 +15,9 @@ Deno.env.set("SUPABASE_SERVICE_ROLE_KEY", "test-service-key");
 Deno.env.set("HPF_API_TEST", "1");
 export const { app, __setAdminClientForTests, __setMailerForTests, __setPwnedCheckForTests, __setSigningKeysForTests, __setFrameFetchForTests, changeContext } = await import("./index.ts");
 import { isSecret, KINDS } from "./history.ts";
+// HPF_TEST_MARIADB=<url>: every database call is also made on MariaDB and compared (mariadb_mirror.ts).
+const MIRROR_URL = Deno.env.get("HPF_TEST_MARIADB");
+const mirrorMod = MIRROR_URL ? await import("./mariadb_mirror.ts") : null;
 // A link's site, asked whether it may be shown in the portal (embed.ts): it says yes unless a test says otherwise.
 __setFrameFetchForTests(() => Promise.resolve(new Response("", { status: 200 })));
 /** Passwords the stand-in breach list knows. The real list (pwned.ts) is never called in tests. */
@@ -370,7 +373,8 @@ export function freshWorld() {
     permission_grants: [],
     audit_log: [],
   };
-  __setAdminClientForTests(fakeAdmin(db, users));
+  const fake = fakeAdmin(db, users);
+  __setAdminClientForTests(mirrorMod ? mirrorMod.mirror(fake, db, users, MIRROR_URL!, changeContext) : fake);
   return db;
 }
 

@@ -10,3 +10,6 @@ dist/
 
 # Deno writes this when the API tests run; versions are pinned in deno.json.
 supabase/functions/api/deno.lock
+
+# The API tests' MariaDB comparison report (HPF_TEST_MARIADB).
+mariadb-mirror-report/

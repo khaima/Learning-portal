@@ -158,6 +158,25 @@ Deno.test({ name: "MariaDB: schema loads and behaves", ...live, fn: async (t) =>
       assertEquals(r.county, "Kilifi County");
     });
 
+    await t.step("deleting a folder empties it, and the history shows the items that moved", async () => {
+      await db.query("INSERT INTO library_folders (id, name) VALUES ('fld1', 'Maths')");
+      const [cols] = await db.query("SHOW COLUMNS FROM library_items");
+      // Fill whatever the items table requires, so the step follows the schema.
+      const need = (cols as { Field: string; Null: string; Default: unknown; Extra: string }[])
+        .filter((c) => c.Null === "NO" && c.Default === null && !c.Extra.includes("GENERATED") && !["id", "folder_id"].includes(c.Field));
+      const vals: Record<string, string> = { subject: "Maths", type: "pdf", title: "T", kind: "file" };
+      await db.query(`INSERT INTO library_items (id, folder_id${need.map((c) => ", `" + c.Field + "`").join("")}) VALUES ('li1', 'fld1'${need.map(() => ", ?").join("")})`,
+        need.map((c) => vals[c.Field] ?? "x"));
+      const before = await log();
+      await db.query("DELETE FROM library_folders WHERE id = 'fld1'");
+      assertEquals((await one<{ folder_id: string | null }>("SELECT folder_id FROM library_items WHERE id = 'li1'")).folder_id, null);
+      const rows = (await db.query("SELECT table_name, record_id, op, changed FROM change_log WHERE id > ? ORDER BY id", [before]))[0] as Record<string, unknown>[];
+      assertEquals(rows.map((r) => [r.table_name, r.record_id, r.op]), [["library_items", "li1", "update"], ["library_folders", "fld1", "delete"]]);
+      assertEquals(j(rows[0].changed), ["folder_id"]);
+      // The link itself still refuses an item in a folder that doesn't exist.
+      await assertRejects(() => db.query("UPDATE library_items SET folder_id = 'nope' WHERE id = 'li1'"), Error, "foreign key");
+    });
+
     await t.step("notifications: kept, and stay read", async () => {
       await db.query("INSERT INTO notifications (id, recipient_kind, recipient_id, kind, title, dedupe_key) VALUES ('n1', 'staff', 'u-1', 'k', 'T', 'd1')");
       await assertRejects(() => db.query("UPDATE notifications SET title = 'x' WHERE id = 'n1'"), Error, "cannot be changed");

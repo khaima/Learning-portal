@@ -14,7 +14,7 @@ name: MariaDB
 on:
   push:
     branches: [mariadb]
-    paths: ["mariadb/**", "supabase/functions/api/mariadb*", "supabase/functions/api/index.ts", ".github/workflows/mariadb.yml"]
+    paths: ["mariadb/**", "supabase/functions/api/**", ".github/workflows/mariadb.yml"]
   workflow_dispatch:
     inputs:
       copy:
@@ -54,12 +54,47 @@ jobs:
         with:
           deno-version: v2.x
       - run: deno lint
-      - run: deno check gen-schema.ts db.ts compare.ts copy.ts schema_test.ts
+      - run: deno check gen-schema.ts db.ts compare.ts copy.ts schema_test.ts mirror-summary.ts
       - name: Schema tests on MariaDB 10.11
         run: deno task test
       - name: The API's MariaDB client against MariaDB 10.11
         working-directory: supabase/functions/api
         run: deno test --allow-all mariadb_test.ts
+
+  # All of the API's own tests, with every database call also made on MariaDB
+  # and compared (supabase/functions/api/mariadb_mirror.ts). The tests decide
+  # pass or fail as always; the differences go to the run's summary page.
+  api:
+    needs: schema
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    services:
+      mariadb:
+        image: mariadb:10.11
+        env:
+          MARIADB_ROOT_PASSWORD: ci-only
+          MARIADB_DATABASE: hpf_mirror
+        ports: ["3306:3306"]
+        options: >-
+          --health-cmd="healthcheck.sh --connect --innodb_initialized"
+          --health-interval=5s --health-timeout=5s --health-retries=30
+    env:
+      HPF_TEST_MARIADB: mysql://root:ci-only@127.0.0.1:3306/hpf_mirror
+      HPF_TEST_MARIADB_REPORT: ${{ github.workspace }}/mirror-report
+    steps:
+      - uses: actions/checkout@v4
+      - uses: denoland/setup-deno@v2
+        with:
+          deno-version: v2.x
+      - name: All API tests, also on MariaDB 10.11
+        working-directory: supabase/functions/api
+        run: deno test --allow-all
+      - name: Differences found
+        if: always()
+        working-directory: mariadb
+        run: |
+          [ -d "$HPF_TEST_MARIADB_REPORT" ] || exit 0
+          deno run --allow-read mirror-summary.ts "$HPF_TEST_MARIADB_REPORT" >> "$GITHUB_STEP_SUMMARY"
 
   copy:
     if: github.event_name == 'workflow_dispatch' && inputs.copy

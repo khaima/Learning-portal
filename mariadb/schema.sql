@@ -1378,17 +1378,17 @@ CREATE TABLE `trainings` (
 
 -- Foreign keys
 
-ALTER TABLE `assignment_questions` ADD CONSTRAINT `assignment_questions_assignment_id_fkey` FOREIGN KEY (`assignment_id`) REFERENCES `assignments` (`id`) ON DELETE CASCADE;
+ALTER TABLE `assignment_questions` ADD CONSTRAINT `assignment_questions_assignment_id_fkey` FOREIGN KEY (`assignment_id`) REFERENCES `assignments` (`id`);
 ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_assignment_id_fkey` FOREIGN KEY (`assignment_id`) REFERENCES `assignments` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_band_fkey` FOREIGN KEY (`band`) REFERENCES `grade_bands` (`code`);
 ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_class_id_fkey` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_learner_id_fkey` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_marked_by_fkey` FOREIGN KEY (`marked_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_marked_by_fkey` FOREIGN KEY (`marked_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `assignment_submissions` ADD CONSTRAINT `assignment_submissions_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_academic_year_id_fkey` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_class_id_fkey` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `assignments` ADD CONSTRAINT `assignments_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `library_items` (`id`) ON DELETE SET NULL;
+ALTER TABLE `assignments` ADD CONSTRAINT `assignments_resource_id_fkey` FOREIGN KEY (`resource_id`) REFERENCES `library_items` (`id`);
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_subject_id_fkey` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `assignments` ADD CONSTRAINT `assignments_term_id_fkey` FOREIGN KEY (`term_id`) REFERENCES `terms` (`id`) ON DELETE RESTRICT;
@@ -1396,11 +1396,11 @@ ALTER TABLE `attendance_marks` ADD CONSTRAINT `attendance_marks_learner_id_fkey`
 ALTER TABLE `attendance_marks` ADD CONSTRAINT `attendance_marks_register_id_fkey` FOREIGN KEY (`register_id`) REFERENCES `attendance_registers` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_class_id_fkey` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_taken_by_fkey` FOREIGN KEY (`taken_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_updated_by_fkey` FOREIGN KEY (`updated_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_added_by_fkey` FOREIGN KEY (`added_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_taken_by_fkey` FOREIGN KEY (`taken_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `attendance_registers` ADD CONSTRAINT `attendance_registers_updated_by_fkey` FOREIGN KEY (`updated_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_added_by_fkey` FOREIGN KEY (`added_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_class_id_fkey` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_removed_by_fkey` FOREIGN KEY (`removed_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_removed_by_fkey` FOREIGN KEY (`removed_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `class_subjects` ADD CONSTRAINT `class_subjects_subject_id_fkey` FOREIGN KEY (`subject_id`) REFERENCES `subjects` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `class_teachers` ADD CONSTRAINT `class_teachers_class_id_fkey` FOREIGN KEY (`class_id`) REFERENCES `classes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `class_teachers` ADD CONSTRAINT `class_teachers_teacher_id_fkey` FOREIGN KEY (`teacher_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
@@ -1427,7 +1427,7 @@ ALTER TABLE `dq_issues` ADD CONSTRAINT `dq_issues_school_id_fkey` FOREIGN KEY (`
 ALTER TABLE `dq_issues` ADD CONSTRAINT `dq_issues_status_changed_by_fkey` FOREIGN KEY (`status_changed_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
 ALTER TABLE `dq_scans` ADD CONSTRAINT `dq_scans_actor_id_fkey` FOREIGN KEY (`actor_id`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
 ALTER TABLE `field_reports` ADD CONSTRAINT `field_reports_officer_id_fkey` FOREIGN KEY (`officer_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `field_reports` ADD CONSTRAINT `field_reports_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE SET NULL;
+ALTER TABLE `field_reports` ADD CONSTRAINT `field_reports_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`);
 ALTER TABLE `forms` ADD CONSTRAINT `forms_county_fkey` FOREIGN KEY (`county`) REFERENCES `counties` (`name`) ON UPDATE CASCADE ON DELETE RESTRICT;
 ALTER TABLE `kobo_raw_submissions` ADD CONSTRAINT `kobo_raw_submissions_kobo_form_id_fkey` FOREIGN KEY (`kobo_form_id`) REFERENCES `kobo_forms` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `kobo_record_issues` ADD CONSTRAINT `kobo_record_issues_kobo_form_id_fkey` FOREIGN KEY (`kobo_form_id`) REFERENCES `kobo_forms` (`id`) ON DELETE RESTRICT;
@@ -1438,8 +1438,8 @@ ALTER TABLE `kobo_records` ADD CONSTRAINT `kobo_records_officer_id_fkey` FOREIGN
 ALTER TABLE `kobo_records` ADD CONSTRAINT `kobo_records_raw_id_fkey` FOREIGN KEY (`raw_id`) REFERENCES `kobo_raw_submissions` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `kobo_records` ADD CONSTRAINT `kobo_records_reviewed_by_fkey` FOREIGN KEY (`reviewed_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
 ALTER TABLE `kobo_records` ADD CONSTRAINT `kobo_records_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `kobo_school_aliases` ADD CONSTRAINT `kobo_school_aliases_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `kobo_school_aliases` ADD CONSTRAINT `kobo_school_aliases_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE CASCADE;
+ALTER TABLE `kobo_school_aliases` ADD CONSTRAINT `kobo_school_aliases_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `kobo_school_aliases` ADD CONSTRAINT `kobo_school_aliases_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`);
 ALTER TABLE `kobo_submissions` ADD CONSTRAINT `kobo_submissions_kobo_form_id_fkey` FOREIGN KEY (`kobo_form_id`) REFERENCES `kobo_forms` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `kobo_submissions` ADD CONSTRAINT `kobo_submissions_officer_id_fkey` FOREIGN KEY (`officer_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `learner_device_sync_status` ADD CONSTRAINT `learner_device_sync_status_learner_id_fkey` FOREIGN KEY (`learner_id`) REFERENCES `learners` (`id`) ON DELETE CASCADE;
@@ -1458,43 +1458,43 @@ ALTER TABLE `learners` ADD CONSTRAINT `learners_teacher_id_fkey` FOREIGN KEY (`t
 ALTER TABLE `learners` ADD CONSTRAINT `learners_term_id_fkey` FOREIGN KEY (`term_id`) REFERENCES `terms` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `library_badges` ADD CONSTRAINT `library_badges_library_item_id_fkey` FOREIGN KEY (`library_item_id`) REFERENCES `library_items` (`id`) ON DELETE CASCADE;
 ALTER TABLE `library_interactions` ADD CONSTRAINT `library_interactions_library_item_id_fkey` FOREIGN KEY (`library_item_id`) REFERENCES `library_items` (`id`) ON DELETE CASCADE;
-ALTER TABLE `library_items` ADD CONSTRAINT `library_items_folder_id_fkey` FOREIGN KEY (`folder_id`) REFERENCES `library_folders` (`id`) ON DELETE SET NULL;
+ALTER TABLE `library_items` ADD CONSTRAINT `library_items_folder_id_fkey` FOREIGN KEY (`folder_id`) REFERENCES `library_folders` (`id`);
 ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_indicator_id_fkey` FOREIGN KEY (`indicator_id`) REFERENCES `me_indicators` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_recorded_by_fkey` FOREIGN KEY (`recorded_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_recorded_by_fkey` FOREIGN KEY (`recorded_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_superseded_by_fkey` FOREIGN KEY (`superseded_by`) REFERENCES `me_actuals` (`id`) ON DELETE SET NULL;
-ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_verified_by_fkey` FOREIGN KEY (`verified_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `me_actuals` ADD CONSTRAINT `me_actuals_verified_by_fkey` FOREIGN KEY (`verified_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `me_evidence` ADD CONSTRAINT `me_evidence_actual_id_fkey` FOREIGN KEY (`actual_id`) REFERENCES `me_actuals` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `me_evidence` ADD CONSTRAINT `me_evidence_added_by_fkey` FOREIGN KEY (`added_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `me_evidence` ADD CONSTRAINT `me_evidence_kobo_form_id_fkey` FOREIGN KEY (`kobo_form_id`) REFERENCES `kobo_forms` (`id`) ON DELETE SET NULL;
+ALTER TABLE `me_evidence` ADD CONSTRAINT `me_evidence_added_by_fkey` FOREIGN KEY (`added_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `me_evidence` ADD CONSTRAINT `me_evidence_kobo_form_id_fkey` FOREIGN KEY (`kobo_form_id`) REFERENCES `kobo_forms` (`id`);
 ALTER TABLE `me_indicators` ADD CONSTRAINT `me_indicators_outcome_id_fkey` FOREIGN KEY (`outcome_id`) REFERENCES `me_outcomes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `me_outcomes` ADD CONSTRAINT `me_outcomes_programme_id_fkey` FOREIGN KEY (`programme_id`) REFERENCES `me_programmes` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `me_programmes` ADD CONSTRAINT `me_programmes_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `me_reports` ADD CONSTRAINT `me_reports_finalized_by_fkey` FOREIGN KEY (`finalized_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
-ALTER TABLE `me_reports` ADD CONSTRAINT `me_reports_generated_by_fkey` FOREIGN KEY (`generated_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `me_programmes` ADD CONSTRAINT `me_programmes_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `me_reports` ADD CONSTRAINT `me_reports_finalized_by_fkey` FOREIGN KEY (`finalized_by`) REFERENCES `profiles` (`id`);
+ALTER TABLE `me_reports` ADD CONSTRAINT `me_reports_generated_by_fkey` FOREIGN KEY (`generated_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `me_reports` ADD CONSTRAINT `me_reports_programme_id_fkey` FOREIGN KEY (`programme_id`) REFERENCES `me_programmes` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `me_targets` ADD CONSTRAINT `me_targets_indicator_id_fkey` FOREIGN KEY (`indicator_id`) REFERENCES `me_indicators` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `me_targets` ADD CONSTRAINT `me_targets_set_by_fkey` FOREIGN KEY (`set_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `me_targets` ADD CONSTRAINT `me_targets_set_by_fkey` FOREIGN KEY (`set_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `notification_events` ADD CONSTRAINT `notification_events_notification_id_fkey` FOREIGN KEY (`notification_id`) REFERENCES `notifications` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `permission_grants` ADD CONSTRAINT `permission_grants_profile_id_fkey` FOREIGN KEY (`profile_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `profiles` ADD CONSTRAINT `profiles_id_fkey` FOREIGN KEY (`id`) REFERENCES `auth_users` (`id`) ON DELETE CASCADE;
+ALTER TABLE `profiles` ADD CONSTRAINT `profiles_id_fkey` FOREIGN KEY (`id`) REFERENCES `auth_users` (`id`);
 ALTER TABLE `profiles` ADD CONSTRAINT `profiles_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `responses` ADD CONSTRAINT `responses_form_id_fkey` FOREIGN KEY (`form_id`) REFERENCES `forms` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `responses` ADD CONSTRAINT `responses_respondent_id_fkey` FOREIGN KEY (`respondent_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `responses` ADD CONSTRAINT `responses_visit_id_fkey` FOREIGN KEY (`visit_id`) REFERENCES `field_reports` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `school_code_counters` ADD CONSTRAINT `school_code_counters_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE CASCADE;
 ALTER TABLE `schools` ADD CONSTRAINT `schools_county_fkey` FOREIGN KEY (`county`) REFERENCES `counties` (`name`) ON UPDATE CASCADE ON DELETE RESTRICT;
-ALTER TABLE `staff_invitations` ADD CONSTRAINT `staff_invitations_county_fkey` FOREIGN KEY (`county`) REFERENCES `counties` (`name`) ON UPDATE CASCADE ON DELETE SET NULL;
-ALTER TABLE `staff_invitations` ADD CONSTRAINT `staff_invitations_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE SET NULL;
+ALTER TABLE `staff_invitations` ADD CONSTRAINT `staff_invitations_county_fkey` FOREIGN KEY (`county`) REFERENCES `counties` (`name`) ON UPDATE CASCADE;
+ALTER TABLE `staff_invitations` ADD CONSTRAINT `staff_invitations_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`);
 ALTER TABLE `staff_scopes` ADD CONSTRAINT `staff_scopes_county_fkey` FOREIGN KEY (`county`) REFERENCES `counties` (`name`) ON UPDATE CASCADE ON DELETE RESTRICT;
 ALTER TABLE `staff_scopes` ADD CONSTRAINT `staff_scopes_profile_id_fkey` FOREIGN KEY (`profile_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `staff_scopes` ADD CONSTRAINT `staff_scopes_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `submission_answers` ADD CONSTRAINT `submission_answers_question_id_fkey` FOREIGN KEY (`question_id`) REFERENCES `assignment_questions` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `submission_answers` ADD CONSTRAINT `submission_answers_submission_id_fkey` FOREIGN KEY (`submission_id`) REFERENCES `assignment_submissions` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `terms` ADD CONSTRAINT `terms_academic_year_id_fkey` FOREIGN KEY (`academic_year_id`) REFERENCES `academic_years` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `training_attendance` ADD CONSTRAINT `training_attendance_recorded_by_fkey` FOREIGN KEY (`recorded_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `training_attendance` ADD CONSTRAINT `training_attendance_recorded_by_fkey` FOREIGN KEY (`recorded_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `training_attendance` ADD CONSTRAINT `training_attendance_teacher_id_fkey` FOREIGN KEY (`teacher_id`) REFERENCES `profiles` (`id`) ON DELETE RESTRICT;
 ALTER TABLE `training_attendance` ADD CONSTRAINT `training_attendance_training_id_fkey` FOREIGN KEY (`training_id`) REFERENCES `trainings` (`id`) ON DELETE RESTRICT;
-ALTER TABLE `trainings` ADD CONSTRAINT `trainings_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`) ON DELETE SET NULL;
+ALTER TABLE `trainings` ADD CONSTRAINT `trainings_created_by_fkey` FOREIGN KEY (`created_by`) REFERENCES `profiles` (`id`);
 ALTER TABLE `trainings` ADD CONSTRAINT `trainings_school_id_fkey` FOREIGN KEY (`school_id`) REFERENCES `schools` (`id`) ON DELETE RESTRICT;
 
 SET FOREIGN_KEY_CHECKS = 1;
@@ -1576,6 +1576,70 @@ BEGIN
     SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'This grant has already been revoked';
   END IF;
 END$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `assignments_delete_links` BEFORE DELETE ON `assignments` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  DELETE FROM `assignment_questions` WHERE `assignment_id` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `auth_users_delete_links` BEFORE DELETE ON `auth_users` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  DELETE FROM `profiles` WHERE `id` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `counties_delete_links` BEFORE DELETE ON `counties` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `staff_invitations` SET `county` = NULL WHERE `county` = OLD.`name`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `kobo_forms_delete_links` BEFORE DELETE ON `kobo_forms` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `me_evidence` SET `kobo_form_id` = NULL WHERE `kobo_form_id` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `library_folders_delete_links` BEFORE DELETE ON `library_folders` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `library_items` SET `folder_id` = NULL WHERE `folder_id` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `library_items_delete_links` BEFORE DELETE ON `library_items` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `assignments` SET `resource_id` = NULL WHERE `resource_id` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `profiles_delete_links` BEFORE DELETE ON `profiles` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `assignment_submissions` SET `marked_by` = NULL WHERE `marked_by` = OLD.`id`;
+  UPDATE `attendance_registers` SET `taken_by` = NULL WHERE `taken_by` = OLD.`id`;
+  UPDATE `attendance_registers` SET `updated_by` = NULL WHERE `updated_by` = OLD.`id`;
+  UPDATE `class_subjects` SET `added_by` = NULL WHERE `added_by` = OLD.`id`;
+  UPDATE `class_subjects` SET `removed_by` = NULL WHERE `removed_by` = OLD.`id`;
+  UPDATE `kobo_school_aliases` SET `created_by` = NULL WHERE `created_by` = OLD.`id`;
+  UPDATE `me_actuals` SET `recorded_by` = NULL WHERE `recorded_by` = OLD.`id`;
+  UPDATE `me_actuals` SET `verified_by` = NULL WHERE `verified_by` = OLD.`id`;
+  UPDATE `me_evidence` SET `added_by` = NULL WHERE `added_by` = OLD.`id`;
+  UPDATE `me_programmes` SET `created_by` = NULL WHERE `created_by` = OLD.`id`;
+  UPDATE `me_reports` SET `finalized_by` = NULL WHERE `finalized_by` = OLD.`id`;
+  UPDATE `me_reports` SET `generated_by` = NULL WHERE `generated_by` = OLD.`id`;
+  UPDATE `me_targets` SET `set_by` = NULL WHERE `set_by` = OLD.`id`;
+  UPDATE `training_attendance` SET `recorded_by` = NULL WHERE `recorded_by` = OLD.`id`;
+  UPDATE `trainings` SET `created_by` = NULL WHERE `created_by` = OLD.`id`;
+END IF$$
+
+-- PostgreSQL's ON DELETE for links into tables with a history (so the history sees them)
+CREATE TRIGGER `schools_delete_links` BEFORE DELETE ON `schools` FOR EACH ROW
+IF COALESCE(@hpf_bulk_load, 0) = 0 THEN -- bulk copies switch it off (with FOREIGN_KEY_CHECKS = 0)
+  UPDATE `field_reports` SET `school_id` = NULL WHERE `school_id` = OLD.`id`;
+  DELETE FROM `kobo_school_aliases` WHERE `school_id` = OLD.`id`;
+  UPDATE `staff_invitations` SET `school_id` = NULL WHERE `school_id` = OLD.`id`;
+END IF$$
 
 CREATE TRIGGER `staff_scopes_place_check_insert` BEFORE INSERT ON `staff_scopes` FOR EACH ROW
 IF NOT ((((NEW.`scope_type` = 'county') AND (NEW.`county` IS NOT NULL) AND (NEW.`school_id` IS NULL)) OR ((NEW.`scope_type` = 'school') AND (NEW.`school_id` IS NOT NULL) AND (NEW.`county` IS NULL)) OR ((NEW.`scope_type` = 'all') AND (NEW.`county` IS NULL) AND (NEW.`school_id` IS NULL)))) THEN SIGNAL SQLSTATE '45000' SET MESSAGE_TEXT = 'CONSTRAINT staff_scopes_place_check failed for staff_scopes'; END IF$$
@@ -1722,31 +1786,6 @@ trg: BEGIN
   VALUES ('assignment_questions', OLD.`id`, 'delete', diff,
     JSON_OBJECT('id', OLD.`id`, 'assignment_id', OLD.`assignment_id`, 'position', OLD.`position`, 'type', OLD.`type`, 'prompt', OLD.`prompt`, 'options', JSON_EXTRACT(OLD.`options`, '$'), 'answer_key', JSON_EXTRACT(OLD.`answer_key`, '$'), 'max_marks', OLD.`max_marks`, 'created_at', DATE_FORMAT(OLD.`created_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'meta', JSON_EXTRACT(OLD.`meta`, '$')),
     NULL,
-    NULLIF(@hpf_actor_id, ''), NULLIF(@hpf_actor_role, ''),
-    IF(@hpf_actor_kind IN ('staff', 'learner', 'system'), @hpf_actor_kind, 'database'),
-    NULLIF(@hpf_request_id, ''), NULLIF(LEFT(@hpf_route, 200), ''), sid, cty);
-END$$
-
-CREATE TRIGGER `assignment_submissions_history_insert` AFTER INSERT ON `assignment_submissions` FOR EACH ROW
-trg: BEGIN
-  DECLARE diff JSON DEFAULT JSON_ARRAY();
-  DECLARE sid VARCHAR(255) DEFAULT NULL;
-  DECLARE cty VARCHAR(255) DEFAULT NULL;
-  -- The history must never stop the change itself (PostgreSQL: raise warning).
-  DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN END;
-  IF @hpf_skip_change_log IS NOT NULL THEN LEAVE trg; END IF;
-  SET sid = NEW.`school_id`;
-  IF sid IS NULL THEN
-    IF NEW.`class_id` IS NOT NULL THEN SELECT x.`school_id` INTO sid FROM `classes` x WHERE x.`id` = NEW.`class_id` LIMIT 1;
-    ELSEIF NEW.`assignment_id` IS NOT NULL THEN SELECT x.`school_id` INTO sid FROM `assignments` x WHERE x.`id` = NEW.`assignment_id` LIMIT 1;
-    END IF;
-  END IF;
-  IF cty IS NULL AND sid IS NOT NULL THEN SELECT s.`county` INTO cty FROM `schools` s WHERE s.`id` = sid LIMIT 1; END IF;
-  INSERT INTO `change_log` (`table_name`, `record_id`, `op`, `changed`, `old_row`, `new_row`,
-    `actor_id`, `actor_role`, `actor_kind`, `request_id`, `route`, `school_id`, `county`)
-  VALUES ('assignment_submissions', NEW.`id`, 'insert', diff,
-    NULL,
-    JSON_OBJECT('id', NEW.`id`, 'assignment_id', NEW.`assignment_id`, 'learner_id', NEW.`learner_id`, 'school_id', NEW.`school_id`, 'class_id', NEW.`class_id`, 'status', NEW.`status`, 'started_at', DATE_FORMAT(NEW.`started_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'last_saved_at', DATE_FORMAT(NEW.`last_saved_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'submitted_at', DATE_FORMAT(NEW.`submitted_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'is_late', IF(NEW.`is_late` IS NULL, NULL, JSON_EXTRACT(IF(NEW.`is_late`, 'true', 'false'), '$')), 'marks', NEW.`marks`, 'max_marks', NEW.`max_marks`, 'percentage', NEW.`percentage`, 'band', NEW.`band`, 'feedback', NEW.`feedback`, 'marked_at', DATE_FORMAT(NEW.`marked_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'marked_by', NEW.`marked_by`, 'auto_marked', IF(NEW.`auto_marked` IS NULL, NULL, JSON_EXTRACT(IF(NEW.`auto_marked`, 'true', 'false'), '$')), 'created_at', DATE_FORMAT(NEW.`created_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'offline_submitted_at', DATE_FORMAT(NEW.`offline_submitted_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00')),
     NULLIF(@hpf_actor_id, ''), NULLIF(@hpf_actor_role, ''),
     IF(@hpf_actor_kind IN ('staff', 'learner', 'system'), @hpf_actor_kind, 'database'),
     NULLIF(@hpf_request_id, ''), NULLIF(LEFT(@hpf_route, 200), ''), sid, cty);
@@ -1909,29 +1948,6 @@ trg: BEGIN
   VALUES ('assignments', OLD.`id`, 'delete', diff,
     JSON_OBJECT('id', OLD.`id`, 'school_id', OLD.`school_id`, 'class_id', OLD.`class_id`, 'subject_id', OLD.`subject_id`, 'grade', OLD.`grade`, 'academic_year_id', OLD.`academic_year_id`, 'term_id', OLD.`term_id`, 'title', OLD.`title`, 'description', OLD.`description`, 'instructions', OLD.`instructions`, 'resource_id', OLD.`resource_id`, 'starts_at', DATE_FORMAT(OLD.`starts_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'due_at', DATE_FORMAT(OLD.`due_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'estimated_minutes', OLD.`estimated_minutes`, 'status', OLD.`status`, 'max_marks', OLD.`max_marks`, 'created_by', OLD.`created_by`, 'created_at', DATE_FORMAT(OLD.`created_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'updated_at', DATE_FORMAT(OLD.`updated_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'published_at', DATE_FORMAT(OLD.`published_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00'), 'closed_at', DATE_FORMAT(OLD.`closed_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00')),
     NULL,
-    NULLIF(@hpf_actor_id, ''), NULLIF(@hpf_actor_role, ''),
-    IF(@hpf_actor_kind IN ('staff', 'learner', 'system'), @hpf_actor_kind, 'database'),
-    NULLIF(@hpf_request_id, ''), NULLIF(LEFT(@hpf_route, 200), ''), sid, cty);
-END$$
-
-CREATE TRIGGER `attendance_marks_history_insert` AFTER INSERT ON `attendance_marks` FOR EACH ROW
-trg: BEGIN
-  DECLARE diff JSON DEFAULT JSON_ARRAY();
-  DECLARE sid VARCHAR(255) DEFAULT NULL;
-  DECLARE cty VARCHAR(255) DEFAULT NULL;
-  -- The history must never stop the change itself (PostgreSQL: raise warning).
-  DECLARE CONTINUE HANDLER FOR SQLEXCEPTION BEGIN END;
-  IF @hpf_skip_change_log IS NOT NULL THEN LEAVE trg; END IF;
-  IF sid IS NULL THEN
-    IF NEW.`register_id` IS NOT NULL THEN SELECT x.`school_id` INTO sid FROM `attendance_registers` x WHERE x.`id` = NEW.`register_id` LIMIT 1;
-    END IF;
-  END IF;
-  IF cty IS NULL AND sid IS NOT NULL THEN SELECT s.`county` INTO cty FROM `schools` s WHERE s.`id` = sid LIMIT 1; END IF;
-  INSERT INTO `change_log` (`table_name`, `record_id`, `op`, `changed`, `old_row`, `new_row`,
-    `actor_id`, `actor_role`, `actor_kind`, `request_id`, `route`, `school_id`, `county`)
-  VALUES ('attendance_marks', CONCAT(COALESCE(NEW.`register_id`, ''), ':', COALESCE(NEW.`learner_id`, '')), 'insert', diff,
-    NULL,
-    JSON_OBJECT('register_id', NEW.`register_id`, 'learner_id', NEW.`learner_id`, 'status', NEW.`status`, 'reason', NEW.`reason`, 'note', NEW.`note`, 'updated_at', DATE_FORMAT(NEW.`updated_at`, '%Y-%m-%dT%H:%i:%s.%f+00:00')),
     NULLIF(@hpf_actor_id, ''), NULLIF(@hpf_actor_role, ''),
     IF(@hpf_actor_kind IN ('staff', 'learner', 'system'), @hpf_actor_kind, 'database'),
     NULLIF(@hpf_request_id, ''), NULLIF(LEFT(@hpf_route, 200), ''), sid, cty);

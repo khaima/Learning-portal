@@ -153,7 +153,7 @@ if (args.has("--fresh")) {
   console.log(`Loaded schema.sql (${n} statements).`);
 }
 
-await db.query("SET FOREIGN_KEY_CHECKS = 0, UNIQUE_CHECKS = 1, @hpf_skip_change_log = 1");
+await db.query("SET FOREIGN_KEY_CHECKS = 0, UNIQUE_CHECKS = 1, @hpf_skip_change_log = 1, @hpf_bulk_load = 1");
 const countIn = async (t: string) => Number(((await db.query(`SELECT COUNT(*) AS n FROM \`${t}\``))[0] as { n: string }[])[0].n);
 
 for (const t of tables) {

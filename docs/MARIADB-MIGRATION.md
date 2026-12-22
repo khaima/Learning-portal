@@ -1,7 +1,8 @@
 # Moving the portal to HPF Kenya's own server (MariaDB)
 
-Status (22 December 2026): **route A confirmed; phases 1 and 2 built** on the `mariadb` branch — the
-MariaDB schema, its tests, and the copy tool ([mariadb/](../mariadb/README.md)).
+Status (22 December 2026): **route A confirmed; phases 1 and 2 built; phase 3's test run done** on
+the `mariadb` branch — the MariaDB schema, its tests, the copy tool ([mariadb/](../mariadb/README.md)),
+and all of the API's tests run on MariaDB too.
 Nothing in the live portal has changed.
 
 ## Why
@@ -111,11 +112,31 @@ Actions against a real MariaDB, and changes nothing live.
    check reads `NOTIFY_CRON_SECRET`. Sign-in and files still go to Supabase
    (phase 4). Checked by `mariadb_test.ts` on MariaDB 10.11, and the API's
    health check answers from MariaDB.
-3. **The routes, area by area** — accounts, schools, learners, classes,
-   assignments, attendance, library, forms, field visits, Kobo, M&E,
-   dashboards, Airtable, reports. Next: run the API's own 586 tests with
-   the MariaDB client in place of their in-memory stand-in, so every
-   route's answers are checked on MariaDB, and fix what differs.
+3. **The routes, area by area — tests run.** With `HPF_TEST_MARIADB` set,
+   every database call in the API's 586 tests also goes to MariaDB through
+   the client and is compared with the tests' in-memory stand-in: the
+   answer, the table afterwards, and the change history it left
+   (`supabase/functions/api/mariadb_mirror.ts`; GitHub runs it on every
+   push to `mariadb`, differences on the run's summary page). The stand-in
+   still decides pass or fail. First full run, 22 December: 586 passed,
+   about 33,000 calls, 26,500 answers compared. What it found:
+   - **A live bug, not MariaDB's:** a training's page and recording
+     attendance at a training sorted `training_attendance` by an `id`
+     column it doesn't have, which PostgreSQL refuses (the stand-in
+     ignores sorting). Fixed here (`selectIn` takes the column); it reaches
+     the live portal only once released through `staging`.
+   - **History on MariaDB, made to match:** only the events PostgreSQL's
+     trigger fires on are recorded (learners' work: edits and deletions,
+     not each new attempt); and because MariaDB runs no triggers for rows
+     a foreign key's ON DELETE changes, the 25 such links into tables with
+     a history are done by a trigger on the parent instead, so the history
+     sees them (the key still refuses orphans; `@hpf_bulk_load = 1` turns
+     it off for bulk copies). A county rename (ON UPDATE CASCADE) still
+     isn't in the history on MariaDB.
+   - The rest (about 400, in 25 groups) are the stand-in's: sample rows
+     missing fields a real database fills in or refuses (duplicate codes,
+     blank required values), ids each side makes up differently, and a
+     test clock MariaDB doesn't share.
 4. **Sign-in, files, jobs, email.** Sign-in issued by the portal itself
    (staff passwords re-hashed on first sign-in if Supabase's hashes can be
    exported, otherwise a reset link to everyone); files in a folder outside

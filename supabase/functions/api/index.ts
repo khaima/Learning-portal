@@ -3980,11 +3980,12 @@ async function loadBands(): Promise<Band[]> {
 
 /** Rows whose `col` is one of `ids`, fetched in chunks so a long id list
     never overflows the request URL. */
-async function selectIn(table: string, col: string, ids: string[], cols = "*"): Promise<Record<string, any>[]> {
+// `order` must be a column of the table: training_attendance has no id.
+async function selectIn(table: string, col: string, ids: string[], cols = "*", order = "id"): Promise<Record<string, any>[]> {
   const out: Record<string, any>[] = [];
   for (let i = 0; i < ids.length; i += 150) {
     const chunk = ids.slice(i, i + 150);
-    const { data, error } = await selectAll(() => admin.from(table).select(cols).in(col, chunk).order("id"));
+    const { data, error } = await selectAll(() => admin.from(table).select(cols).in(col, chunk).order(order));
     if (error) throw new Error(error.message);
     out.push(...data);
   }
@@ -6008,7 +6009,7 @@ async function teacherIdsIn(ids: unknown): Promise<string[] | { error: string }>
 async function trainingDetail(id: string) {
   const { data: t } = await admin.from("trainings").select("*").eq("id", id).maybeSingle();
   if (!t) return null;
-  const rows = await selectIn("training_attendance", "training_id", [id]);
+  const rows = await selectIn("training_attendance", "training_id", [id], "*", "teacher_id");
   const people = rows.length ? await selectIn("profiles", "id", rows.map((r) => r.teacher_id as string), "id, full_name, school, county") : [];
   const who = new Map(people.map((p) => [p.id, p]));
   const school = t.school_id ? await loadSchool(t.school_id) : null;
@@ -6115,7 +6116,7 @@ app.patch("/trainings/:id", requirePermission("trainings.manage"), async (c) => 
   }
   if (changes.length) {
     const actorId = c.get("actor").id;
-    const existing = await selectIn("training_attendance", "training_id", [t.id]);
+    const existing = await selectIn("training_attendance", "training_id", [t.id], "*", "teacher_id");
     const added: string[] = [], removed: string[] = [], restored: string[] = [];
     for (const ch of changes) {
       const teacherId = String(ch.teacherId);
