@@ -1,6 +1,6 @@
 # Moving the portal to HPF Kenya's own server (MariaDB)
 
-Status (22 December 2026): **route A confirmed; phase 1 built** on the `mariadb` branch — the
+Status (22 December 2026): **route A confirmed; phases 1 and 2 built** on the `mariadb` branch — the
 MariaDB schema, its tests, and the copy tool ([mariadb/](../mariadb/README.md)).
 Nothing in the live portal has changed.
 
@@ -100,14 +100,22 @@ Actions against a real MariaDB, and changes nothing live.
    MariaDB, then compares every row and column; it can be rerun up to the
    switch. Its first run against the live data is started by hand (GitHub →
    Actions → MariaDB → Run workflow, "copy" ticked).
-2. **Core.** Route A: the API's database calls go through one adapter for
-   MariaDB. Route B: PHP 8.1+ router, the same permissions
-   (`permissions.ts`), scopes (`scope.ts`) and JSON shapes.
+2. **Core — built.** `supabase/functions/api/mariadb.ts` is a client with
+   the Supabase client's interface (`from(...)` with select, insert,
+   update, upsert, delete, the filters, order, range, single, counts,
+   embeds; `rpc`), answering in PostgREST's shapes and PostgreSQL's error
+   codes, so the API's 631 database calls stay as they are. With
+   `MARIADB_URL` set the API uses it; otherwise Supabase, as now. Who acted
+   reaches the change history as session variables; the Kobo token moves
+   from Vault to `app_secrets`, encrypted with `HPF_SECRETS_KEY`; the cron
+   check reads `NOTIFY_CRON_SECRET`. Sign-in and files still go to Supabase
+   (phase 4). Checked by `mariadb_test.ts` on MariaDB 10.11, and the API's
+   health check answers from MariaDB.
 3. **The routes, area by area** — accounts, schools, learners, classes,
    assignments, attendance, library, forms, field visits, Kobo, M&E,
-   dashboards, Airtable, reports. The current API tests become contract
-   tests run against the new API, so each answer is checked against
-   today's.
+   dashboards, Airtable, reports. Next: run the API's own 586 tests with
+   the MariaDB client in place of their in-memory stand-in, so every
+   route's answers are checked on MariaDB, and fix what differs.
 4. **Sign-in, files, jobs, email.** Sign-in issued by the portal itself
    (staff passwords re-hashed on first sign-in if Supabase's hashes can be
    exported, otherwise a reset link to everyone); files in a folder outside

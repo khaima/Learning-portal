@@ -14,7 +14,7 @@ name: MariaDB
 on:
   push:
     branches: [mariadb]
-    paths: ["mariadb/**", ".github/workflows/mariadb.yml"]
+    paths: ["mariadb/**", "supabase/functions/api/mariadb*", "supabase/functions/api/index.ts", ".github/workflows/mariadb.yml"]
   workflow_dispatch:
     inputs:
       copy:
@@ -57,6 +57,9 @@ jobs:
       - run: deno check gen-schema.ts db.ts compare.ts copy.ts schema_test.ts
       - name: Schema tests on MariaDB 10.11
         run: deno task test
+      - name: The API's MariaDB client against MariaDB 10.11
+        working-directory: supabase/functions/api
+        run: deno test --allow-all mariadb_test.ts
 
   copy:
     if: github.event_name == 'workflow_dispatch' && inputs.copy

@@ -490,6 +490,15 @@ SET FOREIGN_KEY_CHECKS = 0;
   COMMENT='Staff sign-in accounts (was Supabase auth.users); bcrypt password hashes';
 `);
 
+  out.push(`CREATE TABLE \`app_secrets\` (
+  \`name\` VARCHAR(${KEY_CHARS}) NOT NULL,
+  \`value\` MEDIUMTEXT NOT NULL,
+  \`updated_at\` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (\`name\`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+  COMMENT='Secrets the portal keeps (was Supabase Vault), encrypted by the API with HPF_SECRETS_KEY';
+`);
+
   for (const t of [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1)) {
     const lines: string[] = [];
     for (const c of t.cols) lines.push(columnSql(c, keyish.has(`${t.name}.${c.c}`)));
@@ -529,11 +538,47 @@ SET FOREIGN_KEY_CHECKS = 0;
   return out.join("\n");
 }
 
+/**
+ * What the API's MariaDB client (supabase/functions/api/mariadb.ts) needs to
+ * know about each table: column types (to give values back the way Supabase
+ * did), primary key, a generated key, and many-to-one links for embeds.
+ */
+export type Meta = Record<string, {
+  pk: string[];
+  cols: Record<string, string>;
+  auto: string | null;
+  uuid: string[];
+  fks: Record<string, [string, string]>;
+}>;
+
+export function meta(cat: Catalog): Meta {
+  const { tables } = plan(cat);
+  const out: Meta = {};
+  for (const t of [...tables.values()].sort((a, b) => a.name < b.name ? -1 : 1)) {
+    out[t.name] = {
+      pk: t.pk,
+      cols: Object.fromEntries(t.cols.map((c) => [c.c, c.udt])),
+      auto: t.cols.find((c) => defaultOf(c) === "AUTO")?.c ?? null,
+      uuid: t.cols.filter((c) => c.def === "gen_random_uuid()").map((c) => c.c),
+      fks: {},
+    };
+  }
+  for (const con of cat.cons) {
+    if (con.type !== "f") continue;
+    const m = con.def.match(/^FOREIGN KEY \((\w+)\) REFERENCES (\w+)\((\w+)\)/);
+    if (m) out[con.t].fks[m[1]] = [m[2], m[3]];
+  }
+  return out;
+}
+
+export const metaText = (cat: Catalog) => JSON.stringify(meta(cat), null, 1) + "\n";
+
 if (import.meta.main) {
   const here = new URL(".", import.meta.url);
   const cat: Catalog = JSON.parse(await Deno.readTextFile(new URL("catalog.json", here)));
   const outArg = Deno.args.indexOf("--out");
   const out = outArg >= 0 ? Deno.args[outArg + 1] : new URL("schema.sql", here);
   await Deno.writeTextFile(out, generate(cat));
+  if (outArg < 0) await Deno.writeTextFile(new URL("../supabase/functions/api/mariadb_meta.json", here), metaText(cat));
   console.log(`wrote ${out instanceof URL ? "mariadb/schema.sql" : out}`);
 }

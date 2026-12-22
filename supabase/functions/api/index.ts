@@ -109,10 +109,30 @@ const withActor: typeof fetch = (input, init) => {
 };
 
 /** Service-role client — bypasses RLS. Never expose this key to a browser. */
-let admin: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
+const supabase: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
   auth: { persistSession: false, autoRefreshToken: false },
   global: { fetch: withActor },
 });
+/**
+ * The database. With MARIADB_URL set (HPF Kenya's own server,
+ * docs/MARIADB-MIGRATION.md) the data lives in MariaDB, through a client
+ * with the same interface (mariadb.ts); sign-in and files stay with
+ * Supabase until they move too. Without it, Supabase, as always.
+ */
+const MARIADB_URL = Deno.env.get("MARIADB_URL");
+let admin: SupabaseClient = supabase;
+if (MARIADB_URL) {
+  // A variable specifier keeps the MariaDB driver out of the Supabase bundle.
+  const mod = "./mariadb.ts";
+  const { createMariaClient } = await import(mod) as typeof import("./mariadb.ts");
+  admin = createMariaClient({
+    url: MARIADB_URL,
+    context: () => changeContext(),
+    passthrough: { auth: supabase.auth, storage: supabase.storage },
+    cronSecret: Deno.env.get("NOTIFY_CRON_SECRET") ?? undefined,
+    secretsKey: Deno.env.get("HPF_SECRETS_KEY") ?? undefined,
+  }) as unknown as SupabaseClient;
+}
 /** Tests only (authz_test.ts): swap in an in-memory stand-in. */
 export function __setAdminClientForTests(client: unknown) {
   admin = client as SupabaseClient;

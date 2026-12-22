@@ -6,7 +6,7 @@
 import { assert, assertEquals, assertRejects } from "@std/assert";
 import { connect, loadSchema, statements } from "./db.ts";
 import { norm } from "./compare.ts";
-import { type Catalog, expr, generate } from "./gen-schema.ts";
+import { type Catalog, expr, generate, metaText } from "./gen-schema.ts";
 
 const URL_ = Deno.env.get("MARIADB_URL");
 /** JSON columns: the driver may hand them over parsed or as text. */
@@ -17,6 +17,8 @@ const catalog: Catalog = JSON.parse(await Deno.readTextFile(new URL("catalog.jso
 Deno.test("schema.sql is what gen-schema.ts makes from catalog.json", async () => {
   const onDisk = await Deno.readTextFile(new URL("schema.sql", import.meta.url));
   assert(onDisk === generate(catalog), "schema.sql is out of date: run deno task schema");
+  const meta = await Deno.readTextFile(new URL("../supabase/functions/api/mariadb_meta.json", import.meta.url));
+  assert(meta === metaText(catalog), "supabase/functions/api/mariadb_meta.json is out of date: run deno task schema");
 });
 
 Deno.test("expressions convert", () => {

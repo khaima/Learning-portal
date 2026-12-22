@@ -33,6 +33,14 @@ CREATE TABLE `auth_users` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
   COMMENT='Staff sign-in accounts (was Supabase auth.users); bcrypt password hashes';
 
+CREATE TABLE `app_secrets` (
+  `name` VARCHAR(255) NOT NULL,
+  `value` MEDIUMTEXT NOT NULL,
+  `updated_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+  COMMENT='Secrets the portal keeps (was Supabase Vault), encrypted by the API with HPF_SECRETS_KEY';
+
 CREATE TABLE `academic_years` (
   `id` VARCHAR(255) NOT NULL,
   `label` MEDIUMTEXT NOT NULL,

@@ -1,0 +1,1930 @@
+{
+ "academic_years": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "label": "text",
+   "starts_on": "date",
+   "ends_on": "date",
+   "is_current": "bool",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "assignment_questions": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "assignment_id": "text",
+   "position": "int4",
+   "type": "text",
+   "prompt": "text",
+   "options": "jsonb",
+   "answer_key": "jsonb",
+   "max_marks": "numeric",
+   "created_at": "timestamptz",
+   "meta": "jsonb"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "assignment_id": [
+    "assignments",
+    "id"
+   ]
+  }
+ },
+ "assignment_submissions": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "assignment_id": "text",
+   "learner_id": "uuid",
+   "school_id": "text",
+   "class_id": "text",
+   "status": "text",
+   "started_at": "timestamptz",
+   "last_saved_at": "timestamptz",
+   "submitted_at": "timestamptz",
+   "is_late": "bool",
+   "marks": "numeric",
+   "max_marks": "numeric",
+   "percentage": "numeric",
+   "band": "text",
+   "feedback": "text",
+   "marked_at": "timestamptz",
+   "marked_by": "uuid",
+   "auto_marked": "bool",
+   "created_at": "timestamptz",
+   "offline_submitted_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "assignment_id": [
+    "assignments",
+    "id"
+   ],
+   "band": [
+    "grade_bands",
+    "code"
+   ],
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "learner_id": [
+    "learners",
+    "id"
+   ],
+   "marked_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "assignments": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "school_id": "text",
+   "class_id": "text",
+   "subject_id": "text",
+   "grade": "text",
+   "academic_year_id": "text",
+   "term_id": "text",
+   "title": "text",
+   "description": "text",
+   "instructions": "text",
+   "resource_id": "text",
+   "starts_at": "timestamptz",
+   "due_at": "timestamptz",
+   "estimated_minutes": "int4",
+   "status": "text",
+   "max_marks": "numeric",
+   "created_by": "uuid",
+   "created_at": "timestamptz",
+   "updated_at": "timestamptz",
+   "published_at": "timestamptz",
+   "closed_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "academic_year_id": [
+    "academic_years",
+    "id"
+   ],
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "created_by": [
+    "profiles",
+    "id"
+   ],
+   "resource_id": [
+    "library_items",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "subject_id": [
+    "subjects",
+    "id"
+   ],
+   "term_id": [
+    "terms",
+    "id"
+   ]
+  }
+ },
+ "attendance_marks": {
+  "pk": [
+   "register_id",
+   "learner_id"
+  ],
+  "cols": {
+   "register_id": "text",
+   "learner_id": "uuid",
+   "status": "text",
+   "reason": "text",
+   "note": "text",
+   "updated_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "learner_id": [
+    "learners",
+    "id"
+   ],
+   "register_id": [
+    "attendance_registers",
+    "id"
+   ]
+  }
+ },
+ "attendance_registers": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "class_id": "text",
+   "school_id": "text",
+   "taken_on": "date",
+   "present": "int4",
+   "late": "int4",
+   "absent": "int4",
+   "excused": "int4",
+   "taken_by": "uuid",
+   "taken_at": "timestamptz",
+   "updated_by": "uuid",
+   "updated_at": "timestamptz",
+   "client_saved_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "taken_by": [
+    "profiles",
+    "id"
+   ],
+   "updated_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "audit_log": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "at": "timestamptz",
+   "actor_id": "uuid",
+   "actor_kind": "text",
+   "actor_role": "text",
+   "action": "text",
+   "target_type": "text",
+   "target_id": "text",
+   "details": "jsonb"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {}
+ },
+ "auth_attempts": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "kind": "text",
+   "address": "text",
+   "at_ms": "int8"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {}
+ },
+ "change_log": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "at": "timestamptz",
+   "table_name": "text",
+   "record_id": "text",
+   "op": "text",
+   "changed": "_text",
+   "old_row": "jsonb",
+   "new_row": "jsonb",
+   "actor_id": "text",
+   "actor_role": "text",
+   "actor_kind": "text",
+   "request_id": "text",
+   "route": "text",
+   "school_id": "text",
+   "county": "text"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {}
+ },
+ "class_subjects": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "class_id": "text",
+   "subject_id": "text",
+   "added_by": "uuid",
+   "created_at": "timestamptz",
+   "removed_at": "timestamptz",
+   "removed_by": "uuid"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "added_by": [
+    "profiles",
+    "id"
+   ],
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "removed_by": [
+    "profiles",
+    "id"
+   ],
+   "subject_id": [
+    "subjects",
+    "id"
+   ]
+  }
+ },
+ "class_teachers": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "class_id": "text",
+   "teacher_id": "uuid",
+   "role": "text",
+   "assigned_at": "timestamptz",
+   "assigned_by": "uuid",
+   "ended_at": "timestamptz",
+   "ended_by": "uuid"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "teacher_id": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "classes": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "school_id": "text",
+   "academic_year_id": "text",
+   "grade": "text",
+   "name": "text",
+   "created_by": "uuid",
+   "created_at": "timestamptz",
+   "archived_at": "timestamptz",
+   "archived_by": "uuid"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "academic_year_id": [
+    "academic_years",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "consent_form_versions": {
+  "pk": [
+   "template",
+   "version"
+  ],
+  "cols": {
+   "template": "text",
+   "version": "int4",
+   "content": "jsonb",
+   "published_at": "timestamptz",
+   "published_by": "uuid",
+   "published_by_name": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "published_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "consent_records": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "template": "text",
+   "full_name": "text",
+   "role": "text",
+   "phone": "text",
+   "place": "text",
+   "school_id": "text",
+   "county": "text",
+   "uses": "_text",
+   "agreed": "bool",
+   "signature_path": "text",
+   "signature_kind": "text",
+   "signed_on": "date",
+   "language": "text",
+   "expires_on": "date",
+   "explained_by": "uuid",
+   "explained_by_name": "text",
+   "created_at": "timestamptz",
+   "withdrawn_at": "timestamptz",
+   "withdrawn_by": "uuid",
+   "withdrawn_by_name": "text",
+   "withdrawn_note": "text",
+   "children": "jsonb",
+   "records_checked_by": "text",
+   "template_version": "int4",
+   "uses_withdrawn": "_text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "explained_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "withdrawn_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "consent_withdrawals": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "template": "text",
+   "template_version": "int4",
+   "requester_name": "text",
+   "requester_kind": "text",
+   "phone": "text",
+   "received_on": "date",
+   "channel": "text",
+   "subject_name": "text",
+   "subject_grade": "text",
+   "place": "text",
+   "school_id": "text",
+   "county": "text",
+   "content_mentioned": "text",
+   "scope": "text",
+   "uses": "_text",
+   "consent_id": "text",
+   "signature_path": "text",
+   "signature_kind": "text",
+   "signed_on": "date",
+   "recorded_by": "uuid",
+   "recorded_by_name": "text",
+   "created_at": "timestamptz",
+   "identity_verified_by": "text",
+   "identity_verified_on": "date",
+   "content_found": "text",
+   "removal_completed_on": "date",
+   "confirmation_sent_on": "date",
+   "confirmation_method": "text",
+   "database_updated_by": "text",
+   "representative": "text",
+   "updated_at": "timestamptz",
+   "updated_by_name": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "consent_id": [
+    "consent_records",
+    "id"
+   ],
+   "recorded_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "counties": {
+  "pk": [
+   "name"
+  ],
+  "cols": {
+   "name": "text",
+   "code": "text",
+   "created_by": "text",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "custom_form_submissions": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "form_id": "text",
+   "version": "int4",
+   "answers": "jsonb",
+   "agreed": "bool",
+   "signature_path": "text",
+   "signature_kind": "text",
+   "signed_on": "date",
+   "place": "text",
+   "school_id": "text",
+   "county": "text",
+   "submitted_by": "uuid",
+   "submitted_by_name": "text",
+   "created_at": "timestamptz",
+   "staff": "jsonb",
+   "staff_updated_at": "timestamptz",
+   "staff_updated_by_name": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "form_id": [
+    "custom_forms",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "submitted_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "custom_form_versions": {
+  "pk": [
+   "form_id",
+   "version"
+  ],
+  "cols": {
+   "form_id": "text",
+   "version": "int4",
+   "definition": "jsonb",
+   "published_at": "timestamptz",
+   "published_by": "uuid",
+   "published_by_name": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "form_id": [
+    "custom_forms",
+    "id"
+   ],
+   "published_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "custom_forms": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "status": "text",
+   "draft": "jsonb",
+   "created_by": "uuid",
+   "created_by_name": "text",
+   "created_at": "timestamptz",
+   "updated_at": "timestamptz",
+   "updated_by_name": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "created_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "device_sync_status": {
+  "pk": [
+   "actor_id",
+   "device_id"
+  ],
+  "cols": {
+   "actor_id": "uuid",
+   "device_id": "text",
+   "device_label": "text",
+   "app_version": "text",
+   "online": "bool",
+   "last_sync_at": "timestamptz",
+   "pending": "int4",
+   "failed": "int4",
+   "conflicts": "int4",
+   "saved_files": "int4",
+   "oldest_pending_at": "timestamptz",
+   "reported_at": "timestamptz",
+   "oldest_queued_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "actor_id": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "dq_issue_events": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "issue_id": "text",
+   "action": "text",
+   "from_status": "text",
+   "to_status": "text",
+   "actor_id": "uuid",
+   "note": "text",
+   "details": "jsonb",
+   "created_at": "timestamptz"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {
+   "actor_id": [
+    "profiles",
+    "id"
+   ],
+   "issue_id": [
+    "dq_issues",
+    "id"
+   ]
+  }
+ },
+ "dq_issues": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "issue_key": "text",
+   "type": "text",
+   "kind": "text",
+   "severity": "text",
+   "status": "text",
+   "summary": "text",
+   "entity_type": "text",
+   "entity_id": "text",
+   "entity_label": "text",
+   "related": "jsonb",
+   "school_id": "text",
+   "county": "text",
+   "details": "jsonb",
+   "first_detected_at": "timestamptz",
+   "last_detected_at": "timestamptz",
+   "still_present": "bool",
+   "status_changed_at": "timestamptz",
+   "status_changed_by": "uuid",
+   "resolved_at": "timestamptz",
+   "resolved_by": "uuid",
+   "resolution": "text",
+   "note": "text",
+   "reopened_count": "int4"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "resolved_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "status_changed_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "dq_scans": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "started_at": "timestamptz",
+   "finished_at": "timestamptz",
+   "actor_id": "uuid",
+   "trigger": "text",
+   "found": "int4",
+   "opened": "int4",
+   "reopened": "int4",
+   "auto_resolved": "int4",
+   "checked": "jsonb",
+   "score": "numeric"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "actor_id": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "field_reports": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "school": "text",
+   "county": "text",
+   "visit_type": "text",
+   "created_at": "timestamptz",
+   "officer_id": "uuid",
+   "school_id": "text",
+   "client_ref": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "officer_id": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "forms": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "title": "text",
+   "description": "text",
+   "audience": "text",
+   "created_by": "text",
+   "created_at": "timestamptz",
+   "questions": "jsonb",
+   "kind": "text",
+   "county": "text",
+   "visit_type": "text",
+   "files": "jsonb",
+   "external_url": "text",
+   "archived_at": "timestamptz",
+   "due_on": "date"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "county": [
+    "counties",
+    "name"
+   ]
+  }
+ },
+ "grade_bands": {
+  "pk": [
+   "code"
+  ],
+  "cols": {
+   "code": "text",
+   "label": "text",
+   "min_percent": "numeric",
+   "sort_order": "int4"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "kobo_config": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int4",
+   "base_url": "text",
+   "api_token": "text",
+   "officer_field": "text",
+   "updated_by": "text",
+   "updated_at": "timestamptz",
+   "webhook_secret_hash": "text",
+   "webhook_secret_set_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "kobo_forms": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "asset_uid": "text",
+   "title": "text",
+   "enketo_url": "text",
+   "active": "bool",
+   "submission_count": "int4",
+   "created_by": "text",
+   "created_at": "timestamptz",
+   "synced_at": "timestamptz",
+   "rejected_count": "int4",
+   "unattributed_count": "int4",
+   "schema": "jsonb",
+   "schema_version": "text",
+   "schema_synced_at": "timestamptz",
+   "mapping": "jsonb",
+   "processed_at": "timestamptz",
+   "last_sync_attempt_at": "timestamptz",
+   "last_sync_error": "text",
+   "auto_clean": "_text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "kobo_raw_submissions": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "kobo_form_id": "text",
+   "kobo_id": "int8",
+   "instance_id": "text",
+   "payload": "jsonb",
+   "payload_hash": "text",
+   "source": "text",
+   "kobo_submitted_at": "timestamptz",
+   "kobo_validation": "text",
+   "received_at": "timestamptz",
+   "updated_at": "timestamptz",
+   "removed_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "kobo_form_id": [
+    "kobo_forms",
+    "id"
+   ]
+  }
+ },
+ "kobo_record_issues": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "record_id": "text",
+   "kobo_form_id": "text",
+   "rule": "text",
+   "severity": "text",
+   "field": "text",
+   "message": "text",
+   "value": "text"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {
+   "kobo_form_id": [
+    "kobo_forms",
+    "id"
+   ],
+   "record_id": [
+    "kobo_records",
+    "id"
+   ]
+  }
+ },
+ "kobo_records": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "raw_id": "text",
+   "kobo_form_id": "text",
+   "kobo_id": "int8",
+   "submitted_at": "timestamptz",
+   "observed_on": "date",
+   "school_id": "text",
+   "school_value": "text",
+   "county": "text",
+   "officer_id": "uuid",
+   "status": "text",
+   "duplicate_of": "text",
+   "error_count": "int4",
+   "warning_count": "int4",
+   "answers": "jsonb",
+   "record_hash": "text",
+   "processed_at": "timestamptz",
+   "review": "text",
+   "review_note": "text",
+   "reviewed_by": "uuid",
+   "reviewed_at": "timestamptz",
+   "review_batch": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "duplicate_of": [
+    "kobo_records",
+    "id"
+   ],
+   "kobo_form_id": [
+    "kobo_forms",
+    "id"
+   ],
+   "officer_id": [
+    "profiles",
+    "id"
+   ],
+   "raw_id": [
+    "kobo_raw_submissions",
+    "id"
+   ],
+   "reviewed_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "kobo_school_aliases": {
+  "pk": [
+   "value_key"
+  ],
+  "cols": {
+   "value_key": "text",
+   "value": "text",
+   "school_id": "text",
+   "created_by": "uuid",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "created_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "kobo_submissions": {
+  "pk": [
+   "kobo_form_id",
+   "officer_id"
+  ],
+  "cols": {
+   "kobo_form_id": "text",
+   "officer_id": "uuid",
+   "kobo_submission_id": "text",
+   "source": "text",
+   "submitted_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "kobo_form_id": [
+    "kobo_forms",
+    "id"
+   ],
+   "officer_id": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "learner_device_sync_status": {
+  "pk": [
+   "learner_id",
+   "device_id"
+  ],
+  "cols": {
+   "learner_id": "uuid",
+   "device_id": "text",
+   "school_id": "text",
+   "device_label": "text",
+   "app_version": "text",
+   "online": "bool",
+   "last_sync_at": "timestamptz",
+   "pending": "int4",
+   "failed": "int4",
+   "conflicts": "int4",
+   "saved_files": "int4",
+   "oldest_pending_at": "timestamptz",
+   "oldest_queued_at": "timestamptz",
+   "reported_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "learner_id": [
+    "learners",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "learner_enrollments": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "learner_id": "uuid",
+   "school_id": "text",
+   "class_id": "text",
+   "academic_year_id": "text",
+   "term_id": "text",
+   "grade": "text",
+   "teacher_id": "uuid",
+   "status": "text",
+   "enrollment_date": "date",
+   "exit_date": "date",
+   "exit_reason": "text",
+   "created_by": "uuid",
+   "created_at": "timestamptz",
+   "closed_by": "uuid",
+   "closed_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "academic_year_id": [
+    "academic_years",
+    "id"
+   ],
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "learner_id": [
+    "learners",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "term_id": [
+    "terms",
+    "id"
+   ]
+  }
+ },
+ "learner_sessions": {
+  "pk": [
+   "token"
+  ],
+  "cols": {
+   "token": "text",
+   "learner_id": "uuid",
+   "created_at": "timestamptz",
+   "expires_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "learner_id": [
+    "learners",
+    "id"
+   ]
+  }
+ },
+ "learners": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "uuid",
+   "teacher_id": "uuid",
+   "username": "text",
+   "pin_hash": "text",
+   "pin_salt": "text",
+   "full_name": "text",
+   "grade": "text",
+   "school": "text",
+   "failed_attempts": "int4",
+   "locked_until": "timestamptz",
+   "created_at": "timestamptz",
+   "county": "text",
+   "school_id": "text",
+   "user_code": "text",
+   "learner_code": "text",
+   "class_id": "text",
+   "current_teacher_id": "uuid",
+   "academic_year_id": "text",
+   "term_id": "text",
+   "enrollment_status": "text",
+   "enrollment_date": "date",
+   "exit_date": "date",
+   "exit_reason": "text",
+   "updated_at": "timestamptz",
+   "gender": "text"
+  },
+  "auto": null,
+  "uuid": [
+   "id"
+  ],
+  "fks": {
+   "academic_year_id": [
+    "academic_years",
+    "id"
+   ],
+   "class_id": [
+    "classes",
+    "id"
+   ],
+   "current_teacher_id": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ],
+   "teacher_id": [
+    "profiles",
+    "id"
+   ],
+   "term_id": [
+    "terms",
+    "id"
+   ]
+  }
+ },
+ "library_badges": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "library_item_id": "text",
+   "actor_kind": "text",
+   "actor_id": "uuid",
+   "badge": "text",
+   "seconds_engaged": "int4",
+   "awarded_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "library_item_id": [
+    "library_items",
+    "id"
+   ]
+  }
+ },
+ "library_folders": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "name": "text",
+   "audience": "text",
+   "created_by": "text",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "library_interactions": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "library_item_id": "text",
+   "actor_kind": "text",
+   "actor_id": "uuid",
+   "role": "text",
+   "full_name": "text",
+   "school": "text",
+   "started_at": "timestamptz",
+   "completed_at": "timestamptz",
+   "duration_seconds": "int4",
+   "topic": "text",
+   "subtopic": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "library_item_id": [
+    "library_items",
+    "id"
+   ]
+  }
+ },
+ "library_items": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "title": "text",
+   "subject": "text",
+   "type": "text",
+   "audience": "text",
+   "description": "text",
+   "uploaded_by": "text",
+   "uploaded_at": "timestamptz",
+   "file_name": "text",
+   "file_size": "int8",
+   "is_folder": "bool",
+   "files": "jsonb",
+   "external_url": "text",
+   "published": "bool",
+   "folder_id": "text",
+   "topic": "text",
+   "subtopic": "text",
+   "embeddable": "bool",
+   "embed_checked_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "folder_id": [
+    "library_folders",
+    "id"
+   ]
+  }
+ },
+ "me_actuals": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "indicator_id": "text",
+   "period": "text",
+   "scope_type": "text",
+   "scope_id": "text",
+   "value": "numeric",
+   "numerator": "numeric",
+   "denominator": "numeric",
+   "n": "int4",
+   "source": "text",
+   "method": "text",
+   "note": "text",
+   "status": "text",
+   "recorded_by": "uuid",
+   "recorded_at": "timestamptz",
+   "verified_by": "uuid",
+   "verified_at": "timestamptz",
+   "verification_note": "text",
+   "superseded_at": "timestamptz",
+   "superseded_by": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "indicator_id": [
+    "me_indicators",
+    "id"
+   ],
+   "recorded_by": [
+    "profiles",
+    "id"
+   ],
+   "superseded_by": [
+    "me_actuals",
+    "id"
+   ],
+   "verified_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "me_evidence": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "actual_id": "text",
+   "kind": "text",
+   "title": "text",
+   "kobo_form_id": "text",
+   "record_count": "int4",
+   "url": "text",
+   "file": "jsonb",
+   "details": "jsonb",
+   "added_by": "uuid",
+   "added_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "actual_id": [
+    "me_actuals",
+    "id"
+   ],
+   "added_by": [
+    "profiles",
+    "id"
+   ],
+   "kobo_form_id": [
+    "kobo_forms",
+    "id"
+   ]
+  }
+ },
+ "me_indicators": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "outcome_id": "text",
+   "code": "text",
+   "name": "text",
+   "definition": "text",
+   "unit": "text",
+   "direction": "text",
+   "source": "text",
+   "source_config": "jsonb",
+   "evidence_hint": "text",
+   "baseline_value": "numeric",
+   "baseline_period": "text",
+   "position": "int4",
+   "archived_at": "timestamptz",
+   "created_at": "timestamptz",
+   "updated_at": "timestamptz",
+   "dashboard_theme": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "outcome_id": [
+    "me_outcomes",
+    "id"
+   ]
+  }
+ },
+ "me_outcomes": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "programme_id": "text",
+   "code": "text",
+   "title": "text",
+   "description": "text",
+   "position": "int4",
+   "archived_at": "timestamptz",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "programme_id": [
+    "me_programmes",
+    "id"
+   ]
+  }
+ },
+ "me_programmes": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "code": "text",
+   "name": "text",
+   "description": "text",
+   "start_date": "date",
+   "end_date": "date",
+   "status": "text",
+   "created_by": "uuid",
+   "created_at": "timestamptz",
+   "updated_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "created_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "me_reports": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "programme_id": "text",
+   "period": "text",
+   "scope_type": "text",
+   "scope_id": "text",
+   "title": "text",
+   "status": "text",
+   "content": "jsonb",
+   "generated_by": "uuid",
+   "generated_at": "timestamptz",
+   "finalized_by": "uuid",
+   "finalized_at": "timestamptz",
+   "note": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "finalized_by": [
+    "profiles",
+    "id"
+   ],
+   "generated_by": [
+    "profiles",
+    "id"
+   ],
+   "programme_id": [
+    "me_programmes",
+    "id"
+   ]
+  }
+ },
+ "me_targets": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "indicator_id": "text",
+   "period": "text",
+   "scope_type": "text",
+   "scope_id": "text",
+   "target_value": "numeric",
+   "note": "text",
+   "set_by": "uuid",
+   "set_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "indicator_id": [
+    "me_indicators",
+    "id"
+   ],
+   "set_by": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "notification_events": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "notification_id": "text",
+   "action": "text",
+   "actor_kind": "text",
+   "actor_id": "text",
+   "details": "jsonb",
+   "at": "timestamptz"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {
+   "notification_id": [
+    "notifications",
+    "id"
+   ]
+  }
+ },
+ "notification_runs": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "trigger": "text",
+   "scope": "text",
+   "started_at": "timestamptz",
+   "finished_at": "timestamptz",
+   "created": "int4",
+   "error": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "notifications": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "recipient_kind": "text",
+   "recipient_id": "text",
+   "kind": "text",
+   "severity": "text",
+   "title": "text",
+   "body": "text",
+   "link": "text",
+   "data": "jsonb",
+   "dedupe_key": "text",
+   "run_id": "text",
+   "created_at": "timestamptz",
+   "read_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "permission_grants": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "profile_id": "uuid",
+   "permission": "text",
+   "reason": "text",
+   "granted_by": "uuid",
+   "granted_at": "timestamptz",
+   "revoked_at": "timestamptz",
+   "revoked_by": "uuid",
+   "revoke_reason": "text"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "profile_id": [
+    "profiles",
+    "id"
+   ]
+  }
+ },
+ "profiles": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "uuid",
+   "role": "text",
+   "full_name": "text",
+   "email": "text",
+   "school": "text",
+   "county": "text",
+   "grade": "text",
+   "created_at": "timestamptz",
+   "teacher_type": "text",
+   "school_id": "text",
+   "user_code": "text",
+   "status": "text",
+   "requested_role": "text",
+   "status_reason": "text",
+   "status_changed_at": "timestamptz",
+   "status_changed_by": "uuid",
+   "approved_at": "timestamptz",
+   "approved_by": "uuid",
+   "invited_by": "uuid",
+   "gender": "text",
+   "must_change_password": "bool",
+   "temporary_password_at": "timestamptz",
+   "temporary_password_hash": "text",
+   "password_changed_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "responses": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "form_id": "text",
+   "respondent_name": "text",
+   "respondent_role": "text",
+   "submitted_at": "timestamptz",
+   "answers": "jsonb",
+   "respondent_id": "uuid",
+   "visit_id": "text",
+   "school": "text",
+   "files": "jsonb"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "form_id": [
+    "forms",
+    "id"
+   ],
+   "respondent_id": [
+    "profiles",
+    "id"
+   ],
+   "visit_id": [
+    "field_reports",
+    "id"
+   ]
+  }
+ },
+ "school_code_counters": {
+  "pk": [
+   "school_id",
+   "kind"
+  ],
+  "cols": {
+   "school_id": "text",
+   "kind": "text",
+   "last": "int4"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "schools": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "name": "text",
+   "county": "text",
+   "code": "text",
+   "seq": "int4",
+   "created_by": "text",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "county": [
+    "counties",
+    "name"
+   ]
+  }
+ },
+ "staff_invitations": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "email": "text",
+   "role": "text",
+   "county": "text",
+   "school_id": "text",
+   "token_hash": "text",
+   "invited_by": "uuid",
+   "created_at": "timestamptz",
+   "expires_at": "timestamptz",
+   "accepted_at": "timestamptz",
+   "accepted_by": "uuid",
+   "revoked_at": "timestamptz",
+   "revoked_by": "uuid"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "county": [
+    "counties",
+    "name"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "staff_scopes": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "profile_id": "uuid",
+   "scope_type": "text",
+   "county": "text",
+   "school_id": "text",
+   "note": "text",
+   "created_at": "timestamptz",
+   "created_by": "uuid",
+   "ended_at": "timestamptz",
+   "ended_by": "uuid"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "county": [
+    "counties",
+    "name"
+   ],
+   "profile_id": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ },
+ "subjects": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "name": "text",
+   "sort_order": "int4",
+   "archived_at": "timestamptz",
+   "created_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "submission_answers": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "submission_id": "text",
+   "question_id": "text",
+   "response": "jsonb",
+   "files": "jsonb",
+   "auto_marks": "numeric",
+   "marks": "numeric",
+   "feedback": "text",
+   "updated_at": "timestamptz",
+   "rubric": "jsonb"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "question_id": [
+    "assignment_questions",
+    "id"
+   ],
+   "submission_id": [
+    "assignment_submissions",
+    "id"
+   ]
+  }
+ },
+ "sync_events": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "int8",
+   "event_key": "text",
+   "occurred_at": "timestamptz",
+   "received_at": "timestamptz",
+   "actor_kind": "text",
+   "profile_id": "uuid",
+   "learner_id": "uuid",
+   "role": "text",
+   "school_id": "text",
+   "county": "text",
+   "device_id": "text",
+   "app_version": "text",
+   "event": "text",
+   "kind": "text",
+   "method": "text",
+   "route": "text",
+   "status": "int4",
+   "message": "text",
+   "attempts": "int4",
+   "item_created_at": "timestamptz"
+  },
+  "auto": "id",
+  "uuid": [],
+  "fks": {}
+ },
+ "sync_requests": {
+  "pk": [
+   "key"
+  ],
+  "cols": {
+   "key": "text",
+   "actor_id": "text",
+   "method": "text",
+   "path": "text",
+   "status_code": "int2",
+   "response": "jsonb",
+   "created_at": "timestamptz",
+   "completed_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {}
+ },
+ "terms": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "academic_year_id": "text",
+   "term_no": "int4",
+   "starts_on": "date",
+   "ends_on": "date"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "academic_year_id": [
+    "academic_years",
+    "id"
+   ]
+  }
+ },
+ "training_attendance": {
+  "pk": [
+   "training_id",
+   "teacher_id"
+  ],
+  "cols": {
+   "training_id": "text",
+   "teacher_id": "uuid",
+   "attended": "bool",
+   "recorded_by": "uuid",
+   "recorded_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "recorded_by": [
+    "profiles",
+    "id"
+   ],
+   "teacher_id": [
+    "profiles",
+    "id"
+   ],
+   "training_id": [
+    "trainings",
+    "id"
+   ]
+  }
+ },
+ "trainings": {
+  "pk": [
+   "id"
+  ],
+  "cols": {
+   "id": "text",
+   "title": "text",
+   "topic": "text",
+   "kind": "text",
+   "held_on": "date",
+   "ends_on": "date",
+   "county": "text",
+   "school_id": "text",
+   "facilitator": "text",
+   "notes": "text",
+   "created_by": "uuid",
+   "created_at": "timestamptz",
+   "archived_at": "timestamptz"
+  },
+  "auto": null,
+  "uuid": [],
+  "fks": {
+   "created_by": [
+    "profiles",
+    "id"
+   ],
+   "school_id": [
+    "schools",
+    "id"
+   ]
+  }
+ }
+}
