@@ -234,7 +234,7 @@ export function hubHtml(d, opts) {
     ${card("Teachers trained by county", "Share of active teachers at a training session", trained, { span: 6, page: "teacher-development", label: "Teacher development", tone: 3, opts })}
     ${card("Most-opened resources", "Library resources by how often they were opened", resources, { span: 4, page: "digital-resources", label: "Learner resources", tone: 7, opts })}
     ${card("Kobo surveys", `${num(K.counted)} of ${num(K.totalSubmissions)} submissions counted · ${num(K.schoolsCovered)} schools`, koboForms, { span: 8, page: "survey-results", label: "Survey results", tone: 3, opts })}
-    ${card("Kobo submissions by county", "Every submission received", koboCounties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts })}
+    ${card("Kobo submissions by county", "Counted submissions; one naming no portal county shows as \u201c(no county)\u201d", koboCounties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts })}
     ${card("Field visits by type", `${num(F.visits?.visits)} visits by ${num(F.visits?.officersReporting)} field officers`, visitTypes, { span: 4, page: "field-operations", label: "Field operations", opts })}
     ${card("Work set", `${num(c.assigned)} pieces of work set to learners`, work, { span: 4, page: "learning", label: "Learning", opts })}
     ${card("Schools by work handed in and average mark", "Each dot a school; dashed: all schools", spread, { span: 5, period: term, page: "school-profiles", label: "Schools", tone: 6, opts })}
