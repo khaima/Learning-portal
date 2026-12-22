@@ -1,0 +1,139 @@
+name: Deploy to humanpracticekenya.org
+
+# Publishes the built portal (dist/) to HPF Kenya's own hosting
+# (DirectAdmin, domains/humanpracticekenya.org/public_html) over FTPS.
+# Every run first downloads what is there now and keeps it as a workflow
+# artifact for 90 days, so the site before this deploy can always be put back.
+#
+# Settings (Settings → Secrets and variables → Actions):
+#   secrets   HPK_FTP_HOST      the server's name, as on its certificate (not the bare IP)
+#             HPK_FTP_USER      the FTP account
+#             HPK_FTP_PASSWORD  its password
+#   variable  HPK_FTP_DIR       the site folder as that account sees it
+#                               (default domains/humanpracticekenya.org/public_html)
+# Without the secrets the run stops with a note and changes nothing.
+
+on:
+  workflow_dispatch:
+    inputs:
+      remove_old_files:
+        description: "Also remove files on the server that aren't part of the portal (the backup is taken first)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-hpk
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: humanpracticekenya.org
+      url: https://humanpracticekenya.org/
+    env:
+      FTP_HOST: ${{ secrets.HPK_FTP_HOST }}
+      FTP_USER: ${{ secrets.HPK_FTP_USER }}
+      FTP_PASSWORD: ${{ secrets.HPK_FTP_PASSWORD }}
+      FTP_DIR: ${{ vars.HPK_FTP_DIR || 'domains/humanpracticekenya.org/public_html' }}
+    steps:
+      - name: Settings present
+        id: ready
+        run: |
+          if [ -z "$FTP_HOST" ] || [ -z "$FTP_USER" ] || [ -z "$FTP_PASSWORD" ]; then
+            echo "::warning::HPK_FTP_HOST, HPK_FTP_USER and HPK_FTP_PASSWORD aren't all set, so nothing was deployed to humanpracticekenya.org."
+            echo "ok=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "ok=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/checkout@v4
+      - if: steps.ready.outputs.ok == 'true'
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - if: steps.ready.outputs.ok == 'true'
+        run: npm ci
+      - if: steps.ready.outputs.ok == 'true'
+        run: npm run build
+
+      # Apache on the host: serve the portal's index.html first (ahead of any
+      # index.php left from the old site), no folder listings, HTTPS only,
+      # pages and the service worker always re-checked, fingerprinted files kept.
+      - name: Server settings for this host
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          cat > dist/.htaccess <<'EOF'
+          DirectoryIndex index.html
+          Options -Indexes
+          ErrorDocument 404 /404.html
+          <IfModule mod_rewrite.c>
+            RewriteEngine On
+            RewriteCond %{HTTPS} !=on
+            RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
+          </IfModule>
+          <IfModule mod_headers.c>
+            <FilesMatch "\.(html|webmanifest)$|^sw\.js$">
+              Header set Cache-Control "no-cache"
+            </FilesMatch>
+          </IfModule>
+          EOF
+
+      - name: Install lftp
+        if: steps.ready.outputs.ok == 'true'
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq lftp
+
+      - name: Back up the site as it is now
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          mkdir -p backup
+          lftp -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST" -e "
+            set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true;
+            set net:max-retries 3; set net:timeout 30;
+            mirror --verbose=0 --parallel=4 '$FTP_DIR' backup; bye"
+          echo "Backed up $(find backup -type f | wc -l) files ($(du -sh backup | cut -f1))."
+
+      - name: Keep the backup (90 days)
+        if: steps.ready.outputs.ok == 'true'
+        uses: actions/upload-artifact@v4
+        with:
+          name: humanpracticekenya-backup-${{ github.run_id }}
+          path: backup
+          include-hidden-files: true
+          retention-days: 90
+          if-no-files-found: warn
+
+      - name: Upload the portal
+        if: steps.ready.outputs.ok == 'true'
+        env:
+          REMOVE_OLD: ${{ inputs.remove_old_files }}
+        run: |
+          DELETE=""
+          if [ "$REMOVE_OLD" = "true" ]; then DELETE="--delete"; fi
+          lftp -u "$FTP_USER","$FTP_PASSWORD" "$FTP_HOST" -e "
+            set ftp:ssl-force true; set ftp:ssl-protect-data true; set ssl:verify-certificate true;
+            set net:max-retries 3; set net:timeout 30;
+            mirror --reverse --verbose=1 --parallel=4 $DELETE dist '$FTP_DIR'; bye"
+
+      - name: It answers
+        if: steps.ready.outputs.ok == 'true'
+        run: |
+          code=$(curl -s -o page.html -w '%{http_code}' https://humanpracticekenya.org/ || true)
+          echo "humanpracticekenya.org answered $code"
+          grep -q "Digital Learning Portal" page.html && echo "✓ the portal is live" || echo "::warning::humanpracticekenya.org didn't return the portal's sign-in page yet (DNS, cache or the folder setting HPK_FTP_DIR)."
+
+      - name: Summary
+        if: always()
+        run: |
+          {
+            echo "### humanpracticekenya.org"
+            if [ "${{ steps.ready.outputs.ok }}" != "true" ]; then echo "- Not deployed: the FTP secrets aren't set."; else
+              echo "- Backup of the previous site: artifact **humanpracticekenya-backup-${{ github.run_id }}** (90 days)"
+              echo "- Portal uploaded to \`$FTP_DIR\`${{ inputs.remove_old_files && ', old files removed' || ', old files left in place' }}"
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"

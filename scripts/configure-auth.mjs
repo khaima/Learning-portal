@@ -38,7 +38,7 @@
      SMTP_SENDER_NAME          default "HPF Digital Learning Portal"
      SMTP_RATE_LIMIT_PER_HOUR  emails per hour, default 30
      PORTAL_URLS               comma-separated portal addresses for the redirect allow-list
-                               (default: the Vercel and GitHub Pages sites)
+                               (default: Vercel, GitHub Pages and humanpracticekenya.org)
      SUPABASE_API_URL          default https://api.supabase.com (tests point it at a mock)
    ============================================================ */
 
@@ -55,7 +55,7 @@ const CHECK_ONLY = args.has("--check");
 const env = (k, d = "") => (process.env[k] ?? d).trim();
 const REF = env("SUPABASE_PROJECT_REF", "fwpqytrdlmxymvegvgji");
 const API = env("SUPABASE_API_URL", "https://api.supabase.com").replace(/\/$/, "");
-const PORTAL_URLS = env("PORTAL_URLS", "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/")
+const PORTAL_URLS = env("PORTAL_URLS", "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/,https://humanpracticekenya.org/")
   .split(",").map((s) => s.trim()).filter(Boolean);
 
 const SECRET_KEYS = new Set(["smtp_pass"]);

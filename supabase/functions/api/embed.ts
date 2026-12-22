@@ -14,7 +14,7 @@
  */
 
 /** Where the portal itself is served from: a frame-ancestors list naming one of these allows us. */
-export const PORTAL_ORIGINS = ["https://learning-portal-mu-two.vercel.app", "https://khaima.github.io"];
+export const PORTAL_ORIGINS = ["https://humanpracticekenya.org", "https://www.humanpracticekenya.org", "https://learning-portal-mu-two.vercel.app", "https://khaima.github.io"];
 const TIMEOUT_MS = 5000;
 
 let frameFetch: typeof fetch = (input, init) => fetch(input, init);

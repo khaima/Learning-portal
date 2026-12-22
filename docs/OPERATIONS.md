@@ -315,3 +315,21 @@ Once it exists:
 | `BACKUP_AGE_RECIPIENT` | GitHub → Actions → **Variables** (optional) | Encrypted off-site copy of each backup | You: `age-keygen`; keep the private key offline |
 | Plan / PITR | Supabase → Organization → Billing | Point-in-time recovery; room for a staging project | You (billed) |
 | An outside uptime monitor (optional) | UptimeRobot / Better Stack / Sentry | Alerts that don't depend on GitHub | You (an account) |
+
+## humanpracticekenya.org (HPF Kenya's own hosting)
+
+The portal is also published to `domains/humanpracticekenya.org/public_html` on
+HPF Kenya's DirectAdmin host by `.github/workflows/deploy-hpk.yml`, which every
+release starts after GitHub Pages (and which can be run by hand from Actions).
+
+- Each run first downloads the site as it is and keeps it as the artifact
+  `humanpracticekenya-backup-<run>` for 90 days; to put a previous site back,
+  download that artifact and upload its files in DirectAdmin's File Manager.
+- Files already on the server are left in place unless the run is started by
+  hand with "remove old files" ticked (the backup is still taken first).
+- Settings: secrets `HPK_FTP_HOST` (the server's name as on its TLS certificate,
+  not the bare IP), `HPK_FTP_USER`, `HPK_FTP_PASSWORD`; optional variable
+  `HPK_FTP_DIR`. Without the secrets the run changes nothing.
+- The API accepts requests from `https://humanpracticekenya.org` and `www.`;
+  for password-reset links to land there, add `https://humanpracticekenya.org/`
+  to Supabase Auth's redirect URLs (`node scripts/configure-auth.mjs --apply`).

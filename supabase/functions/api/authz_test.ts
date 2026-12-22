@@ -2476,12 +2476,13 @@ Deno.test("CORS: the portal's own sites and this team's Vercel previews — not 
   const allowed = async (origin: string) =>
     (await app.request("/api/health", { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": "GET" } }))
       .headers.get("access-control-allow-origin") === origin;
-  for (const o of ["https://khaima.github.io", "https://learning-portal-mu-two.vercel.app", "https://learning-portal-bx26untap-hpf1.vercel.app",
+  for (const o of ["https://khaima.github.io", "https://learning-portal-mu-two.vercel.app", "https://humanpracticekenya.org", "https://www.humanpracticekenya.org", "https://learning-portal-bx26untap-hpf1.vercel.app",
     "https://learning-portal-git-staging-hpf1.vercel.app", "http://localhost:5173", "http://127.0.0.1:8080"]) {
     assert(await allowed(o), o);
   }
   for (const o of ["https://learning-portal.vercel.app", "https://learning-portal-evil.vercel.app", "https://learning-portal-x-hpf1.vercel.app.evil.com",
-    "https://learning-portal-x-other.vercel.app", "https://evil.github.io", "http://localhost.evil.com"]) {
+    "https://learning-portal-x-other.vercel.app", "https://evil.github.io", "http://localhost.evil.com",
+    "http://humanpracticekenya.org", "https://humanpracticekenya.org.evil.com", "https://evil.humanpracticekenya.org"]) {
     assert(!await allowed(o), o);
   }
 });

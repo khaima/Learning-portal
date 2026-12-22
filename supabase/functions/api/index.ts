@@ -581,6 +581,8 @@ app.use(
       if (!origin) return origin;
       if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
       if (origin === "https://khaima.github.io") return origin;
+      // HPF Kenya's own site, where the portal is also published (deploy-hpk.yml).
+      if (origin === "https://humanpracticekenya.org" || origin === "https://www.humanpracticekenya.org") return origin;
       // The Vercel mirror of this same site, and this team's (hpf1) preview
       // deployments: learning-portal-<hash>-hpf1.vercel.app and
       // learning-portal-git-<branch>-hpf1.vercel.app. Not any
@@ -8920,10 +8922,10 @@ app.get("/users", requirePermission("users.view"), async (c) => {
    administrator copies it and sends it themselves, or has the portal email
    it (mail.ts) — the same link either way. */
 
-/* The portal's own addresses (PORTAL_URLS secret, comma-separated; the two
+/* The portal's own addresses (PORTAL_URLS secret, comma-separated; the
    live sites by default). Links the server puts in an email or a reset
    redirect only ever point at one of these. */
-const PORTAL_URLS = (Deno.env.get("PORTAL_URLS") ?? "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/")
+const PORTAL_URLS = (Deno.env.get("PORTAL_URLS") ?? "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/,https://humanpracticekenya.org/")
   .split(",").map((s) => s.trim()).filter(Boolean);
 /** The portal address the browser asked for (its folder, or its index.html), if it's one of ours; else the first. */
 function portalBase(asked: unknown): string {
