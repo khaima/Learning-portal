@@ -63,8 +63,8 @@ export const ICON = {
 /* ---- the console pages (platform / admin / me / education share them) ---- */
 const PAGES = {
   "platform-overview": { label: "Platform overview", icon: "dashboard", needs: ["platform.view"], purpose: "The platform at a glance, and what's waiting on someone." },
-  // For every HPF staff role: Programme impact's charts, whole programme, view only (hub-ui.js, GET /staff/dashboard).
-  "staff-dashboard": { label: "Programme dashboard", icon: "chart", needs: ["programme.dashboard.view"], filters: ["county", "school"], purpose: "Every activity in the portal and Kobo, for the whole programme, as charts. View only." },
+  // For every HPF staff role: the portal's, Kobo's and Airtable's results by programme and country, view only (staff-ui.js, GET /staff/dashboard…).
+  "staff-dashboard": { label: "Staff dashboard", icon: "chart", needs: ["programme.dashboard.view"], filters: ["county", "school"], purpose: "Results from the portal, KoboToolbox and Airtable, by programme and country, as charts. View only." },
   "admin-overview": { label: "Education overview", icon: "dashboard", needs: ["programme.overview.view"], filters: ["county", "school"], purpose: "The programme's main findings at a glance, and what needs attention." },
   "admin-detail": { label: "In detail", icon: "dashboard", needs: ["programme.overview.view"], filters: ["county", "school"], purpose: "Every result and finding, every school, how the programme is organised, and the data checks waiting." },
   // The M&E landing page: every dashboard's figures in one place (hub-ui.js, GET /me/hub).
@@ -220,7 +220,7 @@ export const WORKSPACES = {
     question: "What needs to happen at the schools I support?",
     groups: [
       entry("dashboard", "Dashboard", "dashboard", [{ page: "dashboard", label: "Dashboard", icon: "dashboard" },
-        { page: "staff-dashboard", label: "Programme dashboard", icon: "chart", needs: ["programme.dashboard.view"], purpose: "Every activity in the portal and Kobo, for the whole programme, as charts. View only." }]),
+        { page: "staff-dashboard", label: "Staff dashboard", icon: "chart", needs: ["programme.dashboard.view"], purpose: "Results from the portal, KoboToolbox and Airtable, by programme and country, as charts. View only." }]),
       entry("schools", "My schools", "school", [
         { page: "schools", label: "Schools", icon: "school", heading: "My schools", purpose: "The schools you support." },
         { page: "teachers", label: "Teachers", icon: "teacher", needs: ["teachers.view"], heading: "Teachers at my schools",

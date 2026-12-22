@@ -371,6 +371,7 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/me/hub", ME_ROLES),
   // The programme dashboard for every HPF staff role: whole programme, view only.
   r("GET", "/staff/dashboard", HPF_STAFF),
+  r("GET", "/staff/dashboard/airtable", HPF_STAFF),
   // The M&E Airtable account's automations (a snapshot): me.view.
   r("GET", "/me/airtable-automations", ME_ROLES),
   // The M&E Airtable account, read live (no token in tests: { configured: false }).

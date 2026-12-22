@@ -45,7 +45,8 @@ const once = (load) => {
 };
 const adminUi = once(() => import("./admin-ui.js"));
 const impactUi = once(() => import("./impact-ui.js"));
-const hubUi = once(() => import("./hub-ui.js")); // Programme impact, the M&E landing page
+const hubUi = once(() => import("./hub-ui.js"));
+const staffUi = once(() => import("./staff-ui.js")); // the Staff dashboard, every HPF staff role // Programme impact, the M&E landing page
 const insightsUi = once(() => import("./insights-ui.js"));
 const trainingUi = once(() => import("./training-ui.js"));
 const koboUi = once(() => import("./kobo-ui.js"));
@@ -514,22 +515,16 @@ async function main() {
     }
   }
 
-  /* The programme dashboard (hub-ui.js) for every HPF staff role: the same
-     charts as Programme impact, whole programme, view only (GET /staff/dashboard). */
-  let sdRun = 0;
+  /* The Staff dashboard (staff-ui.js) for every HPF staff role: the portal's, Kobo's
+     and Airtable's results by programme and country, view only, under the county
+     and school above. */
   async function renderStaffDashboard() {
     if (!canOpen("staff-dashboard")) return;
-    const run = ++sdRun;
-    $("#sdBody").innerHTML = skeletonDashboard({ cards: 7, charts: 6 });
     try {
-      const qs = new URLSearchParams(Object.entries({ county: gf.county, school: gf.school }).filter(([, v]) => v)).toString();
-      const [d, ui] = await Promise.all([apiGet(`/staff/dashboard${qs ? `?${qs}` : ""}`), hubUi()]);
-      if (run !== sdRun) return;
-      $("#sdMeta").textContent = d.scope?.label || "";
-      $("#sdBody").innerHTML = ui.hubHtml(d, { canOpen, via: "staff-dashboard" });
+      const ui = await staffUi();
+      ui.renderStaffDashboard($("#sdBody"), { query: { county: gf.county, school: gf.school }, canOpen, via: "staff-dashboard", metaEl: $("#sdMeta") });
     } catch (err) {
-      if (run !== sdRun) return;
-      $("#sdBody").innerHTML = errorState(friendlyError(err, "Couldn't load the programme dashboard."), renderStaffDashboard);
+      $("#sdBody").innerHTML = errorState(friendlyError(err, "Couldn't open the Staff dashboard."), renderStaffDashboard);
     }
   }
 

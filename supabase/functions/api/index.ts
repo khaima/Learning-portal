@@ -13,6 +13,7 @@
  *
  * Deployed with verify_jwt = false: auth is enforced here, per route.
  */
+import { forProgramme, isProgramme, portalSections, PROGRAMMES, type ProgrammeCode } from "./programmes.ts";
 import { Hono } from "hono";
 import { cors } from "hono/cors";
 import { createClient, type SupabaseClient } from "@supabase/supabase-js";
@@ -8429,17 +8430,34 @@ app.get("/me/hub", requirePermission("me.view"), async (c) => {
   });
 });
 
-/* The programme dashboard for all HPF staff (programme.dashboard.view):
-   the same figures as Programme impact — portal activity and Kobo — for the
-   whole programme, whatever the viewer's own area, narrowed only by the
-   county or school picked. Totals and charts only: no names, no records,
-   nothing to change; Kobo's sync details stay with those who run it. */
+/* The Staff dashboard for all HPF staff (programme.dashboard.view): the
+   portal's and Kobo's figures for the whole programme, whatever the
+   viewer's own area, narrowed only by the county or school picked, and by
+   programme (programmes.ts: which activities belong to which). Kenya's:
+   the portal and Kobo hold no Nepal records, so with Nepal picked only the
+   Airtable figures (GET /staff/dashboard/airtable) are shown. Totals and
+   charts only: no names, no records, nothing to change; Kobo's sync
+   details stay with those who run it. */
+const staffProgramme = (c: any): ProgrammeCode | "ALL" => {
+  const v = String(c.req.query("programme") ?? "").toUpperCase();
+  return isProgramme(v) ? v : "ALL";
+};
+const staffCountry = (c: any): "Kenya" | "Nepal" | null => {
+  const v = String(c.req.query("country") ?? "Kenya");
+  return v === "Nepal" ? "Nepal" : v === "Kenya" ? "Kenya" : null;
+};
 app.get("/staff/dashboard", requirePermission("programme.dashboard.view"), async (c) => {
   const fCounty = (c.req.query("county") || "").trim() || null;
   const fSchool = (c.req.query("school") || "").trim() || null;
+  const programme = staffProgramme(c);
+  const country = staffCountry(c);
   const whole = { global: true as const, label: "Whole programme" };
+  const head = { viewOnly: true, programme, country, programmes: PROGRAMMES, filter: { county: fCounty, school: fSchool } };
+  const label = fSchool || (fCounty ? `${fCounty} County` : "Whole programme");
+  if (country === "Nepal") return c.json({ ...head, scope: { global: true, label }, sections: [], impact: null, results: null, insights: null });
   let input;
   try { input = await loadImpactInput(); } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+  if (programme !== "ALL") input = forProgramme(input, programme);
   const impact = buildImpact(input, { county: fCounty, school: fSchool });
   const kobo = impact.fieldOps.kobo;
   const { dataCollection: _dc, ...shown } = impact;
@@ -8454,30 +8472,45 @@ app.get("/staff/dashboard", requirePermission("programme.dashboard.view"), async
       },
     },
   };
+  const sections = portalSections(programme);
   let results: ReturnType<typeof buildAdminResults> | { error: string } | null = null;
   let insights: Awaited<ReturnType<typeof insightsFor>> | { error: string } | null = null;
-  try {
-    const mc = await melCalendar();
-    const t = insightTerms(mc, null);
-    if (t) {
-      const mel = !fCounty && !fSchool ? await melDashboard({ type: "programme", id: "", label: "Whole programme" }, t.current.id, "", input) : null;
-      const r = buildAdminResults(input, { current: t.current, previous: t.previous }, mel, undefined, { county: fCounty, school: fSchool });
-      results = r;
-      try {
-        insights = await insightsFor(c, whole, { county: fCounty, school: fSchool }, input, r, mc, t.ended, false);
-      } catch (e) {
-        insights = { error: (e as Error).message };
+  if (sections.includes("results")) {
+    try {
+      const mc = await melCalendar();
+      const t = insightTerms(mc, null);
+      if (t) {
+        const mel = !fCounty && !fSchool ? await melDashboard({ type: "programme", id: "", label: "Whole programme" }, t.current.id, "", input) : null;
+        const r = buildAdminResults(input, { current: t.current, previous: t.previous }, mel, undefined, { county: fCounty, school: fSchool });
+        results = r;
+        try {
+          insights = await insightsFor(c, whole, { county: fCounty, school: fSchool }, input, r, mc, t.ended, false);
+        } catch (e) {
+          insights = { error: (e as Error).message };
+        }
       }
+    } catch (e) {
+      results = { error: (e as Error).message };
     }
-  } catch (e) {
-    results = { error: (e as Error).message };
   }
-  return c.json({
-    viewOnly: true,
-    scope: { global: true, label: fSchool || (fCounty ? `${fCounty} County` : "Whole programme") },
-    filter: { county: fCounty, school: fSchool },
-    impact: view, results, insights,
-  });
+  return c.json({ ...head, scope: { global: true, label }, sections, impact: view, results, insights });
+});
+
+/* The Staff dashboard's Airtable part (airtable.ts, read-only): each
+   programme's headline figures, and for QEP its indicators, for the
+   country picked. Aggregates only, like the rest of the page. */
+app.get("/staff/dashboard/airtable", requirePermission("programme.dashboard.view"), async (c) => {
+  const programme = staffProgramme(c);
+  const country = staffCountry(c);
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false, programme, country, projects: [], indicators: [] });
+  try {
+    const all = await overview(token);
+    const projects = all.projects.filter((p) => programme === "ALL" || p.code === programme)
+      .map((p) => ({ code: p.code, name: p.name, kpis: p.kpis }));
+    const ind = programme === "QEP" ? await indicators(token, "QEP", country) : null;
+    return c.json({ configured: true, programme, country, projects, indicators: ind?.indicators ?? [] });
+  } catch (e) { return airtableFailed(c, e); }
 });
 
 app.get("/mel/coverage", requirePermission("me.view"), async (c) => {

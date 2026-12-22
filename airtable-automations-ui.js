@@ -661,6 +661,37 @@ function indicatorsHtml(d, c) {
   return `<div class="panel at-ind-top">${nav}${none.length ? `<p class="at-note">${esc(`Nothing recorded${c ? ` in ${c}` : ""} yet for ${listed(none.map((i) => `${i.code} ${i.title}`))}.`)}</p>` : ""}</div>${sections}`;
 }
 
+/* ---- the Staff dashboard's Airtable part (GET /staff/dashboard/airtable; staff-ui.js) ----
+   View only: the same figures, breakdowns and indicator charts as above, as plain tiles
+   (nothing opens a table), for the programme and country picked there. */
+function staticTile(k, c, split, label) {
+  const v = valueIn(split, k, c);
+  const sub = !k.hasCountry ? `${k.table.name} · every country (no country field)`
+    : c ? k.table.name : `Kenya ${n(split.Kenya)} · Nepal ${n(split.Nepal)}`;
+  return `<div class="stat-tile at-kpi"><div class="s-label"><span class="s-title">${esc(label)}</span></div>
+    <div class="s-num">${esc(n(v))}</div><div class="s-sub">${esc(sub)}</div>${!c && k.hasCountry ? miniSplit(split.Kenya, split.Nepal) : ""}</div>`;
+}
+export function staffAirtableHtml(d) {
+  if (!d.configured) {
+    return `<div class="panel">${emptyState("Airtable isn't connected yet.", "An administrator adds the AIRTABLE_TOKEN secret once; M&E's Airtable page says how.")}</div>`;
+  }
+  const c = d.country || "";
+  const where = c || "Kenya and Nepal";
+  const ps = (d.projects || []).filter((p) => p.kpis?.length);
+  const cards = ps.map((p) => {
+    const tiles = p.kpis.flatMap((k) => [staticTile(k, c, k.records, k.label),
+      k.sum ? staticTile(k, c, k.sum, k.sum.label) : "", k.distinct ? staticTile(k, c, k.distinct, k.distinct.label) : ""]).join("");
+    const by = p.kpis.find((k) => k.by);
+    return `<section class="panel at-proj-card" aria-label="${esc(p.name)}"${hue(p.code)}>
+      <div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2></div>
+      <p class="chart-meta">${esc(`Airtable · ${where}`)}</p>
+      <div class="stat-row at-kpis">${tiles}</div>${by ? breakdown(by, c) : ""}</section>`;
+  }).join("");
+  const inds = (d.indicators || []).length ? `<div class="sd-ind"${hue("QEP")}>${indicatorsHtml(d, c)}</div>` : "";
+  return `<div class="at-viz">${cards ? `<div class="at-proj-grid">${cards}</div>`
+    : `<div class="panel">${emptyState(`No Airtable figures for this programme in ${where} yet.`)}</div>`}${inds}</div>`;
+}
+
 /* ---- the page ---- */
 
 const SETUP = `<div class="panel at-setup"><div class="panel-head"><h2>Connect Airtable to see every table</h2></div>

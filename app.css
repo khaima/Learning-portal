@@ -3167,3 +3167,11 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 .at-rare{ margin-top:var(--gap); }
 .at-rare > summary{ cursor:pointer; padding:.5rem 0; font-size:var(--text-sm); font-weight:600; color:var(--ink-soft); }
 .at-rare > .body-grid{ margin-top:.5rem; }
+
+/* The Staff dashboard (staff-ui.js): its programme and country picks, and a heading over each source. */
+.sd-top{ margin:0 0 .4rem; }
+.sd-picks{ display:flex; flex-wrap:wrap; gap:.6rem 1rem; margin:0 0 .7rem; }
+.sd-pick{ display:flex; flex-direction:column; gap:.25rem; font-size:var(--text-sm); color:var(--ink-soft); }
+.sd-pick select{ min-width:14rem; }
+.sd-h{ margin:1.2rem 0 .6rem; font-size:var(--text-sm); font-weight:700; letter-spacing:.06em; text-transform:uppercase; color:var(--ink-soft); }
+.sd-air .at-proj-grid{ margin-bottom:1rem; }

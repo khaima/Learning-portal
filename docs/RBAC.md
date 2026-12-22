@@ -726,7 +726,7 @@ Tests: the role × route matrix in `authz_test.ts` (named groups `ORG_ADMINS`,
 separation-of-duties test in `scope_test.ts`, and the per-role menu test in
 `navigation_test.ts` — 513 API tests in all.
 
-## 18. The programme dashboard for all HPF staff (22 December 2026)
+## 18. The Staff dashboard for all HPF staff (22 December 2026)
 
 - New permission `programme.dashboard.view`: Super Admin, Admin, Education
   Team, M&E and Field Officers. Not teachers, school heads or learners.
@@ -735,5 +735,10 @@ separation-of-duties test in `scope_test.ts`, and the per-role menu test in
   narrowed only by the county or school picked. Totals and charts only: no
   names or individual records, no Kobo sync details, no data-quality lists,
   and nothing on the page changes data.
-- Menu: "Programme dashboard", beside each workspace's own overview (and on
+- Menu: "Staff dashboard", beside each workspace's own overview (and on
   the Field Officer's Dashboard).
+- Renamed **Staff dashboard** (22 December 2026), with a Programme pick
+  (All, QEP, INF, MEP, SDP; `supabase/functions/api/programmes.ts` places
+  each portal and Kobo activity) and a Country pick (Kenya first, Nepal,
+  both). `GET /staff/dashboard/airtable` adds each programme's Airtable
+  headline figures and, for QEP, its indicators: aggregates only.

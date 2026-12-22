@@ -40,6 +40,25 @@ Deno.test("the hub: only M&E and the Super Admin; within the caller's area, narr
   assertEquals((await call("GET", "/me/hub?county=Narok", "tok_me")).json.impact.executive.schools, 0, "not another county's");
 });
 
+Deno.test("the Staff dashboard: a programme's own field visits and Kobo surveys; Nepal has only Airtable's", async () => {
+  const db = twoCounties();
+  const all = (await call("GET", "/staff/dashboard", "tok_me")).json;
+  assertEquals([all.programme, all.country, all.sections.includes("results")], ["ALL", "Kenya", true]);
+  const inf = (await call("GET", "/staff/dashboard?programme=inf", "tok_me")).json;
+  assertEquals([inf.programme, inf.sections], ["INF", ["field", "kobo"]]);
+  assertEquals(inf.results, null, "the learning results are QEP's");
+  const types = (v: Row) => (v.impact.fieldOps.visits.byType as Row[]).filter((t) => t.visits).map((t) => t.label);
+  for (const t of types(inf)) assertEquals(t, "Infrastructure");
+  for (const t of types((await call("GET", "/staff/dashboard?programme=QEP", "tok_me")).json)) assert(!["Infrastructure", "MEP"].includes(t), t);
+  const nepal = (await call("GET", "/staff/dashboard?country=Nepal", "tok_me")).json;
+  assertEquals([nepal.country, nepal.sections, nepal.impact], ["Nepal", [], null]);
+  assertEquals((await call("GET", "/staff/dashboard?programme=nonsense", "tok_me")).json.programme, "ALL");
+  void db;
+  // Without the Airtable token: said, not an error.
+  const at = await call("GET", "/staff/dashboard/airtable?programme=QEP", "tok_field_officer");
+  assertEquals([at.status, at.json.configured], [200, false]);
+});
+
 Deno.test("the programme dashboard: every HPF staff role, the whole programme, totals only", async () => {
   const db = twoCounties();
   for (const tok of ["tok_school_leader", "tok_teacher", "hpl_learnertoken"]) {
