@@ -54,9 +54,9 @@ these are exact.
 
 | Role | Workspace | Entries | Groups | Menu |
 |---|---|---|---|---|
-| Super Admin | Platform Administration | **39** | 9 | Dashboard: Platform overview · Administration overview · M&E overview — System management: Users & roles · Schools & counties · Academic calendar · Classes & structure · Subjects — People & learning: Learners · Teachers · School profiles · Assignments & assessments · Results · Content library · Training register — Programme performance: Executive overview · Reach · Learning · Teacher development · Field operations · Digital resources — M&E and data: Results framework · Indicator results · M&E reports · Data quality · Survey results · Field visits — Integrations: KoboToolbox · Forms · Notifications log · Stuck devices · Sync center — Security: Permissions · Audit log · Security events · Account activity — Reports: System reports — Account: My profile · Notifications |
+| Super Admin | Platform Administration | **39** | 9 | Dashboard: Platform overview · Administration overview · M&E overview — System management: Users & roles · Schools & counties · Academic calendar · Classes & structure · Subjects — People & learning: Learners · Teachers · School profiles · Assignments & assessments · Results · Content library · Training register — Programme performance: Executive overview · Reach · Learning · Teacher development · Field operations · Learner resources — M&E and data: Results framework · Indicator results · M&E reports · Data quality · Survey results · Field visits — Integrations: KoboToolbox · Forms · Notifications log · Stuck devices · Sync center — Security: Permissions · Audit log · Security events · Account activity — Reports: System reports — Account: My profile · Notifications |
 | Admin | Programme Administration | **24** | 7 | Dashboard: Administration overview — Organisation: Schools & counties · School profiles · Academic calendar · Classes — People: Staff accounts · Teachers · School heads · Learners · User approvals — Learning operations: Assignments & assessments · Results · Learning resources — Programme operations: Forms · Field visits · Kobo surveys · Survey results · Stuck devices · Sync center — Data: Data quality · Reports & exports — Account: My profile · Notifications · Notifications log |
-| M&E | Monitoring & Evaluation | **26** | 8 | Dashboard: M&E overview — Programme performance: Executive overview · Reach · Learning outcomes · Teacher development · Digital resource usage · Field operations — Results framework: Programmes & indicators · Indicator results — Data quality: Data Quality Center · Kobo data quality — Evidence: Survey results · Field visits · Form responses — Programme data: Learners · Teachers · Classes · School profiles · Assignments & assessments · Results · Training register · Content usage — Reporting: M&E reports · Reports & exports — Account: My profile · Notifications |
+| M&E | Monitoring & Evaluation | **26** | 8 | Dashboard: M&E overview — Programme performance: Executive overview · Reach · Learning outcomes · Teacher development · Learner resource usage · Field operations — Results framework: Programmes & indicators · Indicator results — Data quality: Data Quality Center · Kobo data quality — Evidence: Survey results · Field visits · Form responses — Programme data: Learners · Teachers · Classes · School profiles · Assignments & assessments · Results · Training register · Content usage — Reporting: M&E reports · Reports & exports — Account: My profile · Notifications |
 | Education Team | Learning & Education | **18** | 7 | Dashboard: Learning overview — Learning: Learners · Teachers · Classes · Assignments & assessments · Results — Content & curriculum: Content library · Content usage · Subjects — Teacher development: Teacher development · Training register — Field support: School support · Field visits · Education forms · Stuck devices — Reports: Learning reports — Account: My profile · Notifications |
 | Field Officer | Field Operations | **11** | 6 | Dashboard: My dashboard — My work: My schools · My visits · Visit forms · Kobo surveys — Schools: School profiles — Learning support: Teachers — Reports: My activity — Account: My profile · Notifications · Sync center |
 | School Head | School Management | 9 | 5 | Dashboard: School overview — My school: School profile · Teachers · Learners & classes — Learning: Assignments & results · Learning resources — Reports: School reports — Account: My profile · Notifications |
@@ -116,7 +116,7 @@ rendered every page without errors.
 | export center (`reports`, field `activity`, leader `reports`) | System reports / Reports & exports / Learning reports / School reports / **My activity** |
 | `learning` (console) | Learning / Learning outcomes / Learning overview |
 | `content` | Content library / **Learning resources** / **Content usage** |
-| `digital-resources` | Digital resources / Digital resource usage / **Content usage** |
+| `digital-resources` | Learner resources / Learner resource usage / **Content usage** |
 | `school-profiles` | School profiles / School support |
 | `forms` | Forms / Education forms / Form responses (and the field officer's "Visit forms") |
 | `audit` | Audit log / Security events |
@@ -181,7 +181,7 @@ C = make it a filtered view of the same module · D = keep, genuinely different.
 | **Surveys & forms** | To fill (Kobo surveys + portal forms) · Build (forms) · Responses & survey results |
 | **Learning** (Education) | Assessments · Results · Activities (training register, teacher development) |
 | **Content & resources** | Library (manage or read) · Usage · Subjects |
-| **Reports** | Exports (every role, filtered by the API) · Dashboards (Executive, Reach, Learning, Teacher development, Field operations, Digital resources) · M&E reports |
+| **Reports** | Exports (every role, filtered by the API) · Dashboards (Executive, Reach, Learning, Teacher development, Field operations, Learner resources) · M&E reports |
 | **M&E** | Results framework · Indicator results · M&E overview |
 | **Data quality** | Issues · checks · history · Kobo review queue and school-name matches |
 | **Users** | Staff accounts · Approvals · Permissions & grants · Account activity · Notifications sent |
@@ -635,7 +635,7 @@ once it's open — never twice.
 | Platform Administration | Overview · Users & roles (Accounts, Permissions, Notifications sent) · Organisation setup (Counties & schools, Academic calendar, Classes, Subjects) · Data & integrations (KoboToolbox, Forms, Data quality, Device sync) · Dashboards & reports (Executive overview, Survey results, M&E reports, Exports) · Audit & security (Audit log, Account activity) |
 | Programme Administration | Dashboard · Schools (All schools, All teachers, Find a learner, Field visits, Counties & schools, Academic calendar) · Teaching & learning (Assignments & assessments, Results, Content library) · Surveys & forms (Forms, Kobo surveys, Survey results) · Data quality (Data issues, Device sync) · Reports · Users (Accounts, Notifications sent) |
 | Monitoring & Evaluation | M&E overview · Results framework (Programmes & indicators, Indicator results) · Dashboards & reports (Executive overview, M&E reports, Exports) · Data quality · Surveys & forms (Survey results, Kobo review, Form responses) · Schools (All schools, All teachers, Find a learner, Field visits) · Teaching & learning (Assignments & assessments, Results, Training register, Content library) |
-| Learning & Education | Dashboard · Schools (All schools, All teachers, Find a learner, Field visits, Device sync) · Teaching & learning (Assignments & assessments, Results, Training register) · Content library (Library, Subjects) · Forms · Dashboards & reports (Teacher development, Digital resources, Exports) |
+| Learning & Education | Dashboard · Schools (All schools, All teachers, Find a learner, Field visits, Device sync) · Teaching & learning (Assignments & assessments, Results, Training register) · Content library (Library, Subjects) · Forms · Dashboards & reports (Teacher development, Learner resources, Exports) |
 | Field Operations | Dashboard · My schools (Schools, Teachers) · My visits · Surveys & forms (Kobo surveys, Forms) · Reports |
 | School Management | Dashboard · My school (Teachers, Learners & classes, Assignments & results, Visits) · Learning resources · Reports |
 | Teaching & Learning | Dashboard · My classes (Classes, Class roster) · Assessments · Results · Library · Reports |
@@ -656,7 +656,7 @@ menu only while it's open.
 | Admin: Forms, Kobo surveys, Survey results | Field operations | Surveys & forms | Forms reach teachers and heads too; the same area as M&E's and the field officer's |
 | Admin: Field visits | Field operations | Schools | A visit is to a school; each school's page has its visits |
 | Admin: Device sync | Field operations | Data quality | Both answer "is all the data in, and right?" |
-| Education: Teacher development, Digital resources (dashboards) | Activities; Content & resources | Dashboards & reports | Dashboards together, as in the other workspaces |
+| Education: Teacher development, Learner resources (dashboards) | Activities; Content & resources | Dashboards & reports | Dashboards together, as in the other workspaces |
 | Education: Forms | Activities | its own row | "Activities" said nothing about what was in it |
 
 ### Renamed
@@ -676,7 +676,7 @@ menu only while it's open.
 | Classes & structure | Classes |
 | Learning outcomes | Learning |
 | Executive | Executive overview |
-| Usage dashboard | Digital resources |
+| Usage dashboard | Learner resources |
 | Schools (the list), School profiles | All schools |
 | My classes › My classes | My classes › Classes |
 | Learning resources › Learning resources | Learning resources › Library |
@@ -785,7 +785,7 @@ The dashboards lead to their detail, and the filters go along.
   | Administration overview · Field visits this term | Field visits, this term |
   | Learning · Assignments by subject | Assignments, that subject |
   | Learning · Completion by grade, Subject performance | Results, by grade / by subject |
-  | Digital resources · Most-used content, Resources by subject | Content library, searched for it |
+  | Learner resources · Most-used content, Resources by subject | Content library, searched for it |
   | Reach · Learners (key figure), with a school picked | Find a learner, that school's learners listed |
   | High-severity data issues (Administration, Platform) | Data quality, high-severity issues |
 
@@ -991,7 +991,7 @@ is still there:
 
 **Menus**
 - The five area dashboards (Reach, Learning, Teacher development, Field
-  operations, Digital resources) are cards on the Executive overview, so
+  operations, Learner resources) are cards on the Executive overview, so
   they open from there, not as five more rows: Super Admin and M&E list
   18 pages instead of 23. Old links and drill-downs still open them, and
   the sidebar shows the one you're on while you're there.
@@ -1118,7 +1118,7 @@ One more tab in an area each role already has — no new menu rows:
   Schools (School profiles · Teachers · Learners · Field visits · Counties &
   schools · Calendar) · Teaching & learning (Assignments · Results ·
   Training) · Content library (Library · Usage · Subjects) · Forms ·
-  Dashboards & reports (Learning · Teacher development · Digital resources ·
+  Dashboards & reports (Learning · Teacher development · Learner resources ·
   Reports). The old Learning & Education workspace is gone.
 - **Data quality** and **Device sync** appear in the Super Admin's
   *Data & integrations* only (no longer in M&E or the Programme Admin's

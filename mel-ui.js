@@ -24,7 +24,7 @@ export { fmtValue, ragPill };
 /** Impact dashboards an indicator can also appear on. */
 const DASHBOARD_THEMES = {
   reach: "Reach", learning: "Learning", teacher_development: "Teacher development",
-  field_operations: "Field operations", digital_resources: "Digital resources",
+  field_operations: "Field operations", digital_resources: "Learner resources",
 };
 const SOURCE_LABEL = { verified: "Verified", recorded: "Recorded", live: "Live", none: "—", rejected: "Rejected" };
 const fmtDay = (iso) => (iso ? new Date(iso).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : "—");

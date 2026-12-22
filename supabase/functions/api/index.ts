@@ -5869,7 +5869,7 @@ app.get("/intelligence", requirePermission("intelligence.view"), async (c) => {
 
 // ---- impact dashboards ----
 // Executive overview, reach, learning, teacher development, field
-// operations and digital resources in one read, computed by impact.ts (on
+// operations and learner resources in one read, computed by impact.ts (on
 // top of buildIntelligence). Same filters as /intelligence. M&E indicators
 // tagged for a dashboard come from /mel/dashboard?theme=.
 async function loadImpactInput() {
@@ -5884,7 +5884,7 @@ async function loadImpactInput() {
 }
 
 /* The programme dashboards (intelligence.view), or only their learning side
-   — learning, teacher development, digital resources — for the Education
+   — learning, teacher development, learner resources — for the Education
    Team (learning.dashboard.view). Always within the caller's area. */
 app.get("/impact", requirePermission("intelligence.view", "learning.dashboard.view"), async (c) => {
   const q = (k: string) => String(c.req.query(k) ?? "").trim() || null;

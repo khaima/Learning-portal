@@ -362,7 +362,7 @@ FULL · CREATE · EDIT · VIEW · OWN · SCOPED (within their data scope) · NON
 | Kobo review (accept / exclude, school matches) | FULL | NONE | EDIT (scoped) | NONE | NONE | NONE | NONE |
 | Survey results | VIEW | NONE | VIEW (scoped) | NONE | NONE | NONE | NONE |
 | Programme performance (executive, reach, field operations) | VIEW | NONE | VIEW (scoped) | NONE | NONE | NONE | NONE |
-| Learning dashboards (learning, teacher development, digital resources) | VIEW | VIEW (scoped) | VIEW (scoped) | NONE | OWN (school overview) | OWN | OWN |
+| Learning dashboards (learning, teacher development, learner resources) | VIEW | VIEW (scoped) | VIEW (scoped) | NONE | OWN (school overview) | OWN | OWN |
 | Results framework (programmes, outcomes, indicators, targets) | FULL | NONE | FULL | NONE | NONE | NONE | NONE |
 | Indicator results (record, verify, evidence) | FULL | NONE | FULL (scoped; never verify own) | NONE | NONE | NONE | NONE |
 | M&E reports | FULL | NONE | FULL (scoped) | NONE | NONE | NONE | NONE |
@@ -405,7 +405,7 @@ else.
 | Role (lands on) | Menu |
 |---|---|
 | **Super Admin** — Platform overview | Overview · Users & roles (Accounts, Permissions, Field officers, Notifications sent) · Organisation setup · Data & integrations (Kobo, Forms, Data quality, Device sync) · Dashboards & reports · Audit & security — plus *Switch workspace* (Programme Administration, M&E) |
-| **Programme Admin (Education Team)** — Administration overview | Dashboard (Overview, Teaching progress, In detail) · Schools (School profiles, Teachers, Learners, Field visits, Counties & schools, Calendar) · Teaching & learning (Assignments, Results, Training) · Content library (Library, Usage, Subjects) · Forms · Dashboards & reports (Learning, Teacher development, Digital resources, Reports) |
+| **Programme Admin (Education Team)** — Administration overview | Dashboard (Overview, Teaching progress, In detail) · Schools (School profiles, Teachers, Learners, Field visits, Counties & schools, Calendar) · Teaching & learning (Assignments, Results, Training) · Content library (Library, Usage, Subjects) · Forms · Dashboards & reports (Learning, Teacher development, Learner resources, Reports) |
 | **M&E** — M&E overview | M&E overview (and Data completeness) · Results framework · Dashboards & reports · Surveys & forms (Survey results, Kobo review, Forms) · Schools · Teaching & learning |
 | **Field Officer** — My dashboard | My work: My schools, My visits, Visit forms, Kobo surveys · Schools: School profiles · Learning support: Teachers · Reports: My activity · Account (with Sync center) |
 | **School Head** — School overview | My school: School profile, Teachers, Learners & classes · Learning: Assignments & results, Learning resources · Reports: School reports · Account |

@@ -100,7 +100,7 @@ work per cell) · subjects and schools tables · work set by subject.
 *Kobo learner assessments are not in these figures (see limitations).*
 
 ### Teacher development (`#teacher-development`)
-Teachers · trained (no data without a register) · using digital resources
+Teachers · trained (no data without a register) · using learner resources
 (opened a Digital Library or Teacher Resources item in the period) · active
 teachers (set or marked work, opened a resource or answered a form) · teacher
 support visits (`visit_type = 'Teacher support'`) · trained by county · sessions
@@ -116,7 +116,7 @@ naming no portal school said) · visits by month · schools not visited · visit
 purposes · visits by place × month · survey records by month and county · forms
 answered of those sent. Source line: when Kobo last synced, or that it failed.
 
-### Digital resources (`#digital-resources`) and Content usage (`#content-usage`)
+### Learner resources (`#digital-resources`) and Content usage (`#content-usage`)
 Resources published (`library_items.published`) · opens · usage time (recorded
 durations) · active readers (learners / staff) · most used · library holdings by
 shelf, subject, type. Content usage (library_usage.ts) adds periods, roles,
@@ -129,7 +129,7 @@ opened a library resource, this term ÷ on roll) · teachers trained (this term;
 no data without a register) · teachers teaching digitally (published an
 assignment this term ÷ active teachers) · schools supported (visited this term ÷
 schools) · average mark on marked classwork (this term; "too few" under 30
-pieces) · teachers using digital resources (In detail). Each against the same
+pieces) · teachers using learner resources (In detail). Each against the same
 point of the term before, and an approved target only where M&E set one for the
 same portal measure. Pictures: learners by county (or school), marks spread,
 average mark by school (10+ marked), progress against approved targets.

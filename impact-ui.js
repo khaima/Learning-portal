@@ -5,7 +5,7 @@
    GET /mel/dashboard for the M&E indicators):
 
      Executive overview · Reach · Learning · Teacher development ·
-     Field operations · Digital resources · M&E
+     Field operations · Learner resources · M&E
 
    Every number is computed server-side (supabase/functions/api/impact.ts);
    this file only lays it out. Two measures are never merged: COMPLETION
@@ -45,7 +45,7 @@ const AUDIENCE = { teacher: "Teachers", school_leader: "School heads", field_off
 const audience = (a) => AUDIENCE[a] || a;
 export const THEMES = {
   reach: "Reach", learning: "Learning", teacher_development: "Teacher development",
-  field_operations: "Field operations", digital_resources: "Digital resources",
+  field_operations: "Field operations", digital_resources: "Learner resources",
 };
 
 /* ------------------------------------------------------------ building blocks */
@@ -364,7 +364,7 @@ export function executiveHtml(d, opts = {}) {
       area("teacher-development", "Teacher development", [
         [num(T.training.sessions), T.training.sessions === 1 ? "training session" : "training sessions"],
         T.training.recorded === false ? ["—", "teachers trained: no sessions in the register yet"] : [`${num(T.training.teachersTrained)}/${num(T.total)}`, "teachers trained"],
-        [num(T.digital.teachersUsingLibrary), "teachers using digital resources"],
+        [num(T.digital.teachersUsingLibrary), "teachers using learner resources"],
       ]),
       area("field-operations", "Field operations", [
         [num(F.visits.visits), `field ${F.visits.visits === 1 ? "visit" : "visits"} · ${F.visits.officersReporting}/${F.visits.officers} officers reporting`],
@@ -373,7 +373,7 @@ export function executiveHtml(d, opts = {}) {
         [num(F.kobo.counted), `Kobo ${F.kobo.counted === 1 ? "submission" : "submissions"} counted · ${num(F.kobo.totalSubmissions)} received${
           d.freshness?.koboLastSynced ? ` · synced ${esc(when(d.freshness.koboLastSynced))}` : ""}${d.freshness?.koboSyncFailing?.length ? " · last sync failed" : ""}`],
       ]),
-      area("digital-resources", "Digital resources", [
+      area("digital-resources", "Learner resources", [
         [num(S.items.total), "resources published"],
         [num(S.opens), `${S.opens === 1 ? "opening" : "openings"} · ${plural(S.activeUsers.total, "reader")}`],
         [hrs(E.libraryHours), "of library use"],
@@ -448,7 +448,7 @@ export function educationHtml(d, opts = {}) {
             num(s.learners), s.assigned ? rate(s.completionRate) : "No work set", s.marked ? pct(s.averagePercent) : "—", num(s.opens)]), { name: "school-progress" }),
         { wide: true })}
     </div>
-    <p class="ao-more edu-more">${[go("teacher-development", "Teacher development"), go("digital-resources", "Digital resources"), go("learning", "Learning results")].filter(Boolean).join(" ")}</p>
+    <p class="ao-more edu-more">${[go("teacher-development", "Teacher development"), go("digital-resources", "Learner resources"), go("learning", "Learning results")].filter(Boolean).join(" ")}</p>
     ${source("the training register, assignments and marks, and library opens recorded in the portal. Kobo learner assessments are not included yet.")}`;
 }
 
@@ -633,7 +633,7 @@ export function teachersHtml(d, opts = {}) {
         sub: T.byType.filter((t) => t.label !== "Not specified").map((t) => `${t.value} ${esc(t.label)}`).join(" · ") || "active · type not recorded" })}
       ${kpiCard({ label: "Trained", icon: "star", value: Tr.recorded === false ? "—" : num(Tr.teachersTrained), href: linkTo(opts, "training"),
         sub: Tr.recorded === false ? "No sessions in the training register yet" : `${pct(Tr.share)} of teachers · ${plural(Tr.sessions, "session")}` })}
-      ${kpiCard({ label: "Using digital resources", icon: "book", value: num(D.teachersUsingLibrary),
+      ${kpiCard({ label: "Using learner resources", icon: "book", value: num(D.teachersUsingLibrary),
         sub: `${pct(D.share)} of teachers · ${hrs(D.hours)} · ${plural(D.teacherResourceOpens, "Teacher Resource")} opened` })}
       ${kpiCard({ label: "Active teachers", icon: "activity", value: num(T.activity.activeInWindow),
         sub: `${esc(T.activity.window)} · ${num(P.settingWork.count)} set work (${pct(P.settingWork.rate)})` })}
@@ -653,7 +653,7 @@ export function teachersHtml(d, opts = {}) {
         { label: "Active in any way", value: P.active.rate ?? 0, note: `${num(P.active.count)} teachers` },
         { label: "Set work", value: P.settingWork.rate ?? 0, note: `${num(P.settingWork.count)} teachers` },
         { label: "Marked work", value: P.marking.rate ?? 0, note: `${num(P.marking.count)} teachers` },
-        { label: "Used digital resources", value: P.usingLibrary.rate ?? 0, note: `${num(P.usingLibrary.count)} teachers` },
+        { label: "Used learner resources", value: P.usingLibrary.rate ?? 0, note: `${num(P.usingLibrary.count)} teachers` },
         { label: "Answered forms", value: P.answeringForms.rate ?? 0, note: `${num(P.answeringForms.count)} teachers` },
       ], { unit: "%", noun: "of teachers" }))}
       ${card("Share of teachers active, by county", `% of teachers who did anything on the portal ${esc(T.activity.window)}`,
@@ -725,7 +725,7 @@ export function fieldOpsHtml(d, opts = {}) {
     ${melLast("field_operations")}`;
 }
 
-/* ------------------------------------------------------------ 6. digital resources */
+/* ------------------------------------------------------------ 6. learner resources */
 
 export function resourcesHtml(d, opts = {}) {
   forScope(d, opts);

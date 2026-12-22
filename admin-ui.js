@@ -539,7 +539,7 @@ const some = (names, max = 4) => names.slice(0, max).join(", ") + (names.length 
 const STATUS_WORD = { met: "met", close: "close to target", not_met: "below target", no_data: "no data yet" };
 const COUNT_UNIT = { learners: "learners", teachers_trained: "teachers" };
 const kpiValue = (v, unit) => (v == null ? "No data" : unit === "percent" ? `${Math.round(v * 10) / 10}%` : count(v));
-/** The six results the overview leads with; the seventh (teachers using digital resources) is in detail. */
+/** The six results the overview leads with; the seventh (teachers using learner resources) is in detail. */
 const HEADLINE = ["learners", "participation", "teachers_trained", "teachers_digital", "schools_supported", "assessment"];
 export const RESULT_ICON = { learners: "cap", participation: "activity", teachers_trained: "star", teachers_digital: "assignment", schools_supported: "pin", assessment: "results", teacher_resources: "book" };
 /* The results that can move from one term to the next, as shares: not the roll (today's count), not

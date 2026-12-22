@@ -975,7 +975,7 @@ export async function dqScan({ auto = false } = {}) {
 }
 
 /** The impact dashboards — executive overview, reach, learning, teacher
-    development, field operations and digital resources — under the same
+    development, field operations and learner resources — under the same
     filters as getStats. */
 export async function getImpact({ county, school, from, to } = {}) {
   return apiGet(`/impact${qs({ county, school, from, to })}`);

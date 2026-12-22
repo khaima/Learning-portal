@@ -115,7 +115,7 @@ once, and clicking a school name narrows everything to that school.
   workshops, cluster meetings, coaching, online courses — and who
   attended), share of teachers trained (by county), **ICT integration**
   through M&E indicators shown here (e.g. *% of teachers integrating ICT*
-  from validated observation forms), teachers' own **digital resource use**,
+  from validated observation forms), teachers' own **learner resource use**,
   and **teacher activity** (set work, marked, used the library, answered
   forms; active by county). Training sessions are archived, never deleted;
   taking a teacher off the list keeps them on record as not attended; every
@@ -124,7 +124,7 @@ once, and clicking a school name narrows everything to that school.
   MEP, Teacher support), month, county and term; schools not visited yet;
   **completed forms** (visit forms filled, response rates); **Kobo
   submissions** by survey, month and county, and the checks they fail.
-- **Digital resources** — **resources** (by shelf, subject, type),
+- **Learner resources** — **resources** (by shelf, subject, type),
   **opens**, **usage time**, **active users** (learners and staff), learner
   reach, use by month and term, and the **most-used content**.
 - **M&E** — every indicator in the active programmes: **target against
@@ -1156,7 +1156,7 @@ the one-time mail setup in [`docs/AUTH.md`](docs/AUTH.md).) Before pushing,
 | `mel-format.js` | How indicator values and red/amber/green status read — shared by M&E and the impact dashboards |
 | `dq-ui.js` | The Data Quality Center: score, checks, issues, history, corrections |
 | `kobo-ui.js` | The Kobo data pipeline panel (checks, mapping, school aliases, review queue) and the live-push setup |
-| `impact-ui.js` | The impact dashboards: executive overview, reach, learning, teacher development, field operations, digital resources, M&E |
+| `impact-ui.js` | The impact dashboards: executive overview, reach, learning, teacher development, field operations, learner resources, M&E |
 | `training-ui.js` | The training register: record a session, mark who attended, archive |
 | `assignments-ui.js` | Assignment builder, marking, results table, and the learner's assignment screen |
 | `question-types.js` | Every kind of question: how it's built, answered, read, keyed and marked (CBE formats, rubrics) |

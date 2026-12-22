@@ -78,7 +78,7 @@ const PAGES = {
   learning: { label: "Learning", icon: "results", needs: ["intelligence.view", "learning.dashboard.view"], filters: true, purpose: "How learners are doing: work handed in, marks and progress." },
   "teacher-development": { label: "Teacher development", icon: "teacher", needs: ["intelligence.view", "learning.dashboard.view"], filters: true, purpose: "Teachers' training, resource use and support." },
   "field-operations": { label: "Field operations", icon: "pin", needs: ["intelligence.view"], filters: true, purpose: "Field visits, visit forms and Kobo submissions." },
-  "digital-resources": { label: "Digital resources", icon: "book", needs: ["intelligence.view", "learning.dashboard.view"], filters: true, purpose: "How the library is used." },
+  "digital-resources": { label: "Learner resources", icon: "book", needs: ["intelligence.view", "learning.dashboard.view"], filters: true, purpose: "How the library is used." },
   "mel-framework": { label: "Results framework", icon: "layers", needs: ["me.view"], purpose: "Each programme's outcomes, indicators and targets." },
   "mel-results": { label: "Indicator results", icon: "target", needs: ["me.view"], filters: ["county", "school"], purpose: "Each indicator's target and actual. Record actuals here." },
   "mel-reports": { label: "M&E reports", icon: "log", needs: ["me.view"], filters: ["county", "school"], purpose: "Reports that keep a period's results." },

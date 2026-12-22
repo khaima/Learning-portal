@@ -257,14 +257,14 @@ Deno.test("reach: learners by county and grade; narrowed, by school", () => {
   assertEquals([narok.rowsAre, narok.rows.map((r) => [r.label, r.total])], ["school", [["Aitong", 7], ["Olpusimoru", 0]]]);
 });
 
-Deno.test("digital resources: when resources are opened, by day and time (library sessions only)", () => {
+Deno.test("learner resources: when resources are opened, by day and time (library sessions only)", () => {
   const w = buildImpact(world(), {}, NOW).resources.when;
   assertEquals(w.total, 4);
   assertEquals([w.days.length, w.blocks.length, w.timezone], [7, 8, "EAT"]);
   assert(w.cells[3][1] >= 1, "Thursday 3 Sept, 03:00 in Nairobi");
 });
 
-Deno.test("digital resources: published items, opens, hours, readers, most used", () => {
+Deno.test("learner resources: published items, opens, hours, readers, most used", () => {
   const r = buildImpact(world(), {}, NOW).resources;
   assertEquals(r.items.total, 3, "the draft isn't a resource yet");
   assertEquals(r.items.byDestination, [{ label: "Digital Library", value: 2 }, { label: "Teacher Resources", value: 1 }]);

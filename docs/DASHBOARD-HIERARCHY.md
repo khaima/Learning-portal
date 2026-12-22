@@ -78,8 +78,8 @@ Rules that follow from this:
 | Three pictures (19 October; 27 October 2026) | Secondary | Under Needs attention: field visits by place × month (heatmap), learners' average marks (histogram, by band), work handed in by term (line). "When the portal is used" (day × time of day) moved to the Platform overview: it describes the system, not the programme. See docs/CHARTS.md. |
 | Active participants | Secondary | A line in the Reach card (was a tile): learners and school and field staff active in the period; HPF staff aren't counted. |
 | Field visits, Kobo submissions | Secondary | Lines in the Field operations card (were tiles; field visits was also already in the card). |
-| Library use | Secondary | A line in the Digital resources card (was a tile). |
-| Six programme areas (Reach, Learning, Teacher development, Field operations, Digital resources, M&E) | Secondary | Under a "Programme areas" heading, three to a row. |
+| Library use | Secondary | A line in the Learner resources card (was a tile). |
+| Six programme areas (Reach, Learning, Teacher development, Field operations, Learner resources, M&E) | Secondary | Under a "Programme areas" heading, three to a row. |
 | Each area's charts and tables | Detail | The area's own dashboard, from its card. |
 
 ## Programme dashboards
@@ -131,13 +131,13 @@ tile. The source line says Kobo learner assessments aren't included yet.
 
 | Component | Level |
 | --- | --- |
-| Teachers, Trained, Using digital resources, Active teachers, Setting work, Teacher support visits | Primary |
+| Teachers, Trained, Using learner resources, Active teachers, Setting work, Teacher support visits | Primary |
 | M&E indicators — Teacher development | Primary (when there are any) |
 | Training by county, Sessions by kind, Teacher activity, Active by county | Secondary |
 | Training register | Secondary (its own panel below, unchanged) |
 
-Removed as a duplicate of a tile: the "Digital resource use" summary
-card. "Teacher Resources opened" is now on the "Using digital resources"
+Removed as a duplicate of a tile: the "Learner resource use" summary
+card. "Teacher Resources opened" is now on the "Using learner resources"
 tile.
 
 ### Field operations (`#field-operations`)
@@ -155,12 +155,12 @@ by-month and by-county charts count exactly those, so they add up to the
 figure. Duplicates, records waiting for review and rejections are pipeline
 health: they're on the Kobo surveys page, linked from the source line.
 
-### Digital resources (`#digital-resources`)
+### Learner resources (`#digital-resources`)
 
 | Component | Level |
 | --- | --- |
 | Resources, Opens, Usage time, Active users | Primary |
-| M&E indicators — Digital resources | Primary (when there are any) |
+| M&E indicators — Learner resources | Primary (when there are any) |
 | Which resources are used most, Usage in detail (a link to Content usage) | Secondary |
 | What the library holds: by shelf, by subject, by type (bars with shares) | Detail |
 
@@ -228,7 +228,7 @@ both narrowed by the county and school chosen above (28 October 2026):
 | "In detail →" and the source line | — | At the foot. |
 
 **In detail** — everything the overview summarises, for whoever asks:
-all seven results in full (with "Teachers using digital resources"),
+all seven results in full (with "Teachers using learner resources"),
 every finding (grouped by what it's about: reach, taking part, resource
 use, skills, learning outcomes, implementation, reporting),
 School by school (search, pages, CSV with `reports.export`), how the

@@ -10,7 +10,7 @@ rules), `insights-ui.js` (which few are shown, and how). Added 28 October 2026.
 | Page | Read from | What's shown |
 | --- | --- | --- |
 | Executive overview | `GET /impact/insights` | Up to 5, under the key figures |
-| Reach, Learning, Teacher development, Field operations, Digital resources | the same read | Up to 3 of that dashboard's own, above its charts; none at all when there are none |
+| Reach, Learning, Teacher development, Field operations, Learner resources | the same read | Up to 3 of that dashboard's own, above its charts; none at all when there are none |
 | M&E overview | the same read | Up to 3 about M&E reporting and untagged indicators |
 | Administration overview | `GET /admin/overview` → `insights` | Up to 4, under the six results — leaving out gaps (Needs attention, just below, has them) and anything a card above already says |
 | Administration → In detail | the same | Every finding, grouped by what it's about |

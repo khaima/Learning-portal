@@ -155,7 +155,7 @@ accents in:
 | `learning` | Learning | green → aqua |
 | `teachers` | Teacher development | orange → yellow |
 | `field` | Field operations | magenta → orange |
-| `resources` | Digital resources, Content usage | violet → blue |
+| `resources` | Learner resources, Content usage | violet → blue |
 | `classroom` | Teacher's home | blue → magenta |
 | `school` | School head's dashboard | green → yellow |
 | `fieldwork` | Field officer's dashboard | orange → aqua |
@@ -223,7 +223,7 @@ don't slide.
   "Up"/"Down", charts have keys with numbers, heatmap cells print their
   counts.
 - Automated check: axe-core (WCAG 2.1 A/AA) on the Executive overview,
-  Reach, Learning, Field operations, Digital resources and Platform
+  Reach, Learning, Field operations, Learner resources and Platform
   overview — no violations.
 
 ## Adding to a dashboard

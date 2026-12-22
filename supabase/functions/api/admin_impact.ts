@@ -219,7 +219,7 @@ export function buildAdminResults(
 
   const G = a.teachers.digital;
   const resources = make({
-    key: "teacher_resources", label: "Teachers using digital resources",
+    key: "teacher_resources", label: "Teachers using learner resources",
     definition: "Active teachers who opened a Digital Library or Teacher Resources item in the period.",
     value: teachers ? G.share : null, unit: "percent", base: teachers,
     of: teachers ? `${fmt(G.teachersUsingLibrary)} of ${plural(teachers, "teacher")} · ${G.hours} hours · ${plural(G.teacherResourceOpens, "Teacher Resources open")}` : "",

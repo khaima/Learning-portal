@@ -163,7 +163,7 @@ plain.
 | --- | --- | --- |
 | Teacher development | "Active teachers" and "Setting work" | One card; how many set work is its context |
 | Field operations | "Kobo submissions" and "Kobo needing review" | One card; the review queue, duplicates and rejections are its context |
-| Digital resources | "Active users" and "Learner reach" | One card; the reach is its context |
+| Learner resources | "Active users" and "Learner reach" | One card; the reach is its context |
 | Data Quality Center | Open, Under review, Resolved, Ignored, Affected records, Open by severity | Open issues (by severity, being looked at, records affected) and Closed issues |
 | Learner home and progress | "To do" and "Overdue" | One card: still open, how many are past the due date, how many were missed |
 | School profile | The school head's name as a figure | The name is the context of Teachers |
@@ -261,16 +261,16 @@ purple failing the validator; then the donuts went altogether.
 | Learning | Where marked work falls (new) | A ring of the four bands |
 | Teacher development | Trained / active, by county | A bar per county with the all-counties line |
 | Field operations | Field visits / survey records, month by month | Columns (12 months, the month under way paler) |
-| Digital resources (more detail) | What the library holds, by shelf | A ring of the three shelves |
+| Learner resources (more detail) | What the library holds, by shelf | A ring of the three shelves |
 | Administration overview | Average mark, school by school | A bar per school with the all-schools line |
 | Every page | Key-figure cards | A small picture beside each name; the change on the period before as a badge |
 | Administration overview | How the results moved (new) | Two dots per share — the same point last term and now (not the classwork average: different work each term) |
 | Administration overview | Result cards | A meter towards the approved target, where M&E set one |
-| Administration overview and In detail | Each result's own picture in its card | Learners reached: the roll term by term (`miniColumns`) · Learners taking part: a ring (`ringGauge`) · Teachers trained: a figure per teacher (`pictogram`) · Teachers teaching digitally: active teachers → used the portal → set work (`ladder`) · Schools supported: a square per school, visited or not (`unitGrid`) · Average mark: one bar split into the bands (`stackBar`) · Teachers using digital resources: a half dial (`halfGauge`) |
+| Administration overview and In detail | Each result's own picture in its card | Learners reached: the roll term by term (`miniColumns`) · Learners taking part: a ring (`ringGauge`) · Teachers trained: a figure per teacher (`pictogram`) · Teachers teaching digitally: active teachers → used the portal → set work (`ladder`) · Schools supported: a square per school, visited or not (`unitGrid`) · Average mark: one bar split into the bands (`stackBar`) · Teachers using learner resources: a half dial (`halfGauge`) |
 | Administration → In detail | Each learner's average mark; learners in each band (new) | The histogram moved here from the overview, beside a ring of the bands |
 | Executive overview | Learners, Completion, Average mark | A small trend inside the card, from three terms |
 | Education overview | Trained and teaching digitally, school by school; resources opened month by month; where marked work falls (new) | Grouped bars; columns; a ring |
-| Digital resources | Resources opened, month by month (new); which resources are used most | Columns; ranked bars, the full table one click away |
+| Learner resources | Resources opened, month by month (new); which resources are used most | Columns; ranked bars, the full table one click away |
 
 ## What each chart was, and is
 
@@ -321,7 +321,7 @@ picks a month.
 | Reach | Learners by place and grade (heatmap; `reach.gradeByPlace`) |
 | Learning | Learners' average marks (histogram, by band) |
 | Field operations | Field visits by place × month (heatmap), in place of the bars by county — its last column is the same totals |
-| Digital resources | When resources are opened (day × time heatmap; `resources.when`) |
+| Learner resources | When resources are opened (day × time heatmap; `resources.when`) |
 | School head › Assignments & results | The school's marks (histogram; /school/overview `marks`) |
 | Any results table shown by learner (teacher's Results, admin's Results) | The learners' marks histogram above the table, from the table's own rows |
 | Every table | A column of plain percentages gets a short bar beside each value (`tables.js`, the `cell-rate` look the dashboards' tables already had); the number is still what it sorts by |
@@ -417,8 +417,8 @@ answer, and is this the clearest picture for it? What changed:
 | Field operations | Field visits, month by month | Are visits keeping up? | Line | The month under way dashed and left out of the comparison |
 | Field operations | What field visits were for | Visit types | Bars | Title |
 | Field operations | Survey records collected, month by month | Is data collection keeping up? | Line | As visits |
-| Digital resources | Which resources are used most | Exact figures | Table | Title |
-| Digital resources (more detail) | What the library holds, by shelf / subject / type | The collection | Donut → bars; bars | No donut; "Published now" |
+| Learner resources | Which resources are used most | Exact figures | Table | Title |
+| Learner resources (more detail) | What the library holds, by shelf / subject / type | The collection | Donut → bars; bars | No donut; "Published now" |
 | Content usage | Opens and people, week by week | Is use growing? | Two lines (two measures, two charts) | Latest complete week against the one before |
 | Content usage | Which resources are opened most | Ranked resources | Bars, top 8 then "Show all" | Was cut at 8 |
 | Content usage | Who opens resources | Learners or staff? | Donut → bars with shares | No donut |

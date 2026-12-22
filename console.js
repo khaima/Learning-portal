@@ -399,7 +399,7 @@ async function main() {
 
   /* ------------------------------------------------------------ impact dashboards
      One read feeds the Executive overview and five dashboards — Reach,
-     Learning, Teacher development, Field operations, Digital resources —
+     Learning, Teacher development, Field operations, Learner resources —
      under the same global filters (county / school throughout; the date
      range on rows that carry a real date). Computed server-side: /impact.
      M&E indicators (and those tagged for each dashboard) come from

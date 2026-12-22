@@ -7,7 +7,7 @@
  *   reach      — schools / learners / teachers by county, gender (where
  *                recorded, small numbers hidden), grades, accounts, teacher types
  *   learning   — assignments, completion, results, subjects, learner progress
- *   teachers   — training, digital resource use, activity (ICT integration
+ *   teachers   — training, learner resource use, activity (ICT integration
  *                comes from tagged M&E indicators, added by the page)
  *   fieldOps   — visits, visit types, completed forms, Kobo submissions
  *   resources  — resources, opens, usage time, active users, most-used content
@@ -365,7 +365,7 @@ export function buildImpact(d: ImpactInput, f: IntelligenceFilter = {}, now = ne
     },
   };
 
-  // ---- digital resources
+  // ---- learner resources
   const items = d.libraryItems.filter((i) => i.published !== false);
   const readers = new Set(lib.map((i) => i.actor_id));
   const opensByItem = new Map<string, Row[]>();
@@ -436,7 +436,7 @@ export function buildImpact(d: ImpactInput, f: IntelligenceFilter = {}, now = ne
     marks: marksSpread,
     activity: { ...DAY_BLOCKS, cells, total: cells.flat().reduce((t, n) => t + n, 0) },
   };
-  // Digital resources: when they're opened (the library sessions alone).
+  // Learner resources: when they're opened (the library sessions alone).
   const libCells = dayBlocks(lib.map((i) => i.started_at), inRange);
   const resourcesWhen = { ...DAY_BLOCKS, cells: libCells, total: libCells.flat().reduce((t, n) => t + n, 0) };
   // Reach: active learners by place and grade (the counties, or narrowed, the schools).

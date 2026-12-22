@@ -3,7 +3,7 @@
 
    The M&E landing page: every other dashboard's figures in one place, from
    one read (GET /me/hub — the same records and rules as Reach, Learning,
-   Teacher development, Field operations, Digital resources and the
+   Teacher development, Field operations, Learner resources and the
    indicators), each card opening its full dashboard.
 
      key figures   the programme's seven results this term so far, each
@@ -225,7 +225,7 @@ export function hubHtml(d, opts) {
     ${card("Highlights", "The best of each, from the same figures", highlightsHtml(imp, r), { span: 12, period: term, opts })}
     ${card("Average mark by subject", "Marked classwork; the line is all subjects", subjects, { span: 6, period: "", page: "learning", label: "Learning", tone: 6, opts })}
     ${card("Teachers trained by county", "Share of active teachers at a training session", trained, { span: 6, page: "teacher-development", label: "Teacher development", tone: 3, opts })}
-    ${card("Most-opened resources", "Library resources by how often they were opened", resources, { span: 4, page: "digital-resources", label: "Digital resources", tone: 7, opts })}
+    ${card("Most-opened resources", "Library resources by how often they were opened", resources, { span: 4, page: "digital-resources", label: "Learner resources", tone: 7, opts })}
     ${card("Field visits by type", `${num(F.visits?.visits)} visits by ${num(F.visits?.officersReporting)} field officers`, visitTypes, { span: 4, page: "field-operations", label: "Field operations", opts })}
     ${card("Work set", `${num(c.assigned)} pieces of work set to learners`, work, { span: 4, page: "learning", label: "Learning", opts })}
     ${card("Schools by work handed in and average mark", "Each dot a school; dashed: all schools", spread, { span: 5, period: term, page: "school-profiles", label: "Schools", tone: 6, opts })}

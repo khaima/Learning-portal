@@ -52,7 +52,7 @@ Deno.test("insights: a change on the term before only when it's big enough, on 5
   const list = run({ results: results({ kpis: [
     kpi("participation", "Learners taking part", 62, 48, 40),
     kpi("teachers_digital", "Teachers teaching digitally", 33, 30, 20), // 3 points: not said
-    kpi("teacher_resources", "Teachers using digital resources", 75, 25, 4), // only 4 teachers: not said
+    kpi("teacher_resources", "Teachers using learner resources", 75, 25, 4), // only 4 teachers: not said
     kpi("teachers_trained", "Teachers trained", 12, 5, 20, "count"),
     kpi("schools_supported", "Schools supported", 40, 60, 10),
     kpi("assessment", "Average mark on marked classwork", 70, 50, 200), // classwork: never a change in learning

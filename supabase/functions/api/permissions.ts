@@ -106,7 +106,7 @@ export const PERMISSIONS = [
   "stats.view",
   "programme.overview.view",  // the Education Team's overview: the learning programme's findings and what needs attention
   "intelligence.view",        // programme performance: executive, reach, learning, teachers, field operations, resources
-  "learning.dashboard.view",  // the learning side only: learning, teacher development, digital resources
+  "learning.dashboard.view",  // the learning side only: learning, teacher development, learner resources
   "school.overview.view",     // school head: their own school
   "platform.view",            // platform overview and system health
   // data quality

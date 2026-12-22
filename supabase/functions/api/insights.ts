@@ -162,7 +162,7 @@ const KPI: Record<string, { measure: Measure; area: Area; source: string; links:
   },
   teacher_resources: {
     measure: "resources", area: "teachers", source: "Digital Library and Teacher Resources opens",
-    links: [{ page: "teacher-development", label: "Teacher development" }, { page: "digital-resources", label: "Digital resources" }],
+    links: [{ page: "teacher-development", label: "Teacher development" }, { page: "digital-resources", label: "Learner resources" }],
   },
 };
 

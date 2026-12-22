@@ -46,7 +46,7 @@ export const REPORTS: ReportDef[] = [
   { id: "me-indicator-report", title: "M&E Indicator Report", needs: ["me.view"], filters: ["place", "period", "programme"],
     description: "Every indicator's baseline, target, actual, achievement and evidence for a period and place." },
   { id: "term-report", title: "Term Report", needs: ["intelligence.view", "school.overview.view", "reports.programme"], filters: ["place", "period"],
-    description: "A term at a glance: reach, completion, results, field visits, digital resources and training — overall and by school." },
+    description: "A term at a glance: reach, completion, results, field visits, learner resources and training — overall and by school." },
   { id: "county-report", title: "County Report", needs: ["intelligence.view", "reports.programme"], filters: ["place", "dates", "period"],
     description: "County by county: schools, learners, teachers, visits, completion, results, library use and training." },
 ];
