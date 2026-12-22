@@ -26,7 +26,7 @@ const root = import.meta.dirname;
 /* Which Supabase project the build talks to (config.js): production for
    the live sites; staging for Vercel's preview deployments, once a staging
    project is filled in in environments.json — until then previews use
-   production, as they always have. HPF_TARGET=staging|production decides
+   production, as they always have. HPF_TARGET=staging|production|server (HPF Kenya's own server) decides
    it outright. docs/OPERATIONS.md has the details. */
 const environments = JSON.parse(readFileSync(resolve(root, "environments.json"), "utf8"));
 const wanted = process.env.HPF_TARGET || (process.env.VERCEL_ENV === "preview" ? "staging" : "production");

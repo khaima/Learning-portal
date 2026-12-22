@@ -10,9 +10,10 @@
 //   --check-catalog    stop if the live structure differs from catalog.json
 //   --refresh-catalog  write the live structure to catalog.json, then stop
 //
-// It reads through the Supabase CLI (`supabase db query --linked`), so it
-// needs the CLI and SUPABASE_ACCESS_TOKEN (or `supabase login`). Reading
-// changes nothing in Supabase. The copy isn't one snapshot: while the portal
+// It reads through Supabase's Management API (the same query endpoint the
+// CLI's `supabase db query --linked` uses, read-only), so it needs only
+// SUPABASE_ACCESS_TOKEN — no CLI, so it runs on HPF Kenya's server too.
+// Reading changes nothing in Supabase. The copy isn't one snapshot: while the portal
 // is in use, rows written during the copy may be missed — the final move is
 // done with the portal paused.
 import type { Catalog, Col } from "./gen-schema.ts";
@@ -21,32 +22,37 @@ import { type Conn, connect, loadSchema } from "./db.ts";
 import { norm } from "./compare.ts";
 
 const REF = Deno.env.get("SUPABASE_PROJECT_REF") ?? "fwpqytrdlmxymvegvgji";
-const CLI = Deno.env.get("SUPABASE_CLI") ?? "supabase";
+const TOKEN = Deno.env.get("SUPABASE_ACCESS_TOKEN") ?? "";
 const args = new Set(Deno.args);
 const here = new URL(".", import.meta.url);
 
 // ── Reading PostgreSQL ─────────────────────────────────────────────────────
 
-const work = await Deno.makeTempDir({ prefix: "hpf-copy-" });
+
+if (!TOKEN && !args.has("--help")) throw new Error("Set SUPABASE_ACCESS_TOKEN (Supabase → Account → Access tokens).");
 
 async function pg<T>(sql: string): Promise<T> {
-  const file = `${work}/q.sql`;
-  await Deno.writeTextFile(file, sql);
   for (let attempt = 1; ; attempt++) {
-    const out = await new Deno.Command(CLI, {
-      args: ["db", "query", "--linked", "--project-ref", REF, "-o", "json", "-f", file],
-      cwd: work, stdout: "piped", stderr: "piped",
-    }).output();
-    if (out.success) {
-      const res = JSON.parse(new TextDecoder().decode(out.stdout));
-      const row = res.rows?.[0];
+    let res: Response | null = null;
+    try {
+      res = await fetch(`${(Deno.env.get("SUPABASE_API_URL") ?? "https://api.supabase.com").replace(/\/$/, "")}/v1/projects/${REF}/database/query`, {
+        method: "POST",
+        headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
+        body: JSON.stringify({ query: sql, read_only: true }),
+        signal: AbortSignal.timeout(120_000),
+      });
+    } catch { /* the network: try again below */ }
+    if (res?.ok) {
+      const rows = await res.json();
+      const row = Array.isArray(rows) ? rows[0] : rows?.rows?.[0];
       if (!row) throw new Error("no result from Supabase");
       return Object.values(row)[0] as T;
     }
-    if (attempt >= 3) {
-      // stderr is the CLI's own message (connection errors and the like), not data.
-      throw new Error(`supabase db query failed: ${new TextDecoder().decode(out.stderr).slice(-400)}`);
-    }
+    const status = res?.status ?? 0;
+    // The API's own message (a refused token, a syntax error), never data.
+    const why = res ? (await res.text()).slice(0, 300) : "no answer";
+    if (status === 401 || status === 403) throw new Error(`Supabase refused the access token (${status}).`);
+    if (attempt >= 4 || (status >= 400 && status < 500 && status !== 429)) throw new Error(`Supabase query failed (${status}): ${why}`);
     await new Promise((r) => setTimeout(r, 3000 * attempt));
   }
 }
@@ -255,5 +261,4 @@ if (moved.length) console.log(`Changed in the live portal during the copy: ${mov
 if (!args.has("--with-passwords")) console.log("Staff password hashes were not copied (pass --with-passwords for the real move).");
 
 await db.end();
-await Deno.remove(work, { recursive: true });
 Deno.exit(bad.length ? 1 : 0);

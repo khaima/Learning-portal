@@ -4,21 +4,62 @@ What runs where (docs/MARIADB-MIGRATION.md, phases 4–5):
 
 | Piece | On Supabase | Here |
 |---|---|---|
+| Pages | GitHub Pages | `public_html/trial` (later `public_html`), built for the server (`server-pages` branch) |
 | API | Edge Function `api` | `deno run … index.ts` with `HPF_SERVER=1`, kept running by `run-api.sh` |
 | Database | PostgreSQL | MariaDB (`MARIADB_URL`), schema in `mariadb/schema.sql` |
-| Staff sign-in | Supabase Auth | the API (`local_auth.ts`), same addresses: `/auth/v1/…` |
-| Files | Supabase Storage | `HPF_FILES_DIR`, outside `public_html` (`local_storage.ts`): `/storage/v1/…` |
+| Staff sign-in | Supabase Auth | the API (`local_auth.ts`), same addresses: `/hpf/auth/v1/…` |
+| Files | Supabase Storage | `~/hpf/files`, outside `public_html` (`local_storage.ts`): `/hpf/storage/v1/…` |
 | Hourly jobs | pg_cron | `jobs.sh` from cron |
 | Nightly backup | GitHub Actions → Storage | `backup.sh` from cron |
-| Email | Supabase Auth's mail + the API's | the API, through the same mail provider (`MAIL_*`) |
+| Email | Supabase Auth's mail + the API's | the API, through the mail provider (`MAIL_*`) |
 
-Files here:
+## The trial, step by step (DirectAdmin)
 
-- `env.example` — the settings, to copy to `~/hpf/env` (chmod 600).
+Nothing here changes the live portal: it keeps running on Supabase, and
+the trial is a copy at **https://www.humanpracticekenya.org/trial/**.
+
+1. **Database.** DirectAdmin → *MySQL Management* → *Create new database*.
+   Note the database name, user and password (keep the password to
+   yourself; it's typed only into the terminal in step 2).
+2. **Setup.** DirectAdmin → *Terminal* (or SSH), then:
+
+   ```sh
+   curl -fsSL https://raw.githubusercontent.com/khaima/Learning-portal/mariadb/server/setup.sh -o setup.sh
+   less setup.sh     # read it first; q to leave
+   sh setup.sh
+   ```
+
+   It installs Deno in `~/bin`, fetches the code into `~/hpf/app`, asks
+   for the database details and (optionally) the mail provider's key,
+   makes the portal's own secrets, writes them to `~/hpf/env` (only your
+   account can read it), sets up `public_html/hpf` (the API's address)
+   and puts the trial pages in `public_html/trial`.
+3. **Copy the data.** Make a Supabase access token (supabase.com →
+   *Account* → *Access tokens*), then `sh ~/hpf/app/server/copy.sh` and
+   paste it when asked (it isn't shown). It copies every table, with the
+   staff password hashes, compares every row, copies the library files
+   and signatures, and starts the API. **Delete the token in Supabase
+   afterwards.**
+4. **Cron.** DirectAdmin → *Advanced Features* → *Cron Jobs*: add the
+   four lines in `crontab.txt`.
+5. **Try it.** Open https://www.humanpracticekenya.org/trial/ and sign in
+   with your usual email and password. Anything done in the trial stays
+   in the trial — the live portal never sees it.
+
+Running `copy.sh` again replaces the trial's data with a fresh copy (sign-ins
+on the trial end). `sh ~/hpf/app/server/update-pages.sh` fetches newer pages;
+`git -C ~/hpf/app pull` then `kill $(cat ~/hpf/api.pid)` newer API code
+(cron starts it again within a minute).
+
+## Files here
+
+- `setup.sh` — the one-time setup above (safe to run again).
+- `copy.sh` — copies the data and files from Supabase (only reads Supabase).
+- `update-pages.sh` — puts the newest server pages in `trial` (or, at the switch, `live`).
 - `run-api.sh` — starts the API if it isn't answering; cron, every minute.
-- `jobs.sh` — the two hourly jobs.
-- `backup.sh` — the nightly database backup (and monthly files).
-- `crontab.txt` — the cron lines.
-- `htaccess.txt` — `public_html/hpf/.htaccess`, the pass-through from Apache.
+- `jobs.sh` — the two hourly jobs. `backup.sh` — the nightly backup.
+- `crontab.txt` — the cron lines. `htaccess.txt` — `public_html/hpf/.htaccess`.
+  `pages-htaccess.txt` — the pages' `.htaccess`. `env.example` — what `~/hpf/env` holds.
 
 Nothing here needs root. Secrets live only in `~/hpf/env` and `~/hpf/mysql.cnf`.
+Logs: `~/hpf/logs`.

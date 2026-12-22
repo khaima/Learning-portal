@@ -167,10 +167,12 @@ Actions against a real MariaDB, and changes nothing live.
    Tested with the pages' own sign-in and upload libraries against
    MariaDB 10.11 (`local_server_test.ts`, in CI), including the whole
    server process started as it will run there.
-5. **Trial and switch.** Still to do for it: put the code and settings
-   on the server (`server/README.md`), copy the database (with password
-   hashes) and the stored files from Supabase to it, and build the pages
-   with the server's address. Then: a full copy on the server at a test address,
+5. **Trial and switch.** The tools are built: `server/setup.sh` (code,
+   settings, Apache pass-through), `server/copy.sh` (the database with
+   password hashes, and the stored files — `mariadb/copy-files.ts`), and
+   pages built for the server (`server-pages` branch, by
+   `.github/workflows/server-pages.yml`) at `www.humanpracticekenya.org/trial/`.
+   Steps in [server/README.md](../server/README.md). Then: a full copy on the server at a test address,
    checked side by side with the live portal; then a planned switch on a
    quiet day (copy the data again, point the pages at the new API). Supabase
    stays, read-only, for four weeks as the way back.

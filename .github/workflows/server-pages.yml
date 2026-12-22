@@ -1,0 +1,51 @@
+name: Pages for HPF Kenya's server
+
+# Builds the portal's pages to talk to HPF Kenya's own server
+# (environments.json "server": https://www.humanpracticekenya.org/hpf) in
+# place of Supabase, and keeps the result on the server-pages branch. The
+# server fetches them from there (server/update-pages.sh) — no FTP and no
+# secrets. Changes nothing on the live portal.
+on:
+  push:
+    branches: [mariadb]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: server-pages
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci
+      - name: Build for the server
+        run: npm run build
+        env:
+          HPF_TARGET: server
+      - name: The pages and their security policy agree
+        run: npm run check
+      - name: They talk to the server, not Supabase
+        run: |
+          grep -rq "www.humanpracticekenya.org/hpf" dist/ || { echo "the server's address isn't in the build"; exit 1; }
+          ! grep -rl "fwpqytrdlmxymvegvgji.supabase.co/functions" dist/ --include=*.js
+      - name: Keep them on the server-pages branch
+        run: |
+          cp server/pages-htaccess.txt dist/.htaccess
+          printf '%s\n' "${GITHUB_SHA::12}" > dist/BUILD
+          cd dist
+          git init -q -b server-pages
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A
+          git commit -q -m "Pages for HPF Kenya's server, from ${GITHUB_SHA::12}"
+          git push -q -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}.git" HEAD:server-pages

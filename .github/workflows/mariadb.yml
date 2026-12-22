@@ -134,8 +134,5 @@ jobs:
       - uses: denoland/setup-deno@v2
         with:
           deno-version: v2.x
-      - uses: supabase/setup-cli@v1
-        with:
-          version: 2.114.0
       - name: Copy the live data and compare every row
         run: deno task copy --check-catalog --fresh

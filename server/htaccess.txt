@@ -1,7 +1,8 @@
 # public_html/hpf/.htaccess — passes the portal's API, sign-in and file
-# addresses to the API on this server (127.0.0.1:8787). The pages use
-# https://www.humanpracticekenya.org/hpf where they used Supabase's address.
+# addresses to the API on this server (127.0.0.1:8787). The pages built for
+# the server use https://www.humanpracticekenya.org/hpf where they used
+# Supabase's address. Needs Apache's mod_proxy (on by default in DirectAdmin).
 RewriteEngine On
+RewriteCond %{HTTPS} !=on
+RewriteRule ^ - [F]
 RewriteRule ^(.*)$ http://127.0.0.1:8787/$1 [P,L]
-# The API decides about caching; uploads up to the library's 50 MB.
-LimitRequestBody 55000000

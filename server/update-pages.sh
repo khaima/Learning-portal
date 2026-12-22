@@ -1,0 +1,32 @@
+#!/bin/sh
+# Puts the newest pages built for this server (the server-pages branch,
+# built by GitHub from the mariadb branch) into a folder of the site:
+#   sh update-pages.sh            → public_html/trial   (the trial)
+#   sh update-pages.sh live       → public_html         (the switch, phase 5's last step)
+# What was there is kept first as ~/hpf/pages-before-YYYYMMDD-HHMMSS.tar.gz.
+set -eu
+HPF="${HPF_HOME:-$HOME/hpf}"
+SITE="${HPF_SITE:-$HOME/domains/humanpracticekenya.org/public_html}"
+REPO="${HPF_REPO:-https://github.com/khaima/Learning-portal.git}"
+case "${1:-trial}" in
+  trial) dest="$SITE/trial" ;;
+  live) dest="$SITE" ;;
+  *) echo "usage: update-pages.sh [trial|live]" >&2; exit 2 ;;
+esac
+work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
+git clone -q --depth 1 --branch server-pages "$REPO" "$work/pages"
+[ -f "$work/pages/index.html" ] && [ -f "$work/pages/BUILD" ] || { echo "the pages branch looks wrong — nothing changed"; exit 1; }
+rm -rf "$work/pages/.git"
+mkdir -p "$dest"
+stamp=$(date +%Y%m%d-%H%M%S)
+if [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
+  tar -czf "$HPF/pages-before-$stamp.tar.gz" -C "$dest" --exclude=./hpf --exclude=./trial .
+  echo "kept what was there: ~/hpf/pages-before-$stamp.tar.gz"
+fi
+# Copy over what's there (other files of the site stay), new files first, pages last.
+cd "$work/pages"
+find . -type d -exec mkdir -p "$dest/{}" \;
+find . -type f ! -name '*.html' ! -name 'sw.js' -exec cp -p {} "$dest/{}" \;
+find . -type f \( -name '*.html' -o -name 'sw.js' \) -exec cp -p {} "$dest/{}" \;
+find "$dest" -path "$dest/hpf" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
+echo "pages $(cat BUILD) are in $dest"
