@@ -104,6 +104,7 @@ export const PERMISSIONS = [
   "field_reports.view.all",   // every visit in scope
   // dashboards
   "stats.view",
+  "programme.dashboard.view", // the all-staff programme dashboard: every activity's totals and charts, whole programme, view only
   "programme.overview.view",  // the Education Team's overview: the learning programme's findings and what needs attention
   "intelligence.view",        // programme performance: executive, reach, learning, teachers, field operations, resources
   "learning.dashboard.view",  // the learning side only: learning, teacher development, learner resources
@@ -172,7 +173,7 @@ const ADMIN: Permission[] = [
   "schools.manage", "calendar.manage",
   "platform.view", "kobo.configure", "kobo.manage",
   "sync.monitor", "sync.problems.view", "notifications.view.all",
-  "stats.view", "reports.export",
+  "stats.view", "reports.export", "programme.dashboard.view",
 ];
 
 /* Education & Learning — the Education Team: learning programmes. Classes,
@@ -181,7 +182,7 @@ const ADMIN: Permission[] = [
    training; forms; the learning dashboards and education reports. Not
    accounts, schools and counties, the calendar or integrations: the Admin's. */
 const EDUCATION: Permission[] = [
-  "programme.overview.view", "schools.profile.view", "classes.manage.all",
+  "programme.dashboard.view", "programme.overview.view", "schools.profile.view", "classes.manage.all",
   "learners.view.all", "learners.manage.all", "learners.transfer", "teachers.view",
   ...LIBRARY_READ, "library.manage", "library.usage.view", "subjects.manage", "trainings.manage",
   "forms.manage", "forms.responses.view",
@@ -214,7 +215,7 @@ const ME: Permission[] = [
   "forms.responses.view", "assignments.view.all", "attendance.view.all", "field_reports.view.all",
   "me.view", "me.framework.manage", "me.actuals.record", "me.actuals.verify", "me.reports.manage",
   "kobo.review", "kobo.results.view",
-  "reports.export", "reports.programme",
+  "reports.export", "reports.programme", "programme.dashboard.view",
 ];
 
 /* Platform Administration on top of everything the management roles hold.
@@ -230,7 +231,7 @@ export const ROLE_PERMISSIONS: Record<Role, readonly Permission[]> = {
   education_team: uniq(EDUCATION),
   field_officer: [
     "forms.respond", "field_reports.create", "field_reports.view.own", "kobo.surveys.fill",
-    "schools.profile.view", "teachers.view", "reports.export",
+    "schools.profile.view", "teachers.view", "reports.export", "programme.dashboard.view",
   ],
   school_leader: [
     "forms.respond", "school.overview.view", "schools.profile.view", "teachers.view",
@@ -408,6 +409,7 @@ export const PERMISSION_GROUPS: { group: string; items: [Permission, string][] }
     ["platform.view", "Platform overview and system health"],
     ["intelligence.view", "Programme performance dashboards"],
     ["learning.dashboard.view", "Learning dashboards"],
+    ["programme.dashboard.view", "Programme dashboard: every activity's totals and charts, whole programme, view only"],
     ["programme.overview.view", "Education overview: the learning programme's findings"],
     ["school.overview.view", "Their own school's overview"],
     ["stats.view", "Programme statistics"],

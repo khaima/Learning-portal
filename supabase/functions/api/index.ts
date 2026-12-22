@@ -8429,6 +8429,57 @@ app.get("/me/hub", requirePermission("me.view"), async (c) => {
   });
 });
 
+/* The programme dashboard for all HPF staff (programme.dashboard.view):
+   the same figures as Programme impact — portal activity and Kobo — for the
+   whole programme, whatever the viewer's own area, narrowed only by the
+   county or school picked. Totals and charts only: no names, no records,
+   nothing to change; Kobo's sync details stay with those who run it. */
+app.get("/staff/dashboard", requirePermission("programme.dashboard.view"), async (c) => {
+  const fCounty = (c.req.query("county") || "").trim() || null;
+  const fSchool = (c.req.query("school") || "").trim() || null;
+  const whole = { global: true as const, label: "Whole programme" };
+  let input;
+  try { input = await loadImpactInput(); } catch (e) { return c.json({ error: (e as Error).message }, 500); }
+  const impact = buildImpact(input, { county: fCounty, school: fSchool });
+  const kobo = impact.fieldOps.kobo;
+  const { dataCollection: _dc, ...shown } = impact;
+  const view = {
+    ...shown,
+    fieldOps: {
+      ...impact.fieldOps,
+      kobo: {
+        totalSubmissions: kobo.totalSubmissions, counted: kobo.counted, needsReview: kobo.needsReview,
+        schoolsCovered: kobo.schoolsCovered, byStatus: kobo.byStatus, byMonth: kobo.byMonth, byCounty: kobo.byCounty,
+        forms: (kobo.forms || []).map((f: Record<string, unknown>) => ({ title: f.title, submissions: f.submissions, counted: f.counted })),
+      },
+    },
+  };
+  let results: ReturnType<typeof buildAdminResults> | { error: string } | null = null;
+  let insights: Awaited<ReturnType<typeof insightsFor>> | { error: string } | null = null;
+  try {
+    const mc = await melCalendar();
+    const t = insightTerms(mc, null);
+    if (t) {
+      const mel = !fCounty && !fSchool ? await melDashboard({ type: "programme", id: "", label: "Whole programme" }, t.current.id, "", input) : null;
+      const r = buildAdminResults(input, { current: t.current, previous: t.previous }, mel, undefined, { county: fCounty, school: fSchool });
+      results = r;
+      try {
+        insights = await insightsFor(c, whole, { county: fCounty, school: fSchool }, input, r, mc, t.ended, false);
+      } catch (e) {
+        insights = { error: (e as Error).message };
+      }
+    }
+  } catch (e) {
+    results = { error: (e as Error).message };
+  }
+  return c.json({
+    viewOnly: true,
+    scope: { global: true, label: fSchool || (fCounty ? `${fCounty} County` : "Whole programme") },
+    filter: { county: fCounty, school: fSchool },
+    impact: view, results, insights,
+  });
+});
+
 app.get("/mel/coverage", requirePermission("me.view"), async (c) => {
   const scope = await melScopeFromQuery(c);
   if (!scope) return c.json({ error: "That county or school isn't in the portal" }, 400);

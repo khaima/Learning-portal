@@ -37,6 +37,7 @@ const PROGRAMME_LEADS: R[] = ["super_admin", "education_team"];               //
 const ACCOUNTS: R[] = ["super_admin", "admin"];                               // accounts, notifications sent, device sync
 const OFFICER_SCHOOLS: R[] = ["super_admin", "admin", "education_team"];     // field officers' schools (3 December 2026)
 const KOBO_SYNC: R[] = ["super_admin", "me"];                                 // sync and re-check Kobo data
+const HPF_STAFF: R[] = ["super_admin", "admin", "education_team", "me", "field_officer"]; // the programme dashboard, view only
 const ME_ROLES: R[] = ["super_admin", "me"];                                   // results framework, indicator results, M&E reports
 const CONTENT: R[] = ["super_admin", "education_team"];                       // content, training register, subjects
 const FORM_MANAGERS: R[] = ["super_admin", "education_team"];                 // build and send forms
@@ -368,6 +369,8 @@ const ROUTES: RouteSpec[] = [
   r("GET", "/audit", SA_ONLY),
   // The M&E hub: every dashboard's figures in one read (me.view).
   r("GET", "/me/hub", ME_ROLES),
+  // The programme dashboard for every HPF staff role: whole programme, view only.
+  r("GET", "/staff/dashboard", HPF_STAFF),
   // The M&E Airtable account's automations (a snapshot): me.view.
   r("GET", "/me/airtable-automations", ME_ROLES),
   // The M&E Airtable account, read live (no token in tests: { configured: false }).

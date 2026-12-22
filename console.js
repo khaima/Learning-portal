@@ -261,6 +261,7 @@ async function main() {
     refreshFilteredPage();
     if (pageNow === "me-data") renderMeData();
     if (pageNow === "me-hub") renderHub();
+    if (pageNow === "staff-dashboard") renderStaffDashboard();
     await renderStats();
     renderUsersList();
     renderUsage();
@@ -510,6 +511,25 @@ async function main() {
     } catch (err) {
       if (run !== hubRun) return;
       $("#hubBody").innerHTML = errorState(friendlyError(err, "Couldn't load the programme's impact."), renderHub);
+    }
+  }
+
+  /* The programme dashboard (hub-ui.js) for every HPF staff role: the same
+     charts as Programme impact, whole programme, view only (GET /staff/dashboard). */
+  let sdRun = 0;
+  async function renderStaffDashboard() {
+    if (!canOpen("staff-dashboard")) return;
+    const run = ++sdRun;
+    $("#sdBody").innerHTML = skeletonDashboard({ cards: 7, charts: 6 });
+    try {
+      const qs = new URLSearchParams(Object.entries({ county: gf.county, school: gf.school }).filter(([, v]) => v)).toString();
+      const [d, ui] = await Promise.all([apiGet(`/staff/dashboard${qs ? `?${qs}` : ""}`), hubUi()]);
+      if (run !== sdRun) return;
+      $("#sdMeta").textContent = d.scope?.label || "";
+      $("#sdBody").innerHTML = ui.hubHtml(d, { canOpen, via: "staff-dashboard" });
+    } catch (err) {
+      if (run !== sdRun) return;
+      $("#sdBody").innerHTML = errorState(friendlyError(err, "Couldn't load the programme dashboard."), renderStaffDashboard);
     }
   }
 
@@ -3465,6 +3485,7 @@ async function main() {
       case "admin-overview": A.renderAdminOverview($("#aoBody"), adminOverviewOpts()); break;
       case "me-data": renderMeData(); break;
       case "me-hub": renderHub(); break;
+      case "staff-dashboard": renderStaffDashboard(); break;
       case "admin-detail": A.renderAdminDetail($("#adBody"), adminOverviewOpts()); break;
       case "changes":
         import("./changes-ui.js").then((m) => m.renderChanges($("#chBody"), { scopeEl: $("#chScope") }))

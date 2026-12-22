@@ -12,7 +12,7 @@ import { mountFormList, renderVisitForms, unfilledVisitForms, collectVisitRespon
 import { addResponse } from "./store.js";
 import { openContentPanel, closeViewer } from "./viewer.js";
 import * as sync from "./sync.js";
-import { freshness } from "./api.js";
+import { apiGet, freshness } from "./api.js";
 import { liveStatus, redraw } from "./live.js";
 import { enableSortableTables } from "./tables.js";
 import { kpiCard } from "./kpi.js";
@@ -22,6 +22,18 @@ const RETURN_MS = 5 * 60_000;
 const { waiting } = sync;
 // The school profile and teachers pages (admin-ui.js) load when first opened.
 const adminUi = () => import("./admin-ui.js");
+/* The programme dashboard (hub-ui.js): the whole programme's charts, view only (GET /staff/dashboard). */
+async function renderStaffDashboard() {
+  const body = $("#sdBody");
+  try {
+    const [d, ui] = await Promise.all([apiGet("/staff/dashboard"), import("./hub-ui.js")]);
+    $("#sdMeta").textContent = d.scope?.label || "";
+    // The cards' links lead to console dashboards, which aren't in this workspace: none here.
+    body.innerHTML = ui.hubHtml(d, { canOpen: () => false, via: "staff-dashboard" });
+  } catch (err) {
+    pageFailed(body)(err);
+  }
+}
 // "Try again" opens the same page again (nav.js redraws it on hashchange).
 const pageFailed = (el) => (err) => { el.innerHTML = errorState(friendlyError(err), () => window.dispatchEvent(new HashChangeEvent("hashchange"))); };
 
@@ -59,6 +71,7 @@ async function main() {
         history.replaceState(null, "", "#visits");
         startFromLink();
       }
+      if (page === "staff-dashboard") renderStaffDashboard();
       if (page === "teachers") adminUi().then((m) => m.renderTeachers($("#tchBody"))).catch(pageFailed($("#tchBody")));
       if (page === "consents" && !$("#consentBody").dataset.ready) {
         $("#consentBody").dataset.ready = "1";

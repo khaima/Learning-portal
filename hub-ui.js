@@ -170,7 +170,8 @@ export function hubHtml(d, opts) {
   // The period line: what the figures cover.
   const head = `<p class="hub-period">${r
     ? `<b>${esc(r.period.label)}${r.period.underway ? ` so far (day ${num(r.period.day)} of ${num(r.period.days)})` : ""}</b>${r.previous ? ` against the same point of ${esc(r.previous.label)}` : ""}`
-    : "This term"} · monthly pictures: last 12 months · ${esc(d.scope?.label || "")}</p>`;
+    : "This term"} · monthly pictures: last 12 months · ${esc(d.scope?.label || "")}</p>${d.viewOnly
+    ? `<p class="hub-period hub-viewonly">View only: totals and charts from the portal and KoboToolbox for every school. No names or individual records.</p>` : ""}`;
 
   const kpis = r ? `<div class="stat-row hub-kpis">${r.kpis.map((k) => kpiTile(k, r, opts)).join("")}</div>`
     : `<div class="alert alert-warn"><div><b>The term's results couldn't be worked out.</b>${esc(d.results?.error || "There's no current term in the calendar yet.")}</div></div>`;
@@ -215,6 +216,12 @@ export function hubHtml(d, opts) {
     avg: c.rate != null && L.results?.averagePercent != null ? { x: c.rate, y: L.results.averagePercent } : null, title: "Schools by work handed in and average mark",
     empty: "No school has both work handed in and marked yet." });
 
+  // Kobo: the surveys' submissions, form by form and county by county (counted ones; none of their answers).
+  const K = F.kobo || {};
+  const koboForms = barList((K.forms || []).filter((f) => f.submissions).map((f) => ({ label: f.title, value: f.counted ?? 0, note: `${num(f.submissions)} sent` })),
+    { noun: "counted submissions", sort: true, top: 8, empty: "No Kobo submissions yet." });
+  const koboCounties = ringOrBars((K.byCounty || []).map((x) => ({ label: x.label, value: x.value })), { noun: "submissions", title: "Kobo submissions by county" });
+
   const findings = insightsPanel(d.insights, { title: "What the figures say", max: 5, canOpen: opts.canOpen, via: opts.via, quiet: false });
 
   return `<div class="hub">${head}${kpis}
@@ -226,6 +233,8 @@ export function hubHtml(d, opts) {
     ${card("Average mark by subject", "Marked classwork; the line is all subjects", subjects, { span: 6, period: "", page: "learning", label: "Learning", tone: 6, opts })}
     ${card("Teachers trained by county", "Share of active teachers at a training session", trained, { span: 6, page: "teacher-development", label: "Teacher development", tone: 3, opts })}
     ${card("Most-opened resources", "Library resources by how often they were opened", resources, { span: 4, page: "digital-resources", label: "Learner resources", tone: 7, opts })}
+    ${card("Kobo surveys", `${num(K.counted)} of ${num(K.totalSubmissions)} submissions counted · ${num(K.schoolsCovered)} schools`, koboForms, { span: 8, page: "survey-results", label: "Survey results", tone: 3, opts })}
+    ${card("Kobo submissions by county", "Every submission received", koboCounties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts })}
     ${card("Field visits by type", `${num(F.visits?.visits)} visits by ${num(F.visits?.officersReporting)} field officers`, visitTypes, { span: 4, page: "field-operations", label: "Field operations", opts })}
     ${card("Work set", `${num(c.assigned)} pieces of work set to learners`, work, { span: 4, page: "learning", label: "Learning", opts })}
     ${card("Schools by work handed in and average mark", "Each dot a school; dashed: all schools", spread, { span: 5, period: term, page: "school-profiles", label: "Schools", tone: 6, opts })}

@@ -63,6 +63,8 @@ export const ICON = {
 /* ---- the console pages (platform / admin / me / education share them) ---- */
 const PAGES = {
   "platform-overview": { label: "Platform overview", icon: "dashboard", needs: ["platform.view"], purpose: "The platform at a glance, and what's waiting on someone." },
+  // For every HPF staff role: Programme impact's charts, whole programme, view only (hub-ui.js, GET /staff/dashboard).
+  "staff-dashboard": { label: "Programme dashboard", icon: "chart", needs: ["programme.dashboard.view"], filters: ["county", "school"], purpose: "Every activity in the portal and Kobo, for the whole programme, as charts. View only." },
   "admin-overview": { label: "Education overview", icon: "dashboard", needs: ["programme.overview.view"], filters: ["county", "school"], purpose: "The programme's main findings at a glance, and what needs attention." },
   "admin-detail": { label: "In detail", icon: "dashboard", needs: ["programme.overview.view"], filters: ["county", "school"], purpose: "Every result and finding, every school, how the programme is organised, and the data checks waiting." },
   // The M&E landing page: every dashboard's figures in one place (hub-ui.js, GET /me/hub).
@@ -139,7 +141,7 @@ export const WORKSPACES = {
     // The operational areas — administration, M&E, learning — are the other
     // workspaces, reached deliberately with "Switch workspace" (nav.js).
     groups: [
-      entry("overview", "Overview", "dashboard", [c("platform-overview", { label: "Overview" })]),
+      entry("overview", "Overview", "dashboard", [c("platform-overview", { label: "Overview" }), c("staff-dashboard")]),
       entry("users", "Users & roles", "users", [
         c("users", { label: "Accounts" }), // waiting requests are listed first, and its count filters to them
         c("permissions"),
@@ -166,7 +168,7 @@ export const WORKSPACES = {
     title: "Administration", page: "operations.html", roles: ["admin", "super_admin"],
     question: "Are the right people set up, and is the portal running smoothly?",
     groups: [
-      entry("overview", "Overview", "dashboard", [c("platform-overview", { label: "Overview" })]),
+      entry("overview", "Overview", "dashboard", [c("platform-overview", { label: "Overview" }), c("staff-dashboard")]),
       entry("users", "Users & roles", "users", [
         c("users", { label: "Accounts" }), c("field-officers"), c("notifications", { label: "Notifications sent" }),
       ], { badge: "approvals" }),
@@ -182,7 +184,7 @@ export const WORKSPACES = {
     title: "Education & Learning", page: "admin.html", roles: ["education_team", "super_admin"],
     question: "How are learning and education going, and what support is needed?",
     groups: [
-      entry("dashboard", "Dashboard", "dashboard", [c("admin-overview", { label: "Overview" }), c("education-overview", { label: "Teaching progress" }), c("admin-detail")]),
+      entry("dashboard", "Dashboard", "dashboard", [c("admin-overview", { label: "Overview" }), c("education-overview", { label: "Teaching progress" }), c("admin-detail"), c("staff-dashboard")]),
       entry("schools", "Schools", "school", [
         c("school-profiles"), c("teachers"), c("learners"), c("field-visits"),
         c("field-officers"), // which schools each field officer fills field returns for (3 December 2026)
@@ -198,7 +200,7 @@ export const WORKSPACES = {
     title: "Monitoring & Evaluation", page: "me.html", roles: ["me", "super_admin"],
     question: "Are HPF programmes achieving their intended results?",
     groups: [
-      entry("overview", "M&E overview", "target", [c("me-hub"), c("me-dashboard"), c("me-data")]),
+      entry("overview", "M&E overview", "target", [c("me-hub"), c("me-dashboard"), c("me-data"), c("staff-dashboard")]),
       entry("framework", "Results framework", "layers", [c("mel-framework", { label: "Programmes & indicators" }), c("mel-results")]),
       entry("analytics", "Dashboards & reports", "chart", [
         c("overview"), c("mel-reports"), c("reports", { label: "Exports" }), ...AREA_DASHBOARDS(),
@@ -217,7 +219,8 @@ export const WORKSPACES = {
     aliases: { reports: "forms", "school-profiles": "schools" },
     question: "What needs to happen at the schools I support?",
     groups: [
-      entry("dashboard", "Dashboard", "dashboard", [{ page: "dashboard", label: "Dashboard", icon: "dashboard" }]),
+      entry("dashboard", "Dashboard", "dashboard", [{ page: "dashboard", label: "Dashboard", icon: "dashboard" },
+        { page: "staff-dashboard", label: "Programme dashboard", icon: "chart", needs: ["programme.dashboard.view"], purpose: "Every activity in the portal and Kobo, for the whole programme, as charts. View only." }]),
       entry("schools", "My schools", "school", [
         { page: "schools", label: "Schools", icon: "school", heading: "My schools", purpose: "The schools you support." },
         { page: "teachers", label: "Teachers", icon: "teacher", needs: ["teachers.view"], heading: "Teachers at my schools",
