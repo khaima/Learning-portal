@@ -1,0 +1,11 @@
+{
+  "imports": {
+    "mysql2/promise": "npm:mysql2@3/promise",
+    "@std/assert": "jsr:@std/assert@1"
+  },
+  "tasks": {
+    "schema": "deno run --allow-read --allow-write gen-schema.ts",
+    "test": "deno test --allow-env --allow-read --allow-net --allow-sys",
+    "copy": "deno run --allow-env --allow-read --allow-write --allow-net --allow-sys --allow-run copy.ts"
+  }
+}

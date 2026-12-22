@@ -1,7 +1,8 @@
 # Moving the portal to HPF Kenya's own server (MariaDB)
 
-Status: **proposal, waiting for approval** (22 December 2026). Nothing in
-the live portal changes until a phase below is approved and its tests pass.
+Status (22 December 2026): **phase 1 built** on the `mariadb` branch — the
+MariaDB schema, its tests, and the copy tool ([mariadb/](../mariadb/README.md)).
+Nothing in the live portal has changed.
 
 ## Why
 
@@ -15,7 +16,7 @@ MariaDB, and its server side has to run on what the server can run.
 |---|---|---|
 | Pages | Static site (Vite), GitHub Pages / Vercel | 25,500 lines of JavaScript |
 | API | One Supabase Edge Function (Deno, Hono) | 222 routes, 19,100 lines; 8,200 lines of tests |
-| Database | Supabase PostgreSQL | 49 tables, 43 migrations; 10 triggers (change history, undo), row-level security on 51 tables, 11 PL/pgSQL functions, `jsonb`, arrays, `timestamptz`, `on conflict` upserts |
+| Database | Supabase PostgreSQL | 65 tables, about 8,600 rows, 43 migrations; 10 triggers (change history, undo), row-level security on 51 tables, 11 PL/pgSQL functions, `jsonb`, arrays, `timestamptz`, `on conflict` upserts |
 | Sign-in | Supabase Auth (staff email + password, reset emails); learner username + PIN in the API | 16 front-end files touch it |
 | Files | Supabase Storage (library, M&E evidence) | 12 calls |
 | Scheduled jobs | `pg_cron`: Kobo sync, notifications; GitHub Actions: nightly backup, uptime | 4 jobs |
@@ -41,18 +42,56 @@ which node deno 2>/dev/null; ls ~ ; df -h ~ | tail -1
 - **If only PHP runs** (typical shared hosting) the API is rewritten in
   PHP with the same routes and answers — **route B**.
 
+### Results (22 December 2026)
+
+| Check | Result |
+|---|---|
+| Machine | AlmaLinux 9.9, x86_64, 4 CPUs, 5.9 GB memory, 90 GB free disk |
+| Panel | DirectAdmin at `server-23-81-38-103.da.direct` (valid certificate; the IP address isn't) |
+| Web server | Apache 2.4.72 |
+| MariaDB | 10.11.20 |
+| PHP | 8.3.38 with pdo_mysql, mysqli, openssl, curl, mbstring, sodium, zip; 128 MB, no time limit on the command line |
+| Account | `admin` (DirectAdmin administrator), **no sudo**; cron allowed; no process limits |
+| Internet from the server | Reaches dl.deno.land |
+| Docker, Node, Deno | None installed |
+
+A server of HPF's own, without root for this account. Route A looks
+possible: Deno needs no installing (one file in `~/bin`) and cron can
+restart it. What's left to know is whether Apache can pass `/api/` to it.
+
+### Step 0b — can the API run there (route A)?
+
+In the DirectAdmin terminal (puts Deno in `~/bin`, runs a test server on the
+machine only, then stops it):
+
+```sh
+mkdir -p ~/bin && cd ~/bin
+V=$(curl -fsSL https://dl.deno.land/release-latest.txt)
+curl -fsSLO "https://dl.deno.land/release/$V/deno-x86_64-unknown-linux-gnu.zip"
+unzip -o deno-x86_64-unknown-linux-gnu.zip && rm deno-x86_64-unknown-linux-gnu.zip
+./deno --version | head -1
+nohup ./deno eval 'Deno.serve({hostname: "127.0.0.1", port: 8787}, () => new Response("deno ok"))' >/dev/null 2>&1 &
+sleep 3; curl -s http://127.0.0.1:8787; echo; kill %1
+/usr/sbin/httpd -M 2>/dev/null | grep -E "proxy_module|proxy_http|rewrite" || echo "modules: can't list"
+```
+
+Then in DirectAdmin (Admin level): **Custom HTTPD Configurations** — if it
+opens for humanpracticekenya.org, Apache can forward `/api/` to Deno there
+(`ProxyPass /api/ http://127.0.0.1:8787/`), no root needed.
+
 ## The phases
 
 Each phase is its own release on a `mariadb` branch, tested in GitHub
 Actions against a real MariaDB, and changes nothing live.
 
-1. **Schema and data copy.** The 49 tables in MariaDB 10.6+ (`jsonb` →
-   `JSON`, arrays → JSON arrays, `timestamptz` → `DATETIME(3)` in UTC,
-   `uuid` → `CHAR(36)`, row-level security → enforced in the API, which
-   already checks every request). A copy script reads Supabase and writes
-   MariaDB, then compares every table's count and a checksum; it can be
-   rerun up to the switch. The change-history triggers are rewritten for
-   MariaDB.
+1. **Schema and data copy — built.** The 65 tables in MariaDB 10.11 (`jsonb` →
+   `JSON`, arrays → JSON arrays, `timestamptz` → `DATETIME(6)` in UTC,
+   `uuid` → `UUID`, row-level security → enforced in the API, which
+   already checks every request). The change-history triggers and guards
+   are rewritten for MariaDB and tested. A copy tool reads Supabase, writes
+   MariaDB, then compares every row and column; it can be rerun up to the
+   switch. Its first run against the live data is started by hand (GitHub →
+   Actions → MariaDB → Run workflow, "copy" ticked).
 2. **Core.** Route A: the API's database calls go through one adapter for
    MariaDB. Route B: PHP 8.1+ router, the same permissions
    (`permissions.ts`), scopes (`scope.ts`) and JSON shapes.
