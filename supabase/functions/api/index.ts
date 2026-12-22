@@ -60,7 +60,7 @@ import {
   type IssueType as DqIssueType, qualityScore, SEVERITIES as DQ_SEVERITIES, type Snapshot as DqSnapshot,
   STATUS_MOVES as DQ_STATUS_MOVES, STATUSES as DQ_STATUSES,
 } from "./data_quality.ts";
-import { invitationEmail, type MailMessage, mailReady, type MailResult, sendMail } from "./mail.ts";
+import { invitationEmail, type MailMessage, mailReady, type MailResult, recoveryEmail, sendMail } from "./mail.ts";
 import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
@@ -109,29 +109,65 @@ const withActor: typeof fetch = (input, init) => {
 };
 
 /** Service-role client — bypasses RLS. Never expose this key to a browser. */
-const supabase: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY, {
+// On HPF Kenya's own server there's no Supabase key once sign-in and files have moved too.
+const supabase: SupabaseClient = createClient(SUPABASE_URL, SERVICE_KEY || "not-used-on-this-server", {
   auth: { persistSession: false, autoRefreshToken: false },
   global: { fetch: withActor },
 });
+/** The portal's addresses: where emailed links may lead. */
+const PORTAL_URLS = (Deno.env.get("PORTAL_URLS") ?? "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/,https://humanpracticekenya.org/")
+  .split(",").map((s) => s.trim()).filter(Boolean);
+
 /**
  * The database. With MARIADB_URL set (HPF Kenya's own server,
  * docs/MARIADB-MIGRATION.md) the data lives in MariaDB, through a client
- * with the same interface (mariadb.ts); sign-in and files stay with
- * Supabase until they move too. Without it, Supabase, as always.
+ * with the same interface (mariadb.ts). There, staff sign-in moves too
+ * when HPF_AUTH_SIGNING_KEY is set (local_auth.ts), and files when
+ * HPF_FILES_DIR is (local_storage.ts); until then they stay with Supabase.
+ * Without MARIADB_URL, Supabase for everything, as always.
  */
 const MARIADB_URL = Deno.env.get("MARIADB_URL");
 let admin: SupabaseClient = supabase;
+let localAuth: import("./local_auth.ts").LocalAuth | null = null;
+let localFiles: import("./local_storage.ts").LocalStorage | null = null;
 if (MARIADB_URL) {
-  // A variable specifier keeps the MariaDB driver out of the Supabase bundle.
-  const mod = "./mariadb.ts";
+  // Variable specifiers keep the MariaDB driver (and bcrypt) out of the Supabase bundle.
+  const mod = "./mariadb.ts", authMod = "./local_auth.ts", filesMod = "./local_storage.ts";
   const { createMariaClient } = await import(mod) as typeof import("./mariadb.ts");
-  admin = createMariaClient({
+  const maria = createMariaClient({
     url: MARIADB_URL,
     context: () => changeContext(),
     passthrough: { auth: supabase.auth, storage: supabase.storage },
     cronSecret: Deno.env.get("NOTIFY_CRON_SECRET") ?? undefined,
     secretsKey: Deno.env.get("HPF_SECRETS_KEY") ?? undefined,
-  }) as unknown as SupabaseClient;
+  });
+  const signingKey = Deno.env.get("HPF_AUTH_SIGNING_KEY");
+  if (signingKey) {
+    const { LocalAuth } = await import(authMod) as typeof import("./local_auth.ts");
+    localAuth = new LocalAuth({
+      pool: () => maria.pool(),
+      issuer: `${SUPABASE_URL}/auth/v1`,
+      signingKey,
+      siteUrls: PORTAL_URLS,
+      sendRecoveryEmail: async (to, link) => {
+        const sent = await sendMail({ to, ...recoveryEmail(link) });
+        return sent.ok ? { ok: true } : { ok: false, error: sent.error };
+      },
+    });
+  }
+  const filesDir = Deno.env.get("HPF_FILES_DIR");
+  if (filesDir) {
+    const { LocalStorage } = await import(filesMod) as typeof import("./local_storage.ts");
+    localFiles = new LocalStorage({
+      pool: () => maria.pool(),
+      dir: filesDir,
+      publicUrl: `${SUPABASE_URL}/storage/v1`,
+      secretsKey: Deno.env.get("HPF_SECRETS_KEY") ?? "",
+    });
+  }
+  maria.useAuth(localAuth);
+  maria.useStorage(localFiles);
+  admin = maria as unknown as SupabaseClient;
 }
 /** Tests only (authz_test.ts): swap in an in-memory stand-in. */
 export function __setAdminClientForTests(client: unknown) {
@@ -1043,6 +1079,7 @@ app.use("*", async (c, next) => {
 const AUTH_ISSUER = `${SUPABASE_URL}/auth/v1`;
 let signingKeys: { keys: Jwk[]; at: number } | null = null;
 async function loadSigningKeys(refresh: boolean): Promise<Jwk[]> {
+  if (localAuth) return localAuth.publicKeys(); // signed here, on HPF Kenya's server
   if (signingKeys && (!refresh || Date.now() - signingKeys.at < 60_000)) return signingKeys.keys;
   const listOf = (v: unknown): Jwk[] => {
     const keys = Array.isArray(v) ? v : (v as { keys?: unknown })?.keys;
@@ -9030,8 +9067,6 @@ app.get("/users", requirePermission("users.view"), async (c) => {
 /* The portal's own addresses (PORTAL_URLS secret, comma-separated; the
    live sites by default). Links the server puts in an email or a reset
    redirect only ever point at one of these. */
-const PORTAL_URLS = (Deno.env.get("PORTAL_URLS") ?? "https://learning-portal-mu-two.vercel.app/,https://khaima.github.io/Learning-portal/,https://humanpracticekenya.org/")
-  .split(",").map((s) => s.trim()).filter(Boolean);
 /** The portal address the browser asked for (its folder, or its index.html), if it's one of ours; else the first. */
 function portalBase(asked: unknown): string {
   const bases = PORTAL_URLS.map((u) => new URL(u.endsWith("/") ? u : u + "/"));
@@ -9679,6 +9714,7 @@ async function lastBackupDay(): Promise<string | null> {
 /** Whether Supabase Auth still lets anyone create an account directly
     (null: it couldn't be asked). Accounts should come only from the portal. */
 async function publicSignupsOpen(): Promise<boolean | null> {
+  if (localAuth) return false; // on HPF Kenya's server accounts only ever come from the portal
   try {
     const res = await fetch(`${AUTH_ISSUER}/settings`, { headers: { apikey: SERVICE_KEY }, signal: AbortSignal.timeout(3000) });
     if (!res.ok) return null;
@@ -11492,5 +11528,36 @@ app.onError((err, c) => {
   return c.json({ error: "Server error" }, 500);
 });
 
+/**
+ * HPF Kenya's own server (docs/MARIADB-MIGRATION.md): one process answers
+ * the addresses Supabase did, under one public address (SUPABASE_URL there):
+ * /functions/v1/api/… (the API), /auth/v1/… (sign-in) and /storage/v1/…
+ * (files). Apache passes requests on (.htaccess) and appends the caller's
+ * address to X-Forwarded-For; only that last entry is trusted, so nobody
+ * can claim another address to get around the brakes on guessing.
+ */
+export function serverFetch(req: Request): Response | Promise<Response> {
+  const url = new URL(req.url);
+  const headers = new Headers(req.headers);
+  const hops = (headers.get("x-forwarded-for") ?? "").split(",").map((s) => s.trim()).filter(Boolean);
+  headers.delete("cf-connecting-ip");
+  headers.delete("x-forwarded-for");
+  headers.delete("x-real-ip");
+  if (hops.length) {
+    headers.set("x-real-ip", hops[hops.length - 1]);
+    headers.set("x-forwarded-for", hops[hops.length - 1]);
+  }
+  const pass = (path: string) => new Request(new URL(path + url.search, url), { method: req.method, headers, body: req.body, redirect: "manual", signal: req.signal });
+  if (url.pathname.startsWith("/functions/v1/api/") || url.pathname === "/functions/v1/api") return app.fetch(pass(url.pathname.slice("/functions/v1".length)));
+  if (url.pathname.startsWith("/auth/v1/") && localAuth) return localAuth.routes.fetch(pass(url.pathname));
+  if (url.pathname.startsWith("/storage/v1/") && localFiles) return localFiles.routes.fetch(pass(url.pathname));
+  return new Response("Not found", { status: 404 });
+}
+
 // The authorization tests import `app` directly instead of serving it.
-if (!Deno.env.get("HPF_API_TEST")) Deno.serve(app.fetch);
+if (!Deno.env.get("HPF_API_TEST")) {
+  if (Deno.env.get("HPF_SERVER")) {
+    // HPF Kenya's server: on 127.0.0.1 only, behind Apache.
+    Deno.serve({ hostname: "127.0.0.1", port: Number(Deno.env.get("PORT") ?? 8787) }, serverFetch);
+  } else Deno.serve(app.fetch);
+}

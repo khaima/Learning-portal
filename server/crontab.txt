@@ -1,0 +1,9 @@
+# HPF Digital Learning Portal on HPF Kenya's server. Add these lines in
+# DirectAdmin → Advanced Features → Cron Jobs (or `crontab -e`). Times are the server's.
+# Keep the API running (starts it again within a minute if it stops or the server restarts):
+* * * * *  sh $HOME/hpf/app/server/run-api.sh
+# Notifications, seven past each hour; Kobo sync, 37 past (as on Supabase):
+7 * * * *  sh $HOME/hpf/app/server/jobs.sh notifications
+37 * * * * sh $HOME/hpf/app/server/jobs.sh kobo
+# The nightly backup, 02:15:
+15 2 * * * sh $HOME/hpf/app/server/backup.sh

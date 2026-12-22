@@ -511,8 +511,8 @@ const CONTEXT_VARS: [string, string][] = [
 
 export class MariaClient {
   private poolP: Promise<Any> | null = null;
-  readonly auth: Any;
-  readonly storage: Any;
+  auth: Any;
+  storage: Any;
 
   constructor(private opts: MariaOptions) {
     const notYet = (what: string) => new Proxy({}, {
@@ -520,6 +520,14 @@ export class MariaClient {
     });
     this.auth = opts.passthrough?.auth ?? new Proxy({}, { get: (_t, k) => k === "admin" ? notYet("Sign-in") : notYet("Sign-in")[k as never] });
     this.storage = opts.passthrough?.storage ?? { from: () => notYet("File storage") };
+  }
+
+  /** Sign-in and files on this server (local_auth.ts, local_storage.ts), in place of Supabase's. */
+  useAuth(a: unknown) {
+    if (a) this.auth = a;
+  }
+  useStorage(s: unknown) {
+    if (s) this.storage = s;
   }
 
   /** The connection pool, made on first use. UTC, strict, exact numbers and dates as text. */

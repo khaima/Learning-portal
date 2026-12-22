@@ -131,3 +131,40 @@ export function invitationEmail(o: {
 </body></html>`;
   return { subject, html, text };
 }
+
+/** "Set a new password" — on HPF Kenya's own server, where the portal sends it (local_auth.ts). */
+export function recoveryEmail(link: string): { subject: string; html: string; text: string } {
+  const subject = "Set a new password for the HPF Digital Learning Portal";
+  const text = [
+    "Someone asked to set a new password for your HPF Digital Learning Portal account.",
+    "",
+    "Choose your new password here (the link works once, for an hour):",
+    link,
+    "",
+    "Didn't ask for this? Ignore this email — your password stays as it is.",
+    "",
+    "Human Practice Foundation · HPF Digital Learning Portal",
+  ].join("\n");
+  const html = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><meta name="color-scheme" content="light"><title>${esc(subject)}</title></head>
+<body style="margin:0;padding:0;background:#FAF6EF;font-family:Arial,Helvetica,sans-serif;color:#14213D;">
+  <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="background:#FAF6EF;"><tr><td align="center" style="padding:24px 12px;">
+    <table role="presentation" width="100%" cellpadding="0" cellspacing="0" style="max-width:520px;background:#FFFFFF;border:1px solid #E4DACB;border-radius:14px;">
+      <tr><td style="background:#1E4C8A;border-radius:14px 14px 0 0;padding:18px 24px;">
+        <div style="font-size:18px;font-weight:bold;color:#FFFFFF;">HPF Digital Learning Portal</div>
+        <div style="font-size:13px;color:#DCE6F3;margin-top:2px;">Human Practice Foundation</div>
+      </td></tr>
+      <tr><td style="padding:24px;">
+        <h1 style="margin:0 0 12px;font-size:20px;line-height:1.3;color:#14213D;">Set a new password</h1>
+        <p style="margin:0 0 16px;font-size:15px;line-height:1.55;color:#3D4C6B;">Someone asked to set a new password for your portal account. The link works once, for an hour.</p>
+        <table role="presentation" cellpadding="0" cellspacing="0" style="margin:0 0 20px;"><tr><td style="background:#1E4C8A;border-radius:10px;">
+          <a href="${esc(link)}" style="display:inline-block;padding:12px 22px;font-size:15px;font-weight:bold;color:#FFFFFF;text-decoration:none;">Choose a new password</a>
+        </td></tr></table>
+        <p style="margin:0 0 20px;font-size:12px;line-height:1.5;word-break:break-all;"><a href="${esc(link)}" style="color:#1E4C8A;">${esc(link)}</a></p>
+        <p style="margin:0;padding:12px 14px;background:#FBE7D4;border-radius:10px;font-size:13px;line-height:1.5;color:#7A4317;">Didn't ask for this? Ignore this email — your password stays as it is.</p>
+      </td></tr>
+    </table>
+  </td></tr></table>
+</body></html>`;
+  return { subject, html, text };
+}

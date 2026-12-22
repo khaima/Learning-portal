@@ -41,6 +41,48 @@ CREATE TABLE `app_secrets` (
 ) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
   COMMENT='Secrets the portal keeps (was Supabase Vault), encrypted by the API with HPF_SECRETS_KEY';
 
+CREATE TABLE `auth_refresh_tokens` (
+  `token_hash` CHAR(64) NOT NULL,
+  `session_id` UUID NOT NULL,
+  `user_id` UUID NOT NULL,
+  `parent_hash` CHAR(64) NULL,
+  `signed_in_at` BIGINT NOT NULL,
+  `method` VARCHAR(20) NOT NULL,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `revoked_at` DATETIME(6) NULL,
+  PRIMARY KEY (`token_hash`),
+  KEY `auth_refresh_tokens_session_idx` (`session_id`, `revoked_at`),
+  KEY `auth_refresh_tokens_user_idx` (`user_id`, `revoked_at`),
+  KEY `auth_refresh_tokens_parent_idx` (`parent_hash`),
+  CONSTRAINT `auth_refresh_tokens_user_fkey` FOREIGN KEY (`user_id`) REFERENCES `auth_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+  COMMENT='Sign-in sessions: refresh tokens as SHA-256 hashes, rotated on each use';
+
+CREATE TABLE `auth_one_time_tokens` (
+  `token_hash` CHAR(64) NOT NULL,
+  `user_id` UUID NOT NULL,
+  `kind` VARCHAR(20) NOT NULL,
+  `expires_at` DATETIME(6) NOT NULL,
+  `used_at` DATETIME(6) NULL,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  PRIMARY KEY (`token_hash`),
+  KEY `auth_one_time_tokens_user_idx` (`user_id`, `kind`, `created_at`),
+  CONSTRAINT `auth_one_time_tokens_kind_check` CHECK (`kind` IN ('recovery')),
+  CONSTRAINT `auth_one_time_tokens_user_fkey` FOREIGN KEY (`user_id`) REFERENCES `auth_users` (`id`) ON DELETE CASCADE
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+  COMMENT='Emailed links (set a new password): SHA-256 hashes, once, for an hour';
+
+CREATE TABLE `storage_objects` (
+  `bucket` VARCHAR(64) NOT NULL,
+  `name` VARCHAR(700) NOT NULL,
+  `content_type` VARCHAR(255) NOT NULL,
+  `size` BIGINT NOT NULL,
+  `created_at` DATETIME(6) NOT NULL DEFAULT CURRENT_TIMESTAMP(6),
+  `updated_at` DATETIME(6) NULL,
+  PRIMARY KEY (`bucket`, `name`)
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_bin
+  COMMENT='Stored files (in HPF_FILES_DIR): their type and size';
+
 CREATE TABLE `academic_years` (
   `id` VARCHAR(255) NOT NULL,
   `label` MEDIUMTEXT NOT NULL,

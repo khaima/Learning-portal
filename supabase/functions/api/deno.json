@@ -3,7 +3,8 @@
     "hono": "npm:hono@4",
     "hono/cors": "npm:hono@4/cors",
     "@supabase/supabase-js": "npm:@supabase/supabase-js@2",
-    "mysql2/promise": "npm:mysql2@3/promise"
+    "mysql2/promise": "npm:mysql2@3/promise",
+    "bcryptjs": "npm:bcryptjs@3"
   },
   "tasks": {
     "test": "deno test --allow-env --allow-read",

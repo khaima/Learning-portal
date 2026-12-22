@@ -14,7 +14,7 @@ name: MariaDB
 on:
   push:
     branches: [mariadb]
-    paths: ["mariadb/**", "supabase/functions/api/**", ".github/workflows/mariadb.yml"]
+    paths: ["mariadb/**", "supabase/functions/api/**", "server/**", ".github/workflows/mariadb.yml"]
   workflow_dispatch:
     inputs:
       copy:
@@ -60,6 +60,12 @@ jobs:
       - name: The API's MariaDB client against MariaDB 10.11
         working-directory: supabase/functions/api
         run: deno test --allow-all mariadb_test.ts
+      - name: Sign-in and files on MariaDB 10.11, through the pages' own libraries
+        working-directory: supabase/functions/api
+        run: deno test --allow-all local_server_test.ts
+      - name: The server scripts parse
+        working-directory: server
+        run: for f in *.sh; do sh -n "$f"; done
 
   # All of the API's own tests, with every database call also made on MariaDB
   # and compared (supabase/functions/api/mariadb_mirror.ts). The tests decide

@@ -1,8 +1,9 @@
 # Moving the portal to HPF Kenya's own server (MariaDB)
 
-Status (22 December 2026): **route A confirmed; phases 1 and 2 built; phase 3's test run done** on
-the `mariadb` branch — the MariaDB schema, its tests, the copy tool ([mariadb/](../mariadb/README.md)),
-and all of the API's tests run on MariaDB too.
+Status (22 December 2026): **phases 1–4 built** on the `mariadb` branch — the MariaDB schema and
+copy tool ([mariadb/](../mariadb/README.md)), the API on MariaDB with all its tests run there too,
+and sign-in, files, jobs, backups and email on the server itself ([server/](../server/README.md)).
+Next: phase 5, the trial on the server.
 Nothing in the live portal has changed.
 
 ## Why
@@ -137,13 +138,39 @@ Actions against a real MariaDB, and changes nothing live.
      missing fields a real database fills in or refuses (duplicate codes,
      blank required values), ids each side makes up differently, and a
      test clock MariaDB doesn't share.
-4. **Sign-in, files, jobs, email.** Sign-in issued by the portal itself
-   (staff passwords re-hashed on first sign-in if Supabase's hashes can be
-   exported, otherwise a reset link to everyone); files in a folder outside
-   `public_html`, served only through the API; cron jobs for Kobo sync,
-   notifications and the nightly backup (`mysqldump`, kept off the server
-   too); the host's mail or an SMTP provider.
-5. **Trial and switch.** A full copy on the server at a test address,
+4. **Sign-in, files, jobs, email — built.** On the server one Deno
+   process answers the three addresses Supabase did, under one public
+   address (`SUPABASE_URL` there, e.g. `…/hpf`, passed on by Apache):
+   `/functions/v1/api/…` (the API), `/auth/v1/…` and `/storage/v1/…`. So
+   the pages change nothing but that address.
+   - **Sign-in** (`local_auth.ts`): email and password (Google is off on
+     the live site). Accounts are copied with their bcrypt hashes, so
+     **nobody needs a new password**. Hour-long ES256 tokens the API checks
+     as it checks Supabase's; refresh tokens stored hashed and rotated, a
+     reused one ends the session; brakes on password guessing; "Forgot
+     password?" emails a link that works once, for an hour, and only leads
+     back to the portal. The API's own calls (create an account, block,
+     temporary password, change email, last sign-ins) work as before.
+   - **Files** (`local_storage.ts`): in `HPF_FILES_DIR`, outside
+     `public_html`, reached only through signed links (uploads: two
+     hours; views and downloads: as the API asks). Supabase's limits kept
+     (library 50 MB; signatures 400 kB, PNG/JPEG). Pages and files share
+     one address, so a file can never act as a page (HTML/SVG only
+     download; nosniff and a sandbox on everything). Video can be
+     scrubbed (range requests).
+   - **Jobs, backup, keeping it running** (`server/`): cron runs the two
+     hourly jobs as pg_cron did, a nightly database dump that is checked
+     before it's kept (35 days, monthly for a year, files monthly), and
+     starts the API again within a minute if it stops.
+   - **Email**: invitations and "set a new password" both go through the
+     mail provider the portal already uses (`MAIL_*`).
+   Tested with the pages' own sign-in and upload libraries against
+   MariaDB 10.11 (`local_server_test.ts`, in CI), including the whole
+   server process started as it will run there.
+5. **Trial and switch.** Still to do for it: put the code and settings
+   on the server (`server/README.md`), copy the database (with password
+   hashes) and the stored files from Supabase to it, and build the pages
+   with the server's address. Then: a full copy on the server at a test address,
    checked side by side with the live portal; then a planned switch on a
    quiet day (copy the data again, point the pages at the new API). Supabase
    stays, read-only, for four weeks as the way back.
