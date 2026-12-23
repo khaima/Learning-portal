@@ -20,12 +20,15 @@ while :; do
   printf 'Supabase access token (not shown), then Enter: ' >&2
   read -r line || { stty echo 2>/dev/null || true; echo; echo "No token given."; exit 1; }
   printf '\n' >&2
-  SUPABASE_ACCESS_TOKEN=$(printf '%s' "$line" | sed 's/\x1b\[20[01]~//g' | tr -d '[:space:]')
-  case "$SUPABASE_ACCESS_TOKEN" in
-    "") continue ;;
-    sbp_*) break ;;
-    *) echo "That doesn't look like a Supabase access token (they start with sbp_). Try again." >&2 ;;
-  esac
+  # Only the token itself: sbp_ and letters, digits and underscores.
+  SUPABASE_ACCESS_TOKEN=$(printf '%s' "$line" | grep -o 'sbp_[A-Za-z0-9_]*' | head -n 1)
+  [ -n "$SUPABASE_ACCESS_TOKEN" ] || { [ -n "$(printf '%s' "$line" | tr -d '[:space:]')" ] && echo "That isn't a Supabase access token (they start with sbp_). Try again." >&2; continue; }
+  # Ask Supabase before starting, so a wrong token can simply be pasted again.
+  tail4=$(printf '%s' "$SUPABASE_ACCESS_TOKEN" | tail -c 4)
+  code=$(printf 'Authorization: Bearer %s\n' "$SUPABASE_ACCESS_TOKEN" | curl -s -o /dev/null -w '%{http_code}' -m 20 -H @- \
+    "https://api.supabase.com/v1/projects/${SUPABASE_PROJECT_REF:-fwpqytrdlmxymvegvgji}")
+  [ "$code" = "200" ] && break
+  echo "Supabase refused the token ending …$tail4 (answer $code). Paste it again, or make a new one." >&2
 done
 stty echo 2>/dev/null || true
 echo "Token received." >&2
