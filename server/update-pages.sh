@@ -5,6 +5,8 @@
 #   sh update-pages.sh live       → public_html         (the switch, phase 5's last step)
 # What was there is kept first as ~/hpf/pages-before-YYYYMMDD-HHMMSS.tar.gz.
 set -eu
+# The web server must be able to read the pages (setup.sh keeps its own files private).
+umask 022
 HPF="${HPF_HOME:-$HOME/hpf}"
 SITE="${HPF_SITE:-$HOME/domains/humanpracticekenya.org/public_html}"
 REPO="${HPF_REPO:-https://github.com/khaima/Learning-portal.git}"
@@ -28,5 +30,7 @@ cd "$work/pages"
 find . -type d -exec mkdir -p "$dest/{}" \;
 find . -type f ! -name '*.html' ! -name 'sw.js' -exec cp -p {} "$dest/{}" \;
 find . -type f \( -name '*.html' -o -name 'sw.js' \) -exec cp -p {} "$dest/{}" \;
-find "$dest" -path "$dest/hpf" -prune -o -type d -exec chmod 755 {} + 2>/dev/null || true
+# Readable by the web server, whatever the copy kept: folders 755, files 644.
+find . -type d -exec chmod 755 "$dest/{}" \;
+find . -type f -exec chmod 644 "$dest/{}" \;
 echo "pages $(cat BUILD) are in $dest"
