@@ -38,7 +38,10 @@ async function pg<T>(sql: string): Promise<T> {
       res = await fetch(`${(Deno.env.get("SUPABASE_API_URL") ?? "https://api.supabase.com").replace(/\/$/, "")}/v1/projects/${REF}/database/query`, {
         method: "POST",
         headers: { Authorization: `Bearer ${TOKEN}`, "Content-Type": "application/json" },
-        body: JSON.stringify({ query: sql, read_only: true }),
+        // Not the API's read_only mode: its account can't see triggers or
+        // constraints (information_schema hides them), so the structure check
+        // would be wrong. Every query here is a SELECT; nothing is written.
+        body: JSON.stringify({ query: sql }),
         signal: AbortSignal.timeout(120_000),
       });
     } catch { /* the network: try again below */ }
@@ -117,6 +120,9 @@ function selectList(t: Tbl): string {
 
 async function liveCatalog(): Promise<Catalog> {
   const cat = await pg<Catalog>(await Deno.readTextFile(new URL("catalog.sql", here)));
+  for (const k of Object.keys(catalog) as (keyof Catalog)[]) {
+    if (!Array.isArray(cat?.[k])) throw new Error(`Supabase's answer has no ${String(k)} list — the structure couldn't be read.`);
+  }
   cat.triggers.sort((a, b) => (a.t + a.name + a.ev < b.t + b.name + b.ev ? -1 : 1));
   return cat;
 }
