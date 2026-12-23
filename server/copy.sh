@@ -12,8 +12,23 @@ HPF="${HPF_HOME:-$HOME/hpf}"
 DENO="${DENO:-$HOME/bin/deno}"
 [ -f "$HPF/env" ] || { echo "Run setup.sh first."; exit 1; }
 set -a; . "$HPF/env"; set +a
-printf 'Supabase access token (not shown): ' >&2
-stty -echo 2>/dev/null || true; read -r SUPABASE_ACCESS_TOKEN; stty echo 2>/dev/null || true; printf '\n' >&2
+# Web terminals may send an Enter before the pasted text, or wrap it in
+# paste markers: skip empty lines, strip markers and spaces, and check the shape.
+SUPABASE_ACCESS_TOKEN=""
+stty -echo 2>/dev/null || true
+while :; do
+  printf 'Supabase access token (not shown), then Enter: ' >&2
+  read -r line || { stty echo 2>/dev/null || true; echo; echo "No token given."; exit 1; }
+  printf '\n' >&2
+  SUPABASE_ACCESS_TOKEN=$(printf '%s' "$line" | sed 's/\x1b\[20[01]~//g' | tr -d '[:space:]')
+  case "$SUPABASE_ACCESS_TOKEN" in
+    "") continue ;;
+    sbp_*) break ;;
+    *) echo "That doesn't look like a Supabase access token (they start with sbp_). Try again." >&2 ;;
+  esac
+done
+stty echo 2>/dev/null || true
+echo "Token received." >&2
 export SUPABASE_ACCESS_TOKEN
 # The API mustn't write while its database is being replaced.
 [ -f "$HPF/api.pid" ] && kill "$(cat "$HPF/api.pid")" 2>/dev/null || true
