@@ -15,8 +15,15 @@ select json_build_object(
     where n.nspname = 'public'),
   'idx', (select json_agg(json_build_object('t', tablename, 'name', indexname, 'def', indexdef) order by tablename, indexname)
     from pg_indexes where schemaname = 'public'),
-  'triggers', (select json_agg(distinct jsonb_build_object('t', event_object_table, 'name', trigger_name, 'when', action_timing, 'ev', event_manipulation, 'act', action_statement))
-    from information_schema.triggers where trigger_schema = 'public'),
+  -- From pg_trigger, not information_schema.triggers: that view hides
+  -- triggers from any account that doesn't own the table (the Management
+  -- API's). Same shape: one entry per event.
+  'triggers', (select json_agg(distinct jsonb_build_object('t', c.relname, 'name', t.tgname,
+      'when', case when t.tgtype & 2 <> 0 then 'BEFORE' when t.tgtype & 64 <> 0 then 'INSTEAD OF' else 'AFTER' end,
+      'ev', e.ev, 'act', substring(pg_get_triggerdef(t.oid) from 'EXECUTE (?:FUNCTION|PROCEDURE) .*$')))
+    from pg_trigger t join pg_class c on c.oid = t.tgrelid join pg_namespace n on n.oid = c.relnamespace
+    cross join lateral (values (4, 'INSERT'), (8, 'DELETE'), (16, 'UPDATE')) as e(bit, ev)
+    where n.nspname = 'public' and not t.tgisinternal and t.tgtype & e.bit <> 0),
   'funcs', (select json_agg(json_build_object('name', p.proname, 'lang', l.lanname) order by p.proname)
     from pg_proc p join pg_namespace n on n.oid = p.pronamespace join pg_language l on l.oid = p.prolang
     where n.nspname = 'public')
