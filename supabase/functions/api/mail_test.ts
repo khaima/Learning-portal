@@ -6,7 +6,7 @@
  *   deno test --allow-env --config deno.json mail_test.ts
  */
 import { assert, assertEquals } from "jsr:@std/assert@1";
-import { invitationEmail, mailReady, sendMail } from "./mail.ts";
+import { invitationEmail, mailReady, mimeMessage, sendMail, type SendmailRunner } from "./mail.ts";
 
 const KEY = "re_test_key_not_real";
 function withEnv(vars: Record<string, string | undefined>, fn: () => Promise<void>) {
@@ -93,3 +93,71 @@ Deno.test("the invitation email: the link, the role and place, the expiry — an
   assert(m.html.includes("Grace &lt;script&gt;") && !m.html.includes("<script>"), "names are escaped");
   assert(!/<img\b/i.test(m.html), "no images");
 });
+
+/* ---- the server's own mail (sendmail) ---- */
+
+function sendmailRecorder(ok = true, stderr = "") {
+  const calls: { program: string; args: string[]; input: string }[] = [];
+  const run: SendmailRunner = (program, args, input) => {
+    calls.push({ program, args, input: new TextDecoder().decode(input) });
+    return Promise.resolve({ ok, stderr });
+  };
+  return { run, calls };
+}
+const SENDMAIL = { MAIL_PROVIDER: "sendmail", MAIL_API_KEY: undefined, MAIL_FROM: "noreply@humanpracticekenya.org", MAIL_FROM_NAME: undefined, MAIL_SENDMAIL: undefined };
+const decode = (b64: string) => new TextDecoder().decode(Uint8Array.from(atob(b64.replace(/\s+/g, "")), (c) => c.charCodeAt(0)));
+
+Deno.test("sendmail: ready without a key; the recipient goes on the command line, not taken from headers", withEnv(SENDMAIL, async () => {
+  assertEquals(mailReady(), true);
+  const { run, calls } = sendmailRecorder();
+  const f = (() => { throw new Error("no network for sendmail"); }) as unknown as typeof fetch;
+  assertEquals(await sendMail(MSG, f, run), { ok: true, id: null });
+  assertEquals(calls.length, 1);
+  assertEquals(calls[0].program, "/usr/sbin/sendmail");
+  assertEquals(calls[0].args, ["-i", "-f", "noreply@humanpracticekenya.org", "--", "new@school.org"]);
+  const m = calls[0].input;
+  assert(m.includes("\r\nTo: <new@school.org>\r\n"));
+  assert(m.includes("\r\nReply-To: <admin@humanpractice.org>\r\n"));
+  assert(m.startsWith("From: =?UTF-8?B?"));
+  assert(m.includes("<noreply@humanpracticekenya.org>"));
+  assert(/\r\nMessage-ID: <[0-9a-f-]+@humanpracticekenya\.org>\r\n/.test(m));
+  assert(m.includes('Content-Type: multipart/alternative; boundary="hpf-'));
+}));
+
+Deno.test("sendmail: subject and both bodies arrive intact in any language", withEnv(SENDMAIL, () => {
+  const text = "Karibu — new password. Ñ, é, 中文\n.\nlast line";
+  const m = mimeMessage({ from: "noreply@humanpracticekenya.org", fromName: "HPF Digital Learning Portal" },
+    { to: "a@b.org", subject: "Weka nenosiri jipya — HPF", html: "<p>Karibu 中文</p>", text }, new Date("2026-12-23T08:00:00Z"), "id-1");
+  const subj = m.match(/\r\nSubject: =\?UTF-8\?B\?([^?]+)\?=\r\n/)![1];
+  assertEquals(decode(subj), "Weka nenosiri jipya — HPF");
+  assert(m.includes("\r\nDate: Wed, 23 Dec 2026 08:00:00 +0000\r\n"));
+  const parts = m.split("--hpf-id-1");
+  assertEquals(parts.length, 4);
+  assertEquals(decode(parts[1].split("\r\n\r\n")[1]), text);
+  assertEquals(decode(parts[2].split("\r\n\r\n")[1]), "<p>Karibu 中文</p>");
+  // No line is longer than MIME allows.
+  assert(m.split("\r\n").every((l) => l.length <= 998));
+  return Promise.resolve();
+}));
+
+Deno.test("sendmail: an address that could add headers or recipients is refused before anything runs", withEnv(SENDMAIL, async () => {
+  const { run, calls } = sendmailRecorder();
+  for (const to of ["a@b.org\r\nBcc: x@y.org", "a@b.org, c@d.org", "<a@b.org>", "-oQ/tmp@x.org x"]) {
+    const r = await sendMail({ ...MSG, to }, fetch, run);
+    assertEquals(r.ok, false, to);
+  }
+  assertEquals((await sendMail({ ...MSG, replyTo: "x@y.org\nBcc: z@q.org" }, fetch, run)).ok, false);
+  assertEquals(calls.length, 0);
+  // A subject with a line break stays one header.
+  const m = mimeMessage({ from: "n@h.org", fromName: "N" }, { ...MSG, subject: "Hi\r\nBcc: evil@x.org" });
+  assert(!/\r\nBcc:/i.test(m));
+}));
+
+Deno.test("sendmail: a refusal says the server's mail system refused, with its reason", withEnv({ ...SENDMAIL, MAIL_SENDMAIL: "/opt/sm" }, async () => {
+  const { run, calls } = sendmailRecorder(false, "sendmail: fatal: no such user\n");
+  const r = await sendMail(MSG, fetch, run);
+  assertEquals(r, { ok: false, error: "the server's mail system refused the message (sendmail: fatal: no such user)" });
+  assertEquals(calls[0].program, "/opt/sm");
+  const boom: SendmailRunner = () => Promise.reject(Object.assign(new Error("x"), { name: "NotFound" }));
+  assertEquals(await sendMail(MSG, fetch, boom), { ok: false, error: "couldn't start the server's mail program (NotFound)" });
+}));

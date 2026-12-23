@@ -8,11 +8,16 @@
    ports, and an HTTPS API is the more reliable path anyway).
 
    Edge Function secrets (set by scripts/configure-auth.mjs):
-     MAIL_PROVIDER   resend | brevo
+     MAIL_PROVIDER   resend | brevo | sendmail
      MAIL_API_KEY    the provider's API key (Resend: the same key as its SMTP
-                     password; Brevo: an API key, not the SMTP key)
+                     password; Brevo: an API key, not the SMTP key). Not for sendmail.
      MAIL_FROM       sender address on the provider's verified domain
      MAIL_FROM_NAME  optional, default "HPF Digital Learning Portal"
+
+   sendmail is for HPF Kenya's own server (docs/MARIADB-MIGRATION.md): the
+   message goes to the server's mail system (MAIL_SENDMAIL, default
+   /usr/sbin/sendmail), which signs it (DKIM) and delivers it — no outside
+   account or key. The API needs --allow-run for that one program.
 
    Nothing secret is ever returned or logged — only the provider's reason
    when it refuses.
@@ -20,16 +25,22 @@
 
 export type MailMessage = { to: string; subject: string; html: string; text: string; replyTo?: string | null };
 export type MailResult = { ok: true; id: string | null } | { ok: false; error: string };
-type Settings = { provider: "resend" | "brevo"; key: string; from: string; fromName: string };
+type Settings = { provider: "resend" | "brevo" | "sendmail"; key: string; from: string; fromName: string };
+/** Runs the sendmail program with the message on its input; tests swap in a recorder. */
+export type SendmailRunner = (program: string, args: string[], input: Uint8Array) => Promise<{ ok: boolean; stderr: string }>;
 
 const get = (k: string) => (Deno.env.get(k) ?? "").trim();
+// One address, nothing that could start another header line.
+const EMAIL = /^[^@\s<>"',;]+@[^@\s<>"',;]+\.[^@\s<>"',;]+$/;
 
 /** The configured provider, or null when invitation email isn't set up. */
 export function mailSettings(): Settings | null {
   const provider = get("MAIL_PROVIDER").toLowerCase();
   const key = get("MAIL_API_KEY");
   const from = get("MAIL_FROM");
-  if ((provider !== "resend" && provider !== "brevo") || !key || !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(from)) return null;
+  if (!EMAIL.test(from)) return null;
+  if (provider === "sendmail") return { provider, key: "", from, fromName: get("MAIL_FROM_NAME") || "HPF Digital Learning Portal" };
+  if ((provider !== "resend" && provider !== "brevo") || !key) return null;
   return { provider, key, from, fromName: get("MAIL_FROM_NAME") || "HPF Digital Learning Portal" };
 }
 export const mailReady = () => mailSettings() !== null;
@@ -43,9 +54,10 @@ function reason(status: number, body: unknown): string {
   return msg || `the mail provider answered ${status}`;
 }
 
-export async function sendMail(msg: MailMessage, fetchImpl: typeof fetch = fetch): Promise<MailResult> {
+export async function sendMail(msg: MailMessage, fetchImpl: typeof fetch = fetch, run: SendmailRunner = runSendmail): Promise<MailResult> {
   const s = mailSettings();
   if (!s) return { ok: false, error: "Email sending isn't set up for the portal yet" };
+  if (s.provider === "sendmail") return await viaSendmail(s, msg, run);
   let res: Response;
   try {
     if (s.provider === "resend") {
@@ -167,4 +179,62 @@ export function recoveryEmail(link: string): { subject: string; html: string; te
   </td></tr></table>
 </body></html>`;
   return { subject, html, text };
+}
+
+/* ---- the server's own mail (sendmail) ---- */
+
+const b64 = (bytes: Uint8Array) => {
+  let bin = "";
+  for (const b of bytes) bin += String.fromCharCode(b);
+  return btoa(bin);
+};
+const utf8 = (t: string) => new TextEncoder().encode(t);
+/** Base64 in lines of 76, as MIME expects. */
+const b64Lines = (t: string) => b64(utf8(t)).replace(/.{1,76}/g, "$&\r\n");
+/** A header value in any language (RFC 2047), never a line break. */
+const word = (t: string) => `=?UTF-8?B?${b64(utf8(t.replace(/[\r\n]+/g, " ")))}?=`;
+
+/** The whole message: plain text and HTML alternatives. Exported for tests. */
+export function mimeMessage(s: { from: string; fromName: string }, msg: MailMessage, now = new Date(), id: string = crypto.randomUUID()): string {
+  const boundary = `hpf-${id}`;
+  const domain = s.from.split("@")[1];
+  const head = [
+    `From: ${word(s.fromName)} <${s.from}>`,
+    `To: <${msg.to}>`,
+    ...(msg.replyTo ? [`Reply-To: <${msg.replyTo}>`] : []),
+    `Subject: ${word(msg.subject)}`,
+    `Date: ${now.toUTCString().replace("GMT", "+0000")}`,
+    `Message-ID: <${id}@${domain}>`,
+    "MIME-Version: 1.0",
+    "Auto-Submitted: auto-generated",
+    `Content-Type: multipart/alternative; boundary="${boundary}"`,
+  ];
+  return [
+    ...head, "",
+    `--${boundary}`, "Content-Type: text/plain; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64Lines(msg.text),
+    `--${boundary}`, "Content-Type: text/html; charset=utf-8", "Content-Transfer-Encoding: base64", "", b64Lines(msg.html),
+    `--${boundary}--`, "",
+  ].join("\r\n");
+}
+
+async function runSendmail(program: string, args: string[], input: Uint8Array): Promise<{ ok: boolean; stderr: string }> {
+  const child = new Deno.Command(program, { args, stdin: "piped", stdout: "null", stderr: "piped" }).spawn();
+  const w = child.stdin.getWriter();
+  await w.write(input);
+  await w.close();
+  const out = await child.output();
+  return { ok: out.success, stderr: new TextDecoder().decode(out.stderr) };
+}
+
+async function viaSendmail(s: Settings, msg: MailMessage, run: SendmailRunner): Promise<MailResult> {
+  if (!EMAIL.test(msg.to) || (msg.replyTo && !EMAIL.test(msg.replyTo))) return { ok: false, error: "that isn't a single email address" };
+  const program = get("MAIL_SENDMAIL") || "/usr/sbin/sendmail";
+  try {
+    // -i: a line with a lone dot doesn't end it; -f: bounces come back to the sender address.
+    const r = await run(program, ["-i", "-f", s.from, "--", msg.to], utf8(mimeMessage(s, msg)));
+    if (!r.ok) return { ok: false, error: `the server's mail system refused the message${r.stderr.trim() ? ` (${r.stderr.trim().slice(0, 200)})` : ""}` };
+    return { ok: true, id: null };
+  } catch (err) {
+    return { ok: false, error: `couldn't start the server's mail program (${(err as Error)?.name ?? "error"})` };
+  }
 }
