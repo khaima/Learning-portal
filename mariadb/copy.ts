@@ -176,9 +176,13 @@ for (const t of tables) {
 }
 
 // Exact counts first, to plan pages.
-const counts = await pg<Record<string, number>>(
-  `select json_build_object(${tables.map((t) => `'${t.name}', (select count(*) from ${t.source})`).join(", ")}) as counts`,
-);
+// PostgreSQL takes at most 100 arguments per function: 40 tables (80) per
+// jsonb_build_object, joined with ||.
+const countParts: string[] = [];
+for (let i = 0; i < tables.length; i += 40) {
+  countParts.push(`jsonb_build_object(${tables.slice(i, i + 40).map((t) => `'${t.name}', (select count(*) from ${t.source})`).join(", ")})`);
+}
+const counts = await pg<Record<string, number>>(`select (${countParts.join(" || ")}) as counts`);
 
 type Page = { t: Tbl; offset: number; limit: number };
 const pages: Page[][] = [];
