@@ -1,0 +1,321 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nBI+kNOOG1mHSmeV09BJ0NmYLD6MOjWFsRh1LVIaIwM=' 'sha256-Rhm27532y7D/qgCPT4okB7ntzbSWiDFPaJF1IMR0ixc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-elem 'self' https://fonts.googleapis.com 'sha256-u+CvcGMa0rBEHm248mo0SyRpV3uYBCsb4SBOT9QQhUs='; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; media-src 'self' blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; connect-src 'self' https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' blob: https: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://view.officeapps.live.com https://www.youtube.com https://*.kobotoolbox.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="HPF Digital Learning Portal — sign in.">
+  <meta name="author" content="Human Practice Foundation">
+  <title>HPF Digital Learning Portal — Sign in</title>
+  <!-- Kept light for slow school connections: no photos, and the fonts
+       load without holding up the page (it shows in system fonts first). -->
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Work+Sans:wght@400;600;700&display=swap" media="print" data-font>
+  <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@700;800&family=Work+Sans:wght@400;600;700&display=swap"></noscript>
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <meta name="theme-color" content="#1E4C8A">
+  <link rel="stylesheet" crossorigin href="./static/base-0C5Yz18Y.css">
+  <script type="module" crossorigin src="./static/index-DyKzQkRH.js"></script>
+  <link rel="modulepreload" crossorigin href="./static/preload-helper-Djd1rLrN.js">
+  <link rel="modulepreload" crossorigin href="./static/data-D-Z-E1wL.js">
+</head>
+<body>
+  <main class="gate">
+    <div class="gate-card" data-step="loading">
+      <header class="gate-brand">
+        <span class="gate-mark" aria-hidden="true">HPF</span>
+        <h1>Digital Learning Portal</h1>
+        <p class="gate-tagline">Learn <span aria-hidden="true">•</span> Teach <span aria-hidden="true">•</span> Support <span aria-hidden="true">•</span> Measure</p>
+      </header>
+
+      <div class="login-card">
+        <div class="login-inner">
+
+        <!-- checking for an existing session -->
+        <div id="stepLoading">
+          <p class="login-sub gate-wait">One moment…</p>
+        </div>
+
+        <!-- Sign in: one form for everyone, so nobody is asked who they are.
+             An email signs staff in with their password; a username signs a
+             learner in with the PIN from their teacher. The portal then opens
+             the page for the role on the account (index.js). -->
+        <div id="stepSignIn" hidden>
+          <h2 id="siHeading">Sign in</h2>
+          <p class="login-sub" id="siSub">Staff: your email and password. Learners: the username and PIN from your teacher.</p>
+
+          <form id="signInForm" method="post">
+            <div class="field">
+              <label for="si_id" id="siIdLabel">Email or username</label>
+              <input id="si_id" name="username" type="text" autocomplete="username" autocapitalize="none" spellcheck="false" placeholder="you@example.org or naomi.k" required>
+            </div>
+            <div class="field">
+              <label for="si_secret" id="siSecretLabel">Password or PIN</label>
+              <input id="si_secret" name="password" type="password" autocomplete="current-password" placeholder="Your password or 4-digit PIN" required>
+              <div class="field-error" id="siError" role="alert" hidden></div>
+            </div>
+            <p class="si-forgot">
+              <button type="button" class="link-btn" id="pwForgotLink">Forgot password?</button>
+              <span id="pinForgot" hidden>Forgot your PIN? Ask your teacher.</span>
+            </p>
+            <div class="field-remember">
+              <input id="si_remember" type="checkbox">
+              <label for="si_remember">Remember me on this device</label>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit" id="siSubmit">Sign in</button>
+          </form>
+
+          <!-- shown only when Google is switched on in Supabase Auth (index.js); staff only -->
+          <div class="login-divider" id="googleDivider" hidden><span>or</span></div>
+          <button type="button" class="btn btn-google btn-block" id="googleBtn" hidden>
+            <svg viewBox="0 0 48 48" aria-hidden="true"><path fill="#FFC107" d="M43.611,20.083H42V20H24v8h11.303c-1.649,4.657-6.08,8-11.303,8c-6.627,0-12-5.373-12-12c0-6.627,5.373-12,12-12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C12.955,4,4,12.955,4,24c0,11.045,8.955,20,20,20c11.045,0,20-8.955,20-20C44,22.659,43.862,21.35,43.611,20.083z"/><path fill="#FF3D00" d="M6.306,14.691l6.571,4.819C14.655,15.108,18.961,12,24,12c3.059,0,5.842,1.154,7.961,3.039l5.657-5.657C34.046,6.053,29.268,4,24,4C16.318,4,9.656,8.337,6.306,14.691z"/><path fill="#4CAF50" d="M24,44c5.166,0,9.86-1.977,13.409-5.192l-6.19-5.238C29.211,35.091,26.715,36,24,36c-5.202,0-9.619-3.317-11.283-7.946l-6.522,5.025C9.505,39.556,16.227,44,24,44z"/><path fill="#1976D2" d="M43.611,20.083H42V20H24v8h11.303c-0.792,2.237-2.231,4.166-4.087,5.571c0.001-0.001,0.002-0.001,0.003-0.002l6.19,5.238C36.971,39.205,44,34,44,24C44,22.659,43.862,21.35,43.611,20.083z"/></svg>
+            Continue with Google
+          </button>
+
+          <!-- self-service password reset: emails a link, the same one an
+               administrator's "Send reset link" sends -->
+          <form id="forgotForm" hidden>
+            <p class="login-sub" style="margin-top:0">Enter your email and we'll send a link to set a new password.</p>
+            <div class="field">
+              <label for="fp_email">Email address</label>
+              <input id="fp_email" name="email" type="email" autocomplete="email" placeholder="you@example.org" required>
+              <div class="field-error" id="forgotError" hidden></div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit" id="forgotSubmit">Send reset link</button>
+          </form>
+          <p class="login-sub" id="forgotSent" hidden style="margin-top:0"></p>
+
+          <div class="login-foot" style="margin-top:1rem" id="pwFootLinks">
+            <button type="button" id="pwToggleMode">New staff member? Create an account</button>
+            <button type="button" id="gateHelpBtn" aria-expanded="false" aria-controls="gateHelp">Need help?</button>
+          </div>
+          <div class="login-foot" style="margin-top:1rem" id="forgotFootLinks" hidden>
+            <span></span>
+            <button type="button" id="forgotBack">&larr; Back to sign in</button>
+          </div>
+          <div class="gate-help" id="gateHelp" hidden>
+            <p><b>No need to choose a role</b> &mdash; sign in and the portal opens your own page.</p>
+            <p><b>Learners</b> &mdash; type the username your teacher gave you, then your 4-digit PIN. After 5 wrong tries, wait 15 minutes or ask your teacher to unlock you.</p>
+            <p><b>Teachers, school heads, field officers and HPF staff</b> &mdash; your email and password. New here? <i>Create an account</i>; an administrator approves it before you can use it.</p>
+            <p><b>Forgot your password?</b> <i>Forgot password?</i> sends a link to your email &mdash; or ask the Education Team to reset it.</p>
+            <p><b>On a shared school device?</b> Leave <i>Remember me</i> unticked, and sign out when you're done.</p>
+            <p><b>Still stuck?</b> Ask your HPF field officer or the Education Team.</p>
+          </div>
+        </div>
+
+        <!-- landed here from an emailed "reset password" link, or signed in
+             with a temporary password that must be replaced -->
+        <div id="stepResetPassword" hidden>
+          <div class="login-eyebrow" id="rpEyebrow">Reset password</div>
+          <h2 id="rpHeading">Set a new password</h2>
+          <p class="login-sub" id="rpSub">Choose a new password for <b id="rpEmail">your account</b>.</p>
+
+          <div class="field" id="rpLinkErrorField" hidden>
+            <div class="field-error" id="rpLinkError"></div>
+          </div>
+
+          <form id="resetPasswordForm">
+            <div class="field">
+              <label for="rp_pass">New password</label>
+              <input id="rp_pass" name="password" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="At least 8 characters" required>
+            </div>
+            <div class="field">
+              <label for="rp_pass2">Confirm new password</label>
+              <input id="rp_pass2" name="password2" type="password" autocomplete="new-password" minlength="8" maxlength="72" placeholder="Type it again" required>
+              <div class="field-error" id="resetPasswordError" hidden></div>
+            </div>
+            <button class="btn btn-primary btn-block" type="submit" id="rpSubmit">Set new password</button>
+          </form>
+
+          <button class="btn btn-outline btn-block" type="button" id="rpBack" style="margin-top:.8rem" hidden>← Back to sign in</button>
+        </div>
+
+        <!-- first sign-in: create the profile -->
+        <div id="stepOnboard" hidden>
+          <div class="login-eyebrow">Almost there</div>
+          <h2>Set up your account</h2>
+          <p class="login-sub">Signed in as <b id="onboardEmail">you</b>. Tell us who you are.</p>
+          <form id="onboardForm">
+            <div class="field">
+              <label for="ob_name">Full name</label>
+              <input id="ob_name" name="fullName" type="text" required>
+            </div>
+            <div class="field">
+              <label>I am a…</label>
+              <div class="role-grid" role="group" aria-label="Choose your role" id="roleGrid">
+                <button type="button" class="role-card" data-role="teacher" aria-pressed="true">
+                  <span class="role-check"></span>
+                  <span class="r-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19V6a2 2 0 0 1 2-2h13v14H6a2 2 0 0 0-2 2Zm0 0a2 2 0 0 0 2 2h13"/><path d="M9 8h7M9 11h7"/></svg></span>
+                  <b>Teacher</b>
+                  <p>Classes, assignments, results</p>
+                </button>
+                <button type="button" class="role-card" data-role="school_leader" aria-pressed="false">
+                  <span class="role-check"></span>
+                  <span class="r-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M3 21V9l9-6 9 6v12"/><path d="M9 21v-6h6v6"/></svg></span>
+                  <b>School Head</b>
+                  <p>Head of institution</p>
+                </button>
+                <button type="button" class="role-card" data-role="field_officer" aria-pressed="false">
+                  <span class="role-check"></span>
+                  <span class="r-icon"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 21s7-6.1 7-11.5A7 7 0 0 0 5 9.5C5 14.9 12 21 12 21Z"/><circle cx="12" cy="9.5" r="2.5"/></svg></span>
+                  <b>Field Officer</b>
+                  <p>Visit reports by county</p>
+                </button>
+              </div>
+              <p class="field-hint" id="ob_role_hint">An administrator reviews every new account before it can be used. Education Team, M&amp;E and admin access are given by invitation only.</p>
+            </div>
+            <div class="field" id="ob_county_field">
+              <label for="ob_county">County</label>
+              <select id="ob_county"></select>
+            </div>
+            <div class="field" id="ob_school_field">
+              <label for="ob_school">School</label>
+              <select id="ob_school"></select>
+              <p class="field-hint" id="ob_code_hint"></p>
+            </div>
+            <div class="field" id="ob_grade_field" hidden>
+              <label for="ob_grade">Grade / class</label>
+              <input id="ob_grade" name="grade" type="text" placeholder="e.g. Grade 5A">
+            </div>
+            <div class="field" id="ob_teacher_type_field" hidden>
+              <label>Employment type <span style="color:var(--ink-soft);font-weight:500">— optional</span></label>
+              <div class="field-remember" style="gap:1.4rem">
+                <span class="field-remember"><input type="radio" name="teacherType" id="ob_tt_bom" value="BOM"><label for="ob_tt_bom">BOM</label></span>
+                <span class="field-remember"><input type="radio" name="teacherType" id="ob_tt_tsc" value="TSC"><label for="ob_tt_tsc">TSC</label></span>
+              </div>
+            </div>
+            <div class="field-error" id="onboardError" hidden></div>
+            <button class="btn btn-primary btn-block" type="submit">Request access</button>
+          </form>
+          <div class="login-foot" style="margin-top:1rem">
+            <span></span>
+            <button type="button" id="onboardSignOut">Sign out</button>
+          </div>
+        </div>
+
+        <div id="stepSchool" hidden>
+          <div class="login-eyebrow">One quick step</div>
+          <h2>Choose your school</h2>
+          <p class="login-sub">Schools now have codes so every school's teachers and learners stay separate. Pick yours once — you'll get your own code under it.</p>
+          <form id="schoolForm">
+            <div class="field">
+              <label for="sp_county">County</label>
+              <select id="sp_county"></select>
+            </div>
+            <div class="field">
+              <label for="sp_school">School</label>
+              <select id="sp_school"></select>
+              <p class="field-hint" id="sp_code_hint"></p>
+            </div>
+            <div class="field-error" id="schoolError" hidden></div>
+            <button class="btn btn-primary btn-block" type="submit">Continue to my dashboard</button>
+          </form>
+          <div class="login-foot" style="margin-top:1rem">
+            <span>Can't find your school? Ask the Education Team to add it.</span>
+            <button type="button" id="schoolSignOut">Sign out</button>
+          </div>
+        </div>
+
+        <!-- Signed in, but the account can't be used: waiting for approval,
+             not approved, suspended or deactivated (index.js). -->
+        <div id="stepStatus" hidden>
+          <div class="login-eyebrow" id="stEyebrow">Your account</div>
+          <h2 id="stHeading">Waiting for approval</h2>
+          <p class="login-sub" id="stText"></p>
+          <p class="login-sub" id="stReason" hidden></p>
+          <button type="button" class="btn btn-outline btn-block" id="stRefresh">Check again</button>
+          <div class="login-foot" style="margin-top:1rem">
+            <span id="stEmail"></span>
+            <button type="button" id="stSignOut">Sign out</button>
+          </div>
+        </div>
+
+        <!-- Joining through an administrator's invitation link. -->
+        <div id="stepInvite" hidden>
+          <div class="login-eyebrow">Invitation</div>
+          <h2>Join as <span id="ivRole">staff</span></h2>
+          <p class="login-sub" id="ivSub"></p>
+          <form id="inviteAcceptForm">
+            <div class="field">
+              <label for="iv_name">Full name</label>
+              <input id="iv_name" name="fullName" type="text" required>
+            </div>
+            <div class="field" id="iv_tt_field" hidden>
+              <label>Employment type <span style="color:var(--ink-soft);font-weight:500">— optional</span></label>
+              <div class="field-remember" style="gap:1.4rem">
+                <span class="field-remember"><input type="radio" name="teacherType" id="iv_tt_bom" value="BOM"><label for="iv_tt_bom">BOM</label></span>
+                <span class="field-remember"><input type="radio" name="teacherType" id="iv_tt_tsc" value="TSC"><label for="iv_tt_tsc">TSC</label></span>
+              </div>
+            </div>
+            <div class="field-error" id="inviteError" hidden></div>
+            <button class="btn btn-primary btn-block" type="submit">Join the portal</button>
+          </form>
+          <div class="login-foot" style="margin-top:1rem">
+            <span></span>
+            <button type="button" id="inviteSignOut">Sign out</button>
+          </div>
+        </div>
+
+        <div class="gate-slow" id="gateSlow" hidden>
+          <p>The portal is taking longer than usual to load — the connection may be slow.</p>
+          <button type="button" class="btn btn-outline" id="gateRetry">Try again</button>
+        </div>
+
+        </div>
+      </div>
+    </div>
+
+    <footer class="gate-foot">
+      <a href="https://humanpractice.org" target="_blank" rel="noopener">Human Practice Foundation</a>
+    </footer>
+  </main>
+
+  <!-- The first moments — the sign-in form, fonts, "taking longer than usual" —
+       run inline so they don't wait for a download on a slow connection.
+       The CSP (vercel.json) allows exactly this script by its SHA-256, and
+       scripts/check-csp.mjs checks the hash; it never changes with a build. -->
+  <script>(function () {
+  /* The fonts load without holding up the page (media="print" until they
+     arrive, then for every medium); the page shows in system fonts first. */
+  var font = document.querySelector("link[data-font]");
+  if (font) {
+    if (font.sheet) font.media = "all";
+    else font.addEventListener("load", function () { font.media = "all"; });
+  }
+
+  /* Show the sign-in form at once — unless there's a session or a sign-in
+     link to check first. */
+  try {
+    var stored = function (st) {
+      for (var i = 0; i < st.length; i++) {
+        var k = st.key(i);
+        if (k === "hpf_learner_token" || /^sb-.+-auth-token$/.test(k)) return true;
+      }
+      return false;
+    };
+    if (!/[?&](code|flow|invite|error)=/.test(location.search) && !stored(localStorage) && !stored(sessionStorage)) {
+      document.getElementById("stepLoading").hidden = true;
+      document.getElementById("stepSignIn").hidden = false;
+      document.querySelector(".gate-card").setAttribute("data-step", "signin");
+    }
+  } catch (e) { /* storage blocked: wait for index.js */ }
+
+  /* Signing in is index.js's job: until it has arrived, the form is never
+     sent by the browser itself (that would post the password to this page). */
+  var form = document.getElementById("signInForm");
+  if (form) form.addEventListener("submit", function (e) {
+    if (!window.__hpfReady) { e.preventDefault(); document.getElementById("gateSlow").hidden = false; }
+  });
+
+  /* On a slow connection the page's code can take a while; if it hasn't
+     started after 12 seconds, say so, with a way to try again. */
+  var retry = document.getElementById("gateRetry");
+  if (retry) retry.addEventListener("click", function () { location.reload(); });
+  setTimeout(function () {
+    if (!window.__hpfReady) document.getElementById("gateSlow").hidden = false;
+  }, 12000);
+})();</script>
+</body>
+</html>

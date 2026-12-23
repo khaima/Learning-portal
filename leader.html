@@ -1,0 +1,227 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nBI+kNOOG1mHSmeV09BJ0NmYLD6MOjWFsRh1LVIaIwM=' 'sha256-Rhm27532y7D/qgCPT4okB7ntzbSWiDFPaJF1IMR0ixc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-elem 'self' https://fonts.googleapis.com 'sha256-u+CvcGMa0rBEHm248mo0SyRpV3uYBCsb4SBOT9QQhUs='; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; media-src 'self' blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; connect-src 'self' https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' blob: https: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://view.officeapps.live.com https://www.youtube.com https://*.kobotoolbox.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>School Leader dashboard — HPF Digital Learning Portal</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <meta name="theme-color" content="#1E4C8A">
+  <link rel="stylesheet" crossorigin href="./static/base-0C5Yz18Y.css">
+  <link rel="stylesheet" crossorigin href="./static/app-DKs2tA_p.css">
+  <script type="module" crossorigin src="./static/leader-DcSmttYu.js"></script>
+  <link rel="modulepreload" crossorigin href="./static/preload-helper-Djd1rLrN.js">
+  <link rel="modulepreload" crossorigin href="./static/data-D-Z-E1wL.js">
+  <link rel="modulepreload" crossorigin href="./static/store-Cbo6tg3s.js">
+  <link rel="modulepreload" crossorigin href="./static/kpi-DWkElBFt.js">
+  <link rel="modulepreload" crossorigin href="./static/supabase-auth-YW3804RH.js">
+  <link rel="modulepreload" crossorigin href="./static/forms-DKLk4f9E.js">
+  <link rel="modulepreload" crossorigin href="./static/charts-DdrrxDJ5.js">
+  <link rel="modulepreload" crossorigin href="./static/assignments-ui-BL-i7pLu.js">
+  <link rel="modulepreload" crossorigin href="./static/learners-ui-CKwtTDg9.js">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="app-side">
+      <a class="wordmark" href="index.html">
+        <span class="badge-mark">HPF</span>
+        <span class="wordmark-text"><b>Human Practice</b><span>Digital Learning Portal</span></span>
+      </a>
+      <nav class="side-nav" aria-label="Main"></nav>
+      <div class="side-user" id="sideUserBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false">
+        <span class="side-avatar" id="sideAvatar">?</span>
+        <div><b id="sideName">—</b><span id="sideMeta">—</span></div>
+      </div>
+      <div class="side-menu" id="sideMenu" hidden>
+        <button class="side-signout" id="signOutBtn">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="app-main">
+      <div class="app-top">
+        <div>
+          <span class="pill">School Leader workspace</span>
+          <h1 id="greeting" style="margin-top:.5rem">Habari</h1>
+          <p id="topSub">—</p>
+        </div>
+        <div class="app-top-actions">
+          <!-- Dashboards: Dark (navy) or Light, kept on the device (dash-mode.js); shown on the dashboard only. -->
+          <button type="button" class="dash-mode" id="dashMode" hidden><svg class="icon dm-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="icon dm-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="dm-word">Dark</span></button>
+          <button class="icon-btn" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="dot"></span></button>
+        </div>
+      </div>
+
+      <section class="dash-page dash-screen" data-look="school" data-page="overview">
+        <div class="live-row"><span id="homeLive"></span></div>
+        <!-- Read top to bottom: the school's figures (learning among them), what needs the head's
+             attention, the forms to file, then visits and resources (docs/DASHBOARD-HIERARCHY.md). -->
+        <div class="stat-row" id="statRow"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Registers today</h2><a href="#attendance">Attendance</a></div>
+          <div id="headRegisters"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Teachers by grade</h2><button type="button" class="btn btn-primary q-small" data-bulk-assign>Assign teachers</button></div>
+          <div id="gradeTeachers"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Attention required</h2><span class="count-badge" id="attentionCount" hidden></span></div>
+          <div id="attentionList"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Education Team forms</h2><span class="chart-meta" id="reportingStatus" style="margin:0"></span></div>
+          <div id="formsList"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Field visits</h2><a href="#visits">View all</a></div>
+          <div id="visitSummary"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Resources for school leadership</h2><a href="#resources">View all</a></div>
+          <div id="leadershipResources"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="learners" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>Learners by grade</h2></div>
+          <div id="learnersByGrade"><div data-skeleton="list"></div></div>
+        </div>
+
+        <!-- Everyone enrolled in this school (leader.js) -->
+        <div class="panel">
+          <div class="panel-head"><h2>School roster</h2><span class="chart-meta" id="rosterMeta" style="margin:0"></span></div>
+          <div class="form-row" style="display:grid;grid-template-columns:repeat(auto-fit,minmax(10rem,1fr));gap:.6rem;margin-bottom:.4rem">
+            <div class="field" style="margin-bottom:0"><label for="srSearch">Search</label><input id="srSearch" type="text" placeholder="Name, username or code"></div>
+            <div class="field" style="margin-bottom:0"><label for="srClass">Class</label><select id="srClass"><option value="">All classes</option></select></div>
+            <div class="field" style="margin-bottom:0"><label for="srStatus">Show</label>
+              <select id="srStatus"><option value="active">Active</option><option value="archived">Archived</option><option value="all">Everyone</option></select></div>
+          </div>
+          <div id="schoolRoster"><div data-skeleton="rows" data-rows="4"></div></div>
+        </div>
+
+        <!-- Classes this year: create, give it its teachers, promote -->
+        <div class="panel">
+          <div class="panel-head"><h2>Classes</h2><span class="chart-meta" id="classesMeta" style="margin:0"></span></div>
+          <form id="newClassForm" class="school-add">
+            <select id="nc_grade" aria-label="Grade" required></select>
+            <input id="nc_name" type="text" maxlength="40" placeholder="Class name, e.g. Grade 4 East" aria-label="Class name">
+            <button class="btn btn-primary" type="submit">Add class</button>
+          </form>
+          <div id="classManager"><div data-skeleton="list"></div></div>
+        </div>
+
+        <!-- Learners who have left or moved on — their records stay -->
+        <div class="panel">
+          <div class="panel-head"><h2>Past learners</h2></div>
+          <p class="hint" style="margin-top:0">Moved, promoted, dropped out, completed or archived. Records are kept.</p>
+          <div id="pastLearners"><div data-skeleton="list" data-rows="2"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="attendance" hidden>
+        <div id="attendanceRoot"><div class="panel"><div data-skeleton="list"></div></div></div>
+      </section>
+
+      <section class="dash-page" data-page="teachers" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>Teachers and their classes</h2><button type="button" class="btn btn-outline q-small" data-bulk-assign>Assign teachers</button></div>
+          <div id="teacherClasses"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Teaching staff</h2></div>
+          <div class="stat-row" id="teacherStatRow" style="margin-bottom:0"></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>By teacher type</h2></div>
+          <div id="teacherTypeList"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="learning" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2>Learning by grade</h2></div>
+          <div id="learningByGrade"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>How learners' average marks are spread</h2><span class="chart-meta" id="headMarksMeta" style="margin:0"></span></div>
+          <div id="headMarks"><div data-skeleton="charts" data-rows="1"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Results</h2></div>
+          <div class="filter-bar-row" style="margin-bottom:.8rem">
+            <div class="field"><label for="hr_by">Show by</label>
+              <select id="hr_by">
+                <option value="class">Class</option><option value="subject">Subject</option><option value="grade">Grade</option>
+                <option value="learner">Learner</option><option value="assignment">Assignment</option><option value="term">Term</option><option value="year">School year</option>
+              </select></div>
+            <div class="field"><label for="hr_class">Class</label><select id="hr_class"><option value="">All classes</option></select></div>
+            <div class="field"><label for="hr_subject">Subject</label><select id="hr_subject"><option value="">All subjects</option></select></div>
+            <div class="field"><label for="hr_term">Term</label><select id="hr_term"><option value="">All terms</option></select></div>
+          </div>
+          <div class="res-compare" id="headCompare"><div data-skeleton="charts" data-rows="1"></div></div>
+          <h3 class="chart-subhead">Handed in and marks, in full</h3>
+          <div id="headResults"><div data-skeleton="table"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Assignments in the school</h2></div>
+          <div id="headAssignments"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="reports" hidden>
+        <div class="panel export-center" id="exportCenter" data-export-center hidden></div>
+      </section>
+
+      <!-- My school › Visits: the school's field visits (the dashboard shows the latest) -->
+      <section class="dash-page" data-page="visits" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2 data-page-title>Field visits</h2></div>
+          <div id="visitList"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="school-profile" hidden>
+        <div class="panel"><div id="spBody"></div></div>
+      </section>
+
+      <section class="dash-page" data-page="resources" hidden>
+        <div class="shelf-toolbar">
+          <input type="search" id="shelfSearch" placeholder="Search resources by title, subject or type…" aria-label="Search resources">
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>For School Head</h2><span class="shelf-count" id="headOnlyCount"></span></div>
+          <p class="shelf-sub">Only school heads see these.</p>
+          <div id="headOnlyList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Teacher Resources</h2><span class="shelf-count" id="resourceCount"></span></div>
+          <p class="shelf-sub">Learners don't see these.</p>
+          <div id="resourceList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Digital Library</h2><span class="shelf-count" id="libraryCount"></span></div>
+          <p class="shelf-sub">Learners see these too.</p>
+          <div id="libraryList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>My learning activity</h2></div>
+          <div id="usageSummary"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+</body>
+</html>

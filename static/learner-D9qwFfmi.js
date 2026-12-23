@@ -1,0 +1,56 @@
+import{$ as e,F as t,T as n,Z as r,b as i,nt as a,rt as o,st as s,u as c,ut as l}from"./data-D-Z-E1wL.js";import{a as u,b as d,c as f,f as p,g as m,h as ee,l as h,n as g,p as te,s as _}from"./preload-helper-Djd1rLrN.js";/* empty css            */import{a as v,c as ne,f as re,l as ie,t as y}from"./kpi-DWkElBFt.js";import{It as b,Rt as x,at as S,ct as C,en as ae,lt as w,mr as T,mt as E,ot as D,ut as O}from"./store-Cbo6tg3s.js";import{i as k,l as A,n as j,r as M,s as oe}from"./assignments-ui-BL-i7pLu.js";var se=3e5,N=5242880,P=[`pdf`,`image`,`video`,`audio`,`text`];e(async()=>{let e=await w();for(let t of e.filter(e=>!e.opensLater).slice(0,60)){let e=await C(t.id),n=e.completion===`not_started`||e.completion===`in_progress`;for(let t of n&&e.resource?.files||[])!P.includes(T(t.name))||!t.viewUrl||(t.size||0)>N||o(e.resource.id,t.name)||await a({itemId:e.resource.id,title:e.resource.title,name:t.name,size:t.size,url:t.viewUrl}).catch(()=>{})}await Promise.all([S(),D(),O(),E({by:`subject`})])});var F=3;async function I(){let e=await i(`learner`);if(!e)return;g(`#sideAvatar`).textContent=ee(e.fullName),g(`#sideName`).textContent=e.fullName,g(`#sideMeta`).textContent=`Learner · ${u(e.learnerCode||e.userCode,e)||e.grade||`—`}`,g(`#greeting`).textContent=`Habari, ${(e.fullName||`there`).split(` `)[0]}`,v(document.querySelector(`.app-main`)||document.body),re(e);let n=e.term?`${e.academicYear} Term ${String(e.term).replace(/^\d{4}-T/,``)}`:e.academicYear||``;g(`#topSub`).textContent=n;let a=e.className||e.grade?`
+      <div class="learn-card">
+        <div class="lc-top">
+          <span class="lc-icon" style="background:var(--panel)"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M22 10 12 5 2 10l10 5 10-5Z"/><path d="M6 12v5c0 1.5 3 3 6 3s6-1.5 6-3v-5"/></svg></span>
+          <div><b>${h(e.className||e.grade)}</b><span class="lc-meta">${h(e.school||``)}${e.teacherName?` · ${h(e.teacherName)}`:``}</span></div>
+        </div>
+        <div class="lc-next">${h(n)}${e.learnerCode?` · Your learner code: <b>${h(e.learnerCode)}</b>${e.school?` (${h(e.school)})`:``}`:``}</div>
+      </div>`:`<div class="empty-state">You're not in a class yet — your teacher or school head will add you.</div>`;g(`#classGrid`).innerHTML=a,g(`#homeClasses`).innerHTML=a;let o=!1;async function C(){try{let e=await w();return o=!1,e}catch(e){return o=!0,console.error(`could not load assignments:`,e),[]}}function T(e){let t=e.submission,n=e.completion===`submitted`||e.completion===`marked`,r=e.opensLater?``:e.canWork?e.completion===`in_progress`?`Continue`:`Start`:`View`;return`
+      <div class="task-row ${n?`done`:`due`}">
+        <span class="task-dot"></span>
+        <div style="flex:1;min-width:0"><b>${h(e.title)}</b><span>${h(e.subject)}${e.dueAt?` · due ${h(M(e.dueAt))}`:``}${e.opensLater?` · opens ${h(M(e.startsAt))}`:``}${e.estimatedMinutes?` · about ${e.estimatedMinutes} min`:``}</span></div>
+        <span>${j(e.completion,{late:t?.isLate,overdue:e.overdue})} ${e.completion===`marked`?k(t.percentage,t.band):``}${e.pendingSync||l(`asg:${e.id}`)?` <span class="pill">Waiting to sync</span>`:``}</span>
+        ${r?`<button class="mark-done" type="button" data-open-asg="${h(e.id)}">${r}</button>`:``}
+      </div>`}function N(e,t){if(o){let e=f(`Check your connection and try again.`,t);g(`#assignmentList`).innerHTML=e,g(`#homeAssignments`).innerHTML=e;return}g(`#assignmentList`).innerHTML=e.length?e.map(T).join(``):_(`No assignments yet`,`Your teacher hasn't set anything for your class.`);let n=e.filter(e=>e.canWork);g(`#homeAssignments`).innerHTML=n.length?n.slice(0,F).map(T).join(``):e.length?`<div class="empty-state">Nothing to do right now — nice work! 🎉</div>`:_(`No assignments yet`,`Your teacher hasn't set anything for your class.`)}function P(e){let t=e.filter(e=>!e.opensLater),n=t.filter(e=>e.completion===`submitted`||e.completion===`marked`).length,r=t.length,i=r?n/r:0,a=t.filter(e=>e.canWork),s=t.filter(e=>e.overdue).length,c=a.filter(e=>e.overdue).length;g(`#progressText`).textContent=`${n}/${r}`,g(`#progressFill`).style.width=`${Math.round(i*100)}%`,g(`#progressHeading`).textContent=r?`${n} of ${r} assignments handed in`:`No assignments yet`,g(`#progressSub`).textContent=a.length?`${a.length} to do, starting with "${a[0].title}" (${a[0].subject})${a[0].dueAt?`, due ${M(a[0].dueAt)}`:``}.`:r?`Everything's handed in — nice work.`:o?`Couldn't load your assignments — check your connection.`:`Your teacher hasn't set any assignments yet.`;let l=[y({label:`Handed in`,icon:`check`,value:n,sub:r?`of ${r} assignments · ${Math.round(i*100)}%`:`no assignments yet`}),y({label:`To do`,icon:`assignment`,value:a.length,href:`#assignments`,tone:c?`warn`:``,sub:[a.length?`still open`:`nothing to do`,c?`<b class="warn-text">${c} past the due date</b>`:a.length?`none overdue`:``,s>c?`${s-c} missed`:``].filter(Boolean).join(` · `)})].join(``);g(`#progressStats`).innerHTML=l,g(`#homeProgressStats`).innerHTML=l}async function I(){let e=g(`#marksSummary`);e.innerHTML=m(3,{avatar:!1});let t;try{t=await E({by:`subject`})}catch(t){e.innerHTML=f(te(t),I);return}let n=t.overall?.achievement,r=G.filter(e=>e.completion===`marked`).sort((e,t)=>String(t.submission?.markedAt).localeCompare(String(e.submission?.markedAt)));if(!n?.marked){e.innerHTML=`<div class="empty-state">No marked work yet. Your marks appear here once your teacher marks something you handed in.</div>`;return}e.innerHTML=`
+      <div class="chart-stats" style="grid-template-columns:repeat(3,1fr)">
+        <div><b>${Math.round(n.averagePercent)}%</b><span>Average mark</span></div>
+        <div><b>${h(n.band||`—`)}</b><span>${h((t.bands||[]).find(e=>e.code===n.band)?.label||`Band`)}</span></div>
+        <div><b>${n.marked}</b><span>Marked</span></div>
+      </div>
+      <h3 style="margin:1rem 0 .4rem">By subject</h3>
+      ${A(t)}
+      <h3 style="margin:1rem 0 .4rem">Marked work</h3>
+      ${r.map(e=>`
+        <div class="task-row">
+          <div style="flex:1;min-width:0"><b>${h(e.title)}</b><span>${h(e.subject)}${e.submission?.feedback?` · “${h(e.submission.feedback)}”`:``}</span></div>
+          ${k(e.submission.percentage,e.submission.band)}
+          <button class="mark-done" type="button" data-open-asg="${h(e.id)}">View</button>
+        </div>`).join(``)}`}let L=!1;async function R(){try{let e=await S();return L=!1,e}catch(e){return L=!0,console.error(`could not load library:`,e),[]}}async function z(){try{return await D()}catch(e){return console.error(`could not load library folders:`,e),[]}}let B=!1;async function V(){try{let e=await O();return B=!1,e}catch(e){return B=!0,console.error(`could not load usage:`,e),null}}function H(e,t,n){if(L){let e=f(`Check your connection and try again.`,n);g(`#libraryStrip`).innerHTML=e,g(`#homeResources`).innerHTML=e;return}let r=e.filter(e=>c(e.audience)===`library`);ae([{el:g(`#libraryStrip`),countEl:g(`#libraryCount`),items:r,emptyMsg:`Nothing in the library yet.`}],t,g(`#shelfSearch`)),g(`#homeResources`).innerHTML=x(r,{emptyMsg:`Nothing in the library yet.`,limit:F})}function U(e,t){let n=g(`#usageSummary`);if(B){let e=f(`Check your connection and try again.`,t);n.innerHTML=e,g(`#homeActivity`).innerHTML=e;return}if(!e){let e=_(`Nothing to show yet`,`Open something from the library to start tracking your activity here.`);n.innerHTML=e,g(`#homeActivity`).innerHTML=e;return}if(!e.interactions.length){let e=`<div class="empty-state">Open something from the library to start tracking your activity here.</div>`;n.innerHTML=e,g(`#homeActivity`).innerHTML=e;return}let r=e=>`
+      <div class="task-row">
+        <div style="flex:1"><b>${h(e.title||`Resource`)}</b><span>${new Date(e.startedAt).toLocaleString([],{day:`numeric`,month:`short`,hour:`numeric`,minute:`2-digit`})}${e.completedAt?``:` · In progress`}</span></div>
+        <span class="bar-num">${e.durationSeconds==null?`—`:p(e.durationSeconds)}</span>
+      </div>`,i=(e.badges||[]).slice(0,6).map(e=>`
+      <span class="pill" style="display:inline-flex;align-items:center;gap:.3rem;margin:0 .3rem .3rem 0">&#127942; ${h(e.title||`Resource`)}</span>`).join(``);n.innerHTML=`
+      <div class="chart-stats" style="grid-template-columns:repeat(3,1fr)">
+        <div><b>${p(e.totalSeconds)}</b><span>Time spent</span></div>
+        <div><b>${e.resourcesOpened}</b><span>Resources opened</span></div>
+        <div><b>${e.badgesEarned||0}</b><span>Badges earned</span></div>
+      </div>
+      ${i?`<div style="margin:.7rem 0 .1rem">${i}</div>`:``}
+      ${e.interactions.slice(0,10).map(r).join(``)}
+    `,g(`#homeActivity`).innerHTML=e.interactions.slice(0,F).map(r).join(``)}function W({library:e,usage:t,assignments:n}){let r=g(`#continueCard`),i=t?.interactions.find(e=>!e.completedAt),a=i?e.find(e=>e.id===i.libraryItemId):null;if(a){r.innerHTML=`
+        <p class="continue-eyebrow">Continue learning</p>
+        <h2>${h(a.title)}</h2>
+        <p>${h(a.subject||``)}${a.subject?` · `:``}pick up where you left off.</p>
+        ${b(a)}
+      `;return}let o=n.find(e=>e.canWork&&e.completion===`in_progress`)||n.find(e=>e.canWork);if(o){r.innerHTML=`
+        <p class="continue-eyebrow">Continue learning</p>
+        <h2>${h(o.title)}</h2>
+        <p>${h(o.subject)}${o.dueAt?` · due ${h(M(o.dueAt))}`:``}</p>
+        <button class="btn btn-primary" type="button" data-open-asg="${h(o.id)}">${o.completion===`in_progress`?`Continue`:`Start`}</button>
+      `;return}r.innerHTML=`
+      <p class="continue-eyebrow">Continue learning</p>
+      <h2>You're all caught up! 🎉</h2>
+      <p>No assignments waiting on you right now — browse the library for something new.</p>
+      <a class="btn btn-primary" href="#resources">Browse resources</a>
+    `}g(`#assignmentList`).innerHTML=m(3),g(`#homeAssignments`).innerHTML=m(2,{avatar:!1}),g(`#libraryStrip`).innerHTML=m(3,{avatar:!1}),g(`#homeResources`).innerHTML=m(2,{avatar:!1}),g(`#usageSummary`).innerHTML=m(3),g(`#homeActivity`).innerHTML=m(2),g(`#continueCard`).innerHTML=`<p class="continue-eyebrow">Continue learning</p><h2>${d()}</h2>`;let G=[],K=[],q=[],J=null;async function ce(){G=await C(),X()}async function Y(){[K,q]=await Promise.all([R(),z()]),X()}async function le(){J=await V(),X()}function X(){P(G),N(G,ce),H(K,q,Y),U(J,le),W({library:K,usage:J,assignments:G})}async function Z(){G=await C(),X(),I()}document.querySelector(`.app-main`).addEventListener(`click`,e=>{let t=e.target.closest(`[data-open-asg]`);t&&oe(t.dataset.openAsg,{onChange:Z})});let Q=s().items.length;r(e=>{e.items.length<Q&&Z(),Q=e.items.length});let $=ne(g(`#homeLive`),{onReturn:se,refresh:async()=>{let e=[o,L,B],[n,[r,i],a]=await Promise.all([C(),Promise.all([R(),z()]),V()]);if(o||L)throw[o,L,B]=e,Error(`Couldn't refresh`);return G=n,K=r,q=i,a?J=a:B=e[2],ie([`#assignmentList`,`#homeAssignments`,`#libraryStrip`,`#homeResources`,`#usageSummary`,`#homeActivity`,`#continueCard`].map(e=>g(e)),X),I(),t(`/learner/assignments`)??void 0}});$.start(),[G,[K,q],J]=await Promise.all([C(),Promise.all([R(),z()]),V()]),X(),I(),o?$.fail():$.ok(t(`/learner/assignments`)??void 0)}I();async function L(){await n()!==!1&&(location.href=`index.html`)}g(`#signOutBtn`)?.addEventListener(`click`,L),g(`#signOutBtn2`)?.addEventListener(`click`,L);

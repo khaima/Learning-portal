@@ -1,0 +1,496 @@
+{
+  "_app-DKs2tA_p.css": {
+    "file": "static/app-DKs2tA_p.css",
+    "src": "_app-DKs2tA_p.css"
+  },
+  "_assignments-ui-BL-i7pLu.js": {
+    "file": "static/assignments-ui-BL-i7pLu.js",
+    "name": "assignments-ui",
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js",
+      "_charts-DdrrxDJ5.js"
+    ]
+  },
+  "_base-0C5Yz18Y.css": {
+    "file": "static/base-0C5Yz18Y.css",
+    "src": "_base-0C5Yz18Y.css"
+  },
+  "_charts-DdrrxDJ5.js": {
+    "file": "static/charts-DdrrxDJ5.js",
+    "name": "charts",
+    "imports": [
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "_data-D-Z-E1wL.js": {
+    "file": "static/data-D-Z-E1wL.js",
+    "name": "data",
+    "imports": [
+      "_preload-helper-Djd1rLrN.js"
+    ],
+    "dynamicImports": [
+      "_supabase-auth-YW3804RH.js",
+      "supabase-storage.js"
+    ]
+  },
+  "_forms-DKLk4f9E.js": {
+    "file": "static/forms-DKLk4f9E.js",
+    "name": "forms",
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "_kpi-DWkElBFt.js": {
+    "file": "static/kpi-DWkElBFt.js",
+    "name": "kpi",
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ],
+    "dynamicImports": [
+      "profile-ui.js",
+      "reports-ui.js"
+    ]
+  },
+  "_learners-ui-CKwtTDg9.js": {
+    "file": "static/learners-ui-CKwtTDg9.js",
+    "name": "learners-ui",
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "_mel-format-Bp9dAz1F.js": {
+    "file": "static/mel-format-Bp9dAz1F.js",
+    "name": "mel-format"
+  },
+  "_preload-helper-Djd1rLrN.js": {
+    "file": "static/preload-helper-Djd1rLrN.js",
+    "name": "preload-helper",
+    "css": [
+      "static/base-0C5Yz18Y.css"
+    ]
+  },
+  "_store-Cbo6tg3s.js": {
+    "file": "static/store-Cbo6tg3s.js",
+    "name": "store",
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "_supabase-auth-YW3804RH.js": {
+    "file": "static/supabase-auth-YW3804RH.js",
+    "name": "supabase-auth",
+    "imports": [
+      "_data-D-Z-E1wL.js"
+    ]
+  },
+  "_workspace-DFXDQZ7e.js": {
+    "file": "static/workspace-DFXDQZ7e.js",
+    "name": "workspace",
+    "imports": [
+      "_preload-helper-Djd1rLrN.js"
+    ],
+    "dynamicImports": [
+      "console.js"
+    ]
+  },
+  "account-forms.js": {
+    "file": "static/account-forms-C_RlmzaO.js",
+    "name": "account-forms",
+    "src": "account-forms.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "admin-ui.js": {
+    "file": "static/admin-ui-CEZjcMQT.js",
+    "name": "admin-ui",
+    "src": "admin-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_charts-DdrrxDJ5.js",
+      "_assignments-ui-BL-i7pLu.js",
+      "insights-ui.js"
+    ],
+    "dynamicImports": [
+      "impact-ui.js",
+      "compare-ui.js"
+    ]
+  },
+  "airtable-automations-ui.js": {
+    "file": "static/airtable-automations-ui-BETKmt9f.js",
+    "name": "airtable-automations-ui",
+    "src": "airtable-automations-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_charts-DdrrxDJ5.js"
+    ]
+  },
+  "attendance-ui.js": {
+    "file": "static/attendance-ui-mz0FKabo.js",
+    "name": "attendance-ui",
+    "src": "attendance-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_charts-DdrrxDJ5.js"
+    ]
+  },
+  "changes-ui.js": {
+    "file": "static/changes-ui-_dBAO57c.js",
+    "name": "changes-ui",
+    "src": "changes-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "class-teachers-ui.js": {
+    "file": "static/class-teachers-ui-BWiMA_VX.js",
+    "name": "class-teachers-ui",
+    "src": "class-teachers-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "compare-ui.js": {
+    "file": "static/compare-ui-BMp9wfR2.js",
+    "name": "compare-ui",
+    "src": "compare-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_charts-DdrrxDJ5.js"
+    ]
+  },
+  "consent-ui.js": {
+    "file": "static/consent-ui-c8hS0Am_.js",
+    "name": "consent-ui",
+    "src": "consent-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "console.js": {
+    "file": "static/console-CEjkvVhh.js",
+    "name": "console",
+    "src": "console.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_supabase-auth-YW3804RH.js",
+      "_forms-DKLk4f9E.js",
+      "_charts-DdrrxDJ5.js"
+    ],
+    "dynamicImports": [
+      "admin-ui.js",
+      "impact-ui.js",
+      "hub-ui.js",
+      "staff-ui.js",
+      "insights-ui.js",
+      "training-ui.js",
+      "kobo-ui.js",
+      "dq-ui.js",
+      "mel-ui.js",
+      "_learners-ui-CKwtTDg9.js",
+      "sync-problems-ui.js",
+      "airtable-automations-ui.js",
+      "usage-ui.js",
+      "account-forms.js",
+      "changes-ui.js",
+      "officers-ui.js",
+      "consent-ui.js"
+    ]
+  },
+  "dq-ui.js": {
+    "file": "static/dq-ui-dOGlfttL.js",
+    "name": "dq-ui",
+    "src": "dq-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "export.js": {
+    "file": "static/export-Df8FS6qR.js",
+    "name": "export",
+    "src": "export.js",
+    "isDynamicEntry": true
+  },
+  "field.html": {
+    "file": "static/field-Dsaoj-Za.js",
+    "name": "field",
+    "src": "field.html",
+    "isEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_supabase-auth-YW3804RH.js",
+      "_forms-DKLk4f9E.js"
+    ],
+    "dynamicImports": [
+      "admin-ui.js",
+      "staff-ui.js",
+      "consent-ui.js"
+    ],
+    "css": [
+      "static/app-DKs2tA_p.css"
+    ]
+  },
+  "hub-ui.js": {
+    "file": "static/hub-ui-SCcpTIRb.js",
+    "name": "hub-ui",
+    "src": "hub-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_charts-DdrrxDJ5.js",
+      "insights-ui.js",
+      "admin-ui.js"
+    ]
+  },
+  "impact-ui.js": {
+    "file": "static/impact-ui-BusiDdts.js",
+    "name": "impact-ui",
+    "src": "impact-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_charts-DdrrxDJ5.js",
+      "compare-ui.js",
+      "_mel-format-Bp9dAz1F.js"
+    ]
+  },
+  "index.html": {
+    "file": "static/index-DyKzQkRH.js",
+    "name": "index",
+    "src": "index.html",
+    "isEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ],
+    "dynamicImports": [
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "insights-ui.js": {
+    "file": "static/insights-ui-USYPEbnL.js",
+    "name": "insights-ui",
+    "src": "insights-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "kobo-ui.js": {
+    "file": "static/kobo-ui-Ca3vP8CL.js",
+    "name": "kobo-ui",
+    "src": "kobo-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "leader.html": {
+    "file": "static/leader-DcSmttYu.js",
+    "name": "leader",
+    "src": "leader.html",
+    "isEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_supabase-auth-YW3804RH.js",
+      "_forms-DKLk4f9E.js",
+      "_charts-DdrrxDJ5.js",
+      "_assignments-ui-BL-i7pLu.js",
+      "_learners-ui-CKwtTDg9.js"
+    ],
+    "dynamicImports": [
+      "admin-ui.js",
+      "attendance-ui.js",
+      "compare-ui.js",
+      "class-teachers-ui.js"
+    ],
+    "css": [
+      "static/app-DKs2tA_p.css"
+    ]
+  },
+  "learner.html": {
+    "file": "static/learner-D9qwFfmi.js",
+    "name": "learner",
+    "src": "learner.html",
+    "isEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_assignments-ui-BL-i7pLu.js"
+    ],
+    "css": [
+      "static/app-DKs2tA_p.css"
+    ]
+  },
+  "mel-ui.js": {
+    "file": "static/mel-ui-TzTyHv-r.js",
+    "name": "mel-ui",
+    "src": "mel-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js",
+      "_mel-format-Bp9dAz1F.js"
+    ]
+  },
+  "officers-ui.js": {
+    "file": "static/officers-ui-BzgokX7t.js",
+    "name": "officers-ui",
+    "src": "officers-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "profile-ui.js": {
+    "file": "static/profile-ui-DPLuDW2P.js",
+    "name": "profile-ui",
+    "src": "profile-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ]
+  },
+  "reports-ui.js": {
+    "file": "static/reports-ui-neUAgjpj.js",
+    "name": "reports-ui",
+    "src": "reports-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ],
+    "dynamicImports": [
+      "export.js"
+    ]
+  },
+  "staff-ui.js": {
+    "file": "static/staff-ui-BzSK_cgX.js",
+    "name": "staff-ui",
+    "src": "staff-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js"
+    ],
+    "dynamicImports": [
+      "hub-ui.js",
+      "airtable-automations-ui.js"
+    ]
+  },
+  "supabase-storage.js": {
+    "file": "static/supabase-storage-B7UUmdFP.js",
+    "name": "supabase-storage",
+    "src": "supabase-storage.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js"
+    ]
+  },
+  "sync-problems-ui.js": {
+    "file": "static/sync-problems-ui-D64KrGOj.js",
+    "name": "sync-problems-ui",
+    "src": "sync-problems-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js"
+    ]
+  },
+  "teacher.html": {
+    "file": "static/teacher-DFrEq3u-.js",
+    "name": "teacher",
+    "src": "teacher.html",
+    "isEntry": true,
+    "imports": [
+      "_data-D-Z-E1wL.js",
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_store-Cbo6tg3s.js",
+      "_supabase-auth-YW3804RH.js",
+      "_forms-DKLk4f9E.js",
+      "_assignments-ui-BL-i7pLu.js",
+      "_learners-ui-CKwtTDg9.js"
+    ],
+    "dynamicImports": [
+      "compare-ui.js",
+      "attendance-ui.js"
+    ],
+    "css": [
+      "static/app-DKs2tA_p.css"
+    ]
+  },
+  "training-ui.js": {
+    "file": "static/training-ui-BirQVAxY.js",
+    "name": "training-ui",
+    "src": "training-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_store-Cbo6tg3s.js"
+    ]
+  },
+  "usage-ui.js": {
+    "file": "static/usage-ui-qOgPkTdT.js",
+    "name": "usage-ui",
+    "src": "usage-ui.js",
+    "isDynamicEntry": true,
+    "imports": [
+      "_preload-helper-Djd1rLrN.js",
+      "_kpi-DWkElBFt.js",
+      "_charts-DdrrxDJ5.js"
+    ]
+  }
+}

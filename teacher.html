@@ -1,0 +1,240 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'sha256-nBI+kNOOG1mHSmeV09BJ0NmYLD6MOjWFsRh1LVIaIwM=' 'sha256-Rhm27532y7D/qgCPT4okB7ntzbSWiDFPaJF1IMR0ixc='; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; style-src-elem 'self' https://fonts.googleapis.com 'sha256-u+CvcGMa0rBEHm248mo0SyRpV3uYBCsb4SBOT9QQhUs='; style-src-attr 'unsafe-inline'; font-src 'self' https://fonts.gstatic.com; img-src 'self' data: blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; media-src 'self' blob: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org; connect-src 'self' https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://fonts.googleapis.com https://fonts.gstatic.com; frame-src 'self' blob: https: https://fwpqytrdlmxymvegvgji.supabase.co https://www.humanpracticekenya.org https://view.officeapps.live.com https://www.youtube.com https://*.kobotoolbox.org; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self'; upgrade-insecure-requests">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Teacher dashboard — HPF Digital Learning Portal</title>
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Baloo+2:wght@500;600;700;800&family=Work+Sans:wght@400;500;600;700&display=swap">
+  <link rel="icon" href="./assets/icon-192.png">
+  <link rel="manifest" href="./manifest.webmanifest">
+  <link rel="apple-touch-icon" href="./assets/icon-192.png">
+  <meta name="theme-color" content="#1E4C8A">
+  <link rel="stylesheet" crossorigin href="./static/base-0C5Yz18Y.css">
+  <link rel="stylesheet" crossorigin href="./static/app-DKs2tA_p.css">
+  <script type="module" crossorigin src="./static/teacher-DFrEq3u-.js"></script>
+  <link rel="modulepreload" crossorigin href="./static/preload-helper-Djd1rLrN.js">
+  <link rel="modulepreload" crossorigin href="./static/data-D-Z-E1wL.js">
+  <link rel="modulepreload" crossorigin href="./static/store-Cbo6tg3s.js">
+  <link rel="modulepreload" crossorigin href="./static/kpi-DWkElBFt.js">
+  <link rel="modulepreload" crossorigin href="./static/supabase-auth-YW3804RH.js">
+  <link rel="modulepreload" crossorigin href="./static/forms-DKLk4f9E.js">
+  <link rel="modulepreload" crossorigin href="./static/charts-DdrrxDJ5.js">
+  <link rel="modulepreload" crossorigin href="./static/assignments-ui-BL-i7pLu.js">
+  <link rel="modulepreload" crossorigin href="./static/learners-ui-CKwtTDg9.js">
+</head>
+<body>
+  <div class="app-shell">
+    <aside class="app-side">
+      <a class="wordmark" href="index.html">
+        <span class="badge-mark">HPF</span>
+        <span class="wordmark-text"><b>Human Practice</b><span>Digital Learning Portal</span></span>
+      </a>
+      <nav class="side-nav" aria-label="Main"></nav>
+      <div class="side-user" id="sideUserBtn" tabindex="0" role="button" aria-haspopup="true" aria-expanded="false">
+        <span class="side-avatar" id="sideAvatar">?</span>
+        <div><b id="sideName">—</b><span id="sideMeta">—</span></div>
+      </div>
+      <div class="side-menu" id="sideMenu" hidden>
+        <button class="side-signout" id="signOutBtn">Sign out</button>
+      </div>
+    </aside>
+
+    <main class="app-main">
+      <div class="app-top">
+        <div>
+          <span class="pill">Teacher workspace</span>
+          <h1 id="greeting" style="margin-top:.5rem">Habari</h1>
+          <p id="topSub">—</p>
+        </div>
+        <div class="app-top-actions">
+          <!-- Dashboards: Dark (navy) or Light, kept on the device (dash-mode.js); shown on the dashboard only. -->
+          <button type="button" class="dash-mode" id="dashMode" hidden><svg class="icon dm-moon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8Z"/></svg><svg class="icon dm-sun" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span class="dm-word">Dark</span></button>
+          <button class="icon-btn" aria-label="Notifications"><svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M6 8a6 6 0 1 1 12 0c0 5 2 6 2 6H4s2-1 2-6Z"/><path d="M10 20a2 2 0 0 0 4 0"/></svg><span class="dot"></span></button>
+        </div>
+      </div>
+
+      <section class="dash-page dash-screen" data-look="classroom" data-page="home">
+        <div class="live-row"><span id="homeLive"></span></div>
+        <div class="stat-row" id="statRow"></div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Today's registers</h2><a href="#attendance">Attendance</a></div>
+          <div id="homeRegisters"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Work to mark</h2><a href="#assignments">View all</a></div>
+          <div class="panel-search"><input type="search" id="gradingSearch" placeholder="Search by learner or assignment…"></div>
+          <div id="gradingQueue"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>My classes</h2><a href="#my-classes">View all</a></div>
+          <div id="homeClassList"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Recently marked</h2><a href="#results">All results</a></div>
+          <div id="homeResultList"><div data-skeleton="list"></div></div>
+        </div>
+
+        <div class="panel">
+          <div class="panel-head"><h2>Learner activity</h2><a href="#my-learners">Manage learners</a></div>
+          <div class="panel-search"><input type="search" id="learnerActivitySearch" placeholder="Search learners…"></div>
+          <div id="learnerActivityList"><div data-skeleton="rows"></div></div>
+        </div>
+
+        <!-- The two shelves under one heading (both open the same page); the teacher's own reading is a click away. -->
+        <div class="panel">
+          <div class="panel-head"><h2>Learning resources</h2><a href="#resources">View all</a></div>
+          <h3 class="chart-subhead">Teacher resources</h3>
+          <div id="homeTeacherResources"><div data-skeleton="list"></div></div>
+          <h3 class="chart-subhead">Digital Library</h3>
+          <div id="homeLibrary"><div data-skeleton="list"></div></div>
+          <details class="more-detail">
+            <summary><b>My learning activity</b><span>Time spent, resources opened, badges earned</span></summary>
+            <div class="more-body">
+              <div id="homeUsageSummary"><div data-skeleton="list"></div></div>
+              <p class="field-hint"><a href="#resources">Full activity</a></p>
+            </div>
+          </details>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="my-classes" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2 data-page-title>My classes</h2></div>
+          <div id="classList"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="attendance" hidden>
+        <div id="attendanceRoot"><div class="panel"><div data-skeleton="list"></div></div></div>
+      </section>
+
+      <section class="dash-page" data-page="my-learners" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h2 data-page-title>My Learners</h2>
+            <button type="button" class="btn btn-primary" id="addLearnerBtn">+ Add learner</button>
+          </div>
+          <form id="addLearnerForm" class="fill-form" hidden>
+            <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.9rem">
+              <div class="field"><label for="nl_name">Full name</label><input id="nl_name" type="text" required></div>
+              <div class="field"><label for="nl_class">Class</label><select id="nl_class"><option value="">Not in a class yet</option></select></div>
+              <div class="field" id="nl_grade_field"><label for="nl_grade">Grade</label><input id="nl_grade" type="text" placeholder="e.g. Grade 5"></div>
+            </div>
+            <div class="form-row" style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.9rem">
+              <div class="field"><label for="nl_user">Username</label><input id="nl_user" type="text" autocapitalize="none" spellcheck="false" placeholder="e.g. naomi.k" required></div>
+              <div class="field"><label for="nl_pin">4-digit PIN</label><input id="nl_pin" type="text" inputmode="numeric" pattern="[0-9]{4}" maxlength="4" placeholder="0000" required></div>
+              <div class="field"><label for="nl_gender">Gender <span class="hint-inline">— optional</span></label><select id="nl_gender"><option value="">Not recorded</option><option value="female">Female</option><option value="male">Male</option><option value="prefer_not_to_say">Prefer not to say</option></select></div>
+            </div>
+            <p class="hint" id="nl_school_hint">Placed automatically in your own school and county.</p>
+            <div class="field-error" id="addLearnerError" hidden></div>
+            <div style="display:flex;gap:.6rem">
+              <button class="btn btn-primary" type="submit">Create learner</button>
+              <button class="btn btn-ghost" type="button" id="cancelLearnerBtn">Cancel</button>
+            </div>
+          </form>
+          <details class="more-detail" style="margin-top:.9rem;padding-top:.9rem;border-top:1px solid var(--line)">
+            <summary><b>Add many learners at once</b> <span class="hint-inline">— from a spreadsheet (CSV)</span></summary>
+            <div style="margin-top:.6rem">
+            <div style="display:flex;gap:.6rem;flex-wrap:wrap;align-items:center;margin-bottom:.4rem">
+              <button type="button" class="btn btn-outline" id="downloadLearnerTemplate" style="padding:.35rem .8rem;font-size:.85rem">Download template (CSV)</button>
+              <span style="font-size:.82rem;color:var(--ink-soft)">fill it in, then upload it back:</span>
+              <input type="file" id="learnerCsvInput" accept=".csv,text/csv" aria-label="Upload the filled-in template (CSV)" style="max-width:14rem">
+            </div>
+            <p class="hint">One learner per row. Only the full name is required; blanks are filled in for you. Gender: female, male or prefer not to say.</p>
+            <div id="bulkLearnerResult"></div>
+            </div>
+          </details>
+          <div class="field" style="max-width:14rem;margin:1rem 0 .3rem">
+            <label for="rosterStatus">Show</label>
+            <select id="rosterStatus">
+              <option value="active">Active learners</option>
+              <option value="archived">Archived (left, moved, completed)</option>
+            </select>
+          </div>
+          <div id="learnerRoster"><div data-skeleton="rows"></div></div>
+          <div id="learnerRosterPager" style="display:flex;justify-content:space-between;align-items:center;margin-top:.6rem;font-size:.82rem;color:var(--ink-soft)"></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="assignments" hidden>
+        <div class="panel">
+          <div class="panel-head">
+            <h2 data-page-title>Assignments</h2>
+            <button type="button" class="btn btn-primary" id="newAssignmentBtn">+ New assignment</button>
+          </div>
+          <div class="filter-bar-row" style="margin-bottom:.8rem">
+            <div class="field"><label for="af_class">Class</label><select id="af_class"><option value="">All my classes</option></select></div>
+            <div class="field"><label for="af_status">Status</label>
+              <select id="af_status"><option value="">Any status</option><option value="draft">Drafts</option><option value="published">Published</option><option value="closed">Closed</option></select></div>
+          </div>
+          <div id="assignmentList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Work to mark</h2></div>
+          <div class="panel-search"><input type="search" id="assignSearch" placeholder="Search by learner or assignment…"></div>
+          <div id="taskList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Recently marked</h2></div>
+          <div id="resultList" data-clamp="10"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Forms from the Education Team</h2></div>
+          <div id="formsList"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="results" hidden>
+        <div class="panel">
+          <div class="panel-head"><h2 data-page-title>Results</h2></div>
+          <div class="filter-bar-row" style="margin-bottom:.8rem">
+            <div class="field"><label for="rf_by">Show by</label>
+              <select id="rf_by">
+                <option value="learner">Learner</option><option value="subject">Subject</option><option value="class">Class</option>
+                <option value="assignment">Assignment</option><option value="term">Term</option><option value="year">School year</option><option value="grade">Grade</option>
+              </select></div>
+            <div class="field"><label for="rf_class">Class</label><select id="rf_class"><option value="">All my classes</option></select></div>
+            <div class="field"><label for="rf_subject">Subject</label><select id="rf_subject"><option value="">All subjects</option></select></div>
+            <div class="field"><label for="rf_term">Term</label><select id="rf_term"><option value="">All terms</option></select></div>
+          </div>
+          <div class="res-compare" id="compareBox"><div data-skeleton="charts" data-rows="1"></div></div>
+          <h3 class="chart-subhead">Handed in and marks, in full</h3>
+          <div id="resultsTable"><div data-skeleton="table"></div></div>
+        </div>
+      </section>
+
+      <section class="dash-page" data-page="reports" hidden>
+        <div class="panel export-center" id="exportCenter" data-export-center hidden></div>
+      </section>
+
+      <section class="dash-page" data-page="resources" hidden>
+        <div class="shelf-toolbar">
+          <input type="search" id="shelfSearch" placeholder="Search resources by title, subject or type…" aria-label="Search resources">
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Teacher Resources</h2><span class="shelf-count" id="teacherResourceCount"></span></div>
+          <p class="shelf-sub">Learners don't see these.</p>
+          <div id="teacherResourceList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>Digital Library</h2><span class="shelf-count" id="libraryCount"></span></div>
+          <p class="shelf-sub">Your learners see these too.</p>
+          <div id="libraryList"><div data-skeleton="list"></div></div>
+        </div>
+        <div class="panel">
+          <div class="panel-head"><h2>My learning activity</h2></div>
+          <div id="usageSummary"><div data-skeleton="list"></div></div>
+        </div>
+      </section>
+    </main>
+  </div>
+
+</body>
+</html>
