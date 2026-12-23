@@ -33,4 +33,6 @@ find . -type f \( -name '*.html' -o -name 'sw.js' \) -exec cp -p {} "$dest/{}" \
 # Readable by the web server, whatever the copy kept: folders 755, files 644.
 find . -type d -exec chmod 755 "$dest/{}" \;
 find . -type f -exec chmod 644 "$dest/{}" \;
+# What the build holds, top level only (switch.sh uses it to find leftovers).
+ls -A . >"$HPF/pages-top-${1:-trial}.txt"
 echo "pages $(cat BUILD) are in $dest"

@@ -195,3 +195,32 @@ Actions against a real MariaDB, and changes nothing live.
   (`HPK_FTP_HOST`, `HPK_FTP_USER`, `HPK_FTP_PASSWORD`) — never in chat.
 - A MariaDB database and user created in DirectAdmin for a test copy.
 - A date for the switch, once phase 5's trial has passed.
+
+## The switch (runbook)
+
+Prepared 23 December 2026; the trial at www.humanpracticekenya.org/trial/ is
+running on the server with email (the server's own mail, DKIM on).
+
+Before: tell staff the date; ask them to open the portal online beforehand so
+queued offline work is sent. Pick a quiet evening.
+
+1. **Pause the live portal:** Supabase → Edge Functions → Secrets, add
+   `HPF_PAUSED` = `1`. The API then refuses changes as "retryable" (409):
+   reads work, offline work stays queued on devices.
+2. **On the server:** `sh ~/hpf/app/server/switch.sh` — the final copy
+   (a new short-lived Supabase token; delete it afterwards), the pages on
+   www.humanpracticekenya.org, leftovers on the site listed and removed
+   only on "yes" (all kept in `~/hpf/pages-before-….tar.gz`).
+3. **The old address too:** release the `switch-pages` branch through
+   staging — the GitHub Pages build then talks to the server, so queued
+   offline work on devices reaches the new database.
+4. **Kobo:** re-register the webhook from the portal's Kobo settings
+   (it now gives the server's address). **Uptime:** point uptime.yml at
+   the server's health address.
+5. **Check together:** sign in, open pages, save something, send an
+   invitation. Staff sign in once more (sessions don't move; passwords do).
+
+**Going back:** remove `HPF_PAUSED`, and release main without
+`switch-pages` — everything is on Supabase again. Anything saved on the
+server meanwhile would need copying back by hand, so decide early.
+

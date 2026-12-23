@@ -654,6 +654,19 @@ app.use(
   }),
 );
 
+/* ---- the pause switch (docs/MARIADB-MIGRATION.md, the switch) ----
+   With HPF_PAUSED=1 the API still answers reads, but refuses every change,
+   so nothing is saved here while the data is copied to HPF Kenya's server.
+   409 with retryable: offline work stays queued on the device and is sent
+   again later (sync.js), instead of being counted as a failure. */
+app.use("*", async (c, next) => {
+  const m = c.req.method;
+  if (Deno.env.get("HPF_PAUSED") !== "1" || m === "GET" || m === "HEAD" || m === "OPTIONS") return await next();
+  c.header("Retry-After", "300");
+  c.header("Cache-Control", "no-store");
+  return c.json({ error: "The portal is moving to its new home — nothing can be saved for a few minutes. Please try again shortly.", retryable: true, paused: true }, 409);
+});
+
 /* How long each reply took, and how long checking the sign-in took ("local":
    against the project's keys; "auth": by asking Supabase Auth). Shown in the
    browser's developer tools (Network → Timing); durations only, nothing
