@@ -84,7 +84,11 @@ say "Can this database account create triggers? (the change history needs them)"
 "$SQL" --defaults-extra-file="$HPF/mysql.cnf" -N -e "SHOW VARIABLES WHERE Variable_name IN ('log_bin','log_bin_trust_function_creators','version')" | sed 's/^/  /'
 
 say "Fetching the API's libraries (once)"
-cd "$HPF/app/supabase/functions/api" && "$DENO" cache --quiet index.ts
+# The MariaDB driver, sign-in and files are loaded only on the server
+# (index.ts imports them by variable), so name them; then load the driver
+# once, which also fetches what npm packages need at run time (@types/node).
+cd "$HPF/app/supabase/functions/api" && "$DENO" cache --quiet index.ts mariadb.ts local_auth.ts local_storage.ts
+"$DENO" eval --quiet "await import('npm:mysql2@3/promise'); await import('npm:bcryptjs@3')" >/dev/null
 cd "$HPF/app/mariadb" && "$DENO" cache --quiet copy.ts copy-files.ts
 echo "libraries: cached"
 
