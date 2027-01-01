@@ -6,6 +6,7 @@
  *   cd supabase/functions/api
  *   deno test --allow-env --allow-read --config deno.json insights_api_test.ts
  */
+import "./test_clock.ts"; // first: the world is in Term 3 of 2026
 import { assert, assertEquals, assertMatch } from "jsr:@std/assert@1";
 import { call, freshWorld, SCHOOL } from "./test_world.ts";
 

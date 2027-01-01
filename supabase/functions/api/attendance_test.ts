@@ -4,6 +4,7 @@
  *   cd supabase/functions/api
  *   deno test --allow-env --allow-read --config deno.json attendance_test.ts
  */
+import "./test_clock.ts"; // first: the world is in Term 3 of 2026
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import {
   attendanceAndMarks, cleanMarks, eatDay, learnerRecord, type RegisterRow, schoolDays, summarizeAttendance,
