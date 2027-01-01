@@ -298,6 +298,21 @@ Deno.test({ name: "the server as it runs at HPF Kenya: one process, Supabase's a
     const none = await fetch(`${base}/functions/v1/api/me`, { headers: { Authorization: "Bearer nonsense" } });
     assertEquals(none.status, 401);
     await none.body?.cancel();
+    // The old address (after the switch) signs in and uploads here too; other sites can't.
+    for (const [path, method] of [["/auth/v1/token?grant_type=password", "POST"], ["/storage/v1/object/upload/sign/library/a.pdf", "PUT"]]) {
+      for (const [origin, allowed] of [["https://khaima.github.io", "https://khaima.github.io"], ["https://evil.example", null]] as const) {
+        const ask = await fetch(base + path, { method: "OPTIONS", headers: { Origin: origin, "Access-Control-Request-Method": method, "Access-Control-Request-Headers": "apikey,authorization,content-type,x-client-info" } });
+        await ask.body?.cancel();
+        assertEquals(ask.headers.get("access-control-allow-origin"), allowed, `${path} from ${origin}`);
+        if (allowed) assertEquals([ask.status, ask.headers.get("access-control-allow-headers")], [204, "apikey,authorization,content-type,x-client-info"]);
+      }
+    }
+    const signIn = await fetch(`${base}/auth/v1/token?grant_type=password`, {
+      method: "POST", headers: { Origin: "https://khaima.github.io", "Content-Type": "application/json" },
+      body: JSON.stringify({ email: "field@hpf.org", password: "Field-pass-123!" }),
+    });
+    assertEquals([signIn.status, signIn.headers.get("access-control-allow-origin")], [200, "https://khaima.github.io"]);
+    assert((await signIn.json()).access_token);
     const nowhere = await fetch(`${base}/rest/v1/profiles`);
     assertEquals(nowhere.status, 404);
     await nowhere.body?.cancel();

@@ -631,23 +631,26 @@ export const app = new Hono<{ Variables: Vars }>().basePath("/api");
 // First: every request gets its own context, read by changeContext() above.
 app.use("*", (c, next) => requestCtx.run({ c, id: crypto.randomUUID() }, () => next()));
 
+/** Where the portal is published: the origins whose pages may call it. */
+function portalOrigin(origin: string): string | null {
+  if (!origin) return origin;
+  if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
+  if (origin === "https://khaima.github.io") return origin;
+  // HPF Kenya's own site, where the portal is also published (deploy-hpk.yml).
+  if (origin === "https://humanpracticekenya.org" || origin === "https://www.humanpracticekenya.org") return origin;
+  // The Vercel mirror of this same site, and this team's (hpf1) preview
+  // deployments: learning-portal-<hash>-hpf1.vercel.app and
+  // learning-portal-git-<branch>-hpf1.vercel.app. Not any
+  // learning-portal*.vercel.app — those can be anyone's project.
+  if (origin === "https://learning-portal-mu-two.vercel.app") return origin;
+  if (/^https:\/\/learning-portal-[a-z0-9-]+-hpf1\.vercel\.app$/.test(origin)) return origin;
+  return null;
+}
+
 app.use(
   "*",
   cors({
-    origin: (origin) => {
-      if (!origin) return origin;
-      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/.test(origin)) return origin;
-      if (origin === "https://khaima.github.io") return origin;
-      // HPF Kenya's own site, where the portal is also published (deploy-hpk.yml).
-      if (origin === "https://humanpracticekenya.org" || origin === "https://www.humanpracticekenya.org") return origin;
-      // The Vercel mirror of this same site, and this team's (hpf1) preview
-      // deployments: learning-portal-<hash>-hpf1.vercel.app and
-      // learning-portal-git-<branch>-hpf1.vercel.app. Not any
-      // learning-portal*.vercel.app — those can be anyone's project.
-      if (origin === "https://learning-portal-mu-two.vercel.app") return origin;
-      if (/^https:\/\/learning-portal-[a-z0-9-]+-hpf1\.vercel\.app$/.test(origin)) return origin;
-      return null;
-    },
+    origin: portalOrigin,
     allowHeaders: ["authorization", "content-type", "idempotency-key", "x-hpf-view-as"],
     exposeHeaders: ["idempotent-replay"],
     allowMethods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
@@ -11542,6 +11545,36 @@ app.onError((err, c) => {
 });
 
 /**
+ * Sign-in and files for the portal's pages at another of its addresses (the
+ * old one, khaima.github.io, after the switch), as Supabase allowed: the
+ * browser asks first (OPTIONS) and needs the answer to name that address.
+ * Any other site gets no such headers. No cookies are involved.
+ */
+async function fromPortal(req: Request, answer: () => Response | Promise<Response>): Promise<Response> {
+  const asked = req.headers.get("origin");
+  const origin = asked ? portalOrigin(asked) : null;
+  if (!origin) return await answer();
+  if (req.method === "OPTIONS") {
+    return new Response(null, {
+      status: 204,
+      headers: {
+        "Access-Control-Allow-Origin": origin,
+        "Access-Control-Allow-Methods": "GET, POST, PUT, OPTIONS",
+        "Access-Control-Allow-Headers": req.headers.get("access-control-request-headers") ?? "authorization, apikey, content-type",
+        "Access-Control-Max-Age": "600",
+        "Vary": "Origin, Access-Control-Request-Headers",
+      },
+    });
+  }
+  const res = await answer();
+  const headers = new Headers(res.headers);
+  headers.set("Access-Control-Allow-Origin", origin);
+  headers.set("Access-Control-Expose-Headers", "x-supabase-api-version");
+  headers.append("Vary", "Origin");
+  return new Response(res.body, { status: res.status, statusText: res.statusText, headers });
+}
+
+/**
  * HPF Kenya's own server (docs/MARIADB-MIGRATION.md): one process answers
  * the addresses Supabase did, under one public address (SUPABASE_URL there):
  * /functions/v1/api/… (the API), /auth/v1/… (sign-in) and /storage/v1/…
@@ -11562,8 +11595,8 @@ export function serverFetch(req: Request): Response | Promise<Response> {
   }
   const pass = (path: string) => new Request(new URL(path + url.search, url), { method: req.method, headers, body: req.body, redirect: "manual", signal: req.signal });
   if (url.pathname.startsWith("/functions/v1/api/") || url.pathname === "/functions/v1/api") return app.fetch(pass(url.pathname.slice("/functions/v1".length)));
-  if (url.pathname.startsWith("/auth/v1/") && localAuth) return localAuth.routes.fetch(pass(url.pathname));
-  if (url.pathname.startsWith("/storage/v1/") && localFiles) return localFiles.routes.fetch(pass(url.pathname));
+  if (url.pathname.startsWith("/auth/v1/") && localAuth) return fromPortal(req, () => localAuth!.routes.fetch(pass(url.pathname)));
+  if (url.pathname.startsWith("/storage/v1/") && localFiles) return fromPortal(req, () => localFiles!.routes.fetch(pass(url.pathname)));
   return new Response("Not found", { status: 404 });
 }
 
