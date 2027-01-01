@@ -11,6 +11,12 @@ set -eu
 HPF="${HPF_HOME:-$HOME/hpf}"
 DENO="${DENO:-$HOME/bin/deno}"
 [ -f "$HPF/env" ] || { echo "Run setup.sh first."; exit 1; }
+# Not while an automatic update runs, and none starts meanwhile (auto-update.sh).
+if [ -z "${HPF_LOCKED:-}" ]; then
+  exec 8>"$HPF/update.lock"
+  flock -w 300 8 || { echo "An update is still running — try again in a few minutes."; exit 1; }
+  export HPF_LOCKED=1
+fi
 set -a; . "$HPF/env"; set +a
 # Web terminals may send an Enter before the pasted text, or wrap it in
 # paste markers: skip empty lines, strip markers and spaces, and check the shape.
@@ -42,7 +48,7 @@ echo "== The files"
 "$DENO" task --quiet copy-files
 unset SUPABASE_ACCESS_TOKEN
 echo "== Starting the API"
-sh "$HPF/app/server/run-api.sh"
+sh "$HPF/app/server/run-api.sh" 8>&-
 sleep 4
 curl -fsS "http://127.0.0.1:${PORT:-8787}/functions/v1/api/health" && echo
 echo "Done. Delete the access token in Supabase now (Account → Access tokens)."

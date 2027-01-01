@@ -17,6 +17,13 @@ ask() { while :; do printf '%s ' "$1" >&2; read -r a || exit 1; a=$(printf '%s' 
 echo "This replaces the server's data with a fresh copy from Supabase and puts the portal on www.humanpracticekenya.org."
 [ "$(ask 'Is the live portal paused (HPF_PAUSED = 1 on Supabase)? Type yes:')" = yes ] || { echo "Stopped: pause it first."; exit 1; }
 
+# Not while an automatic update runs, and none starts meanwhile (auto-update.sh).
+if [ -z "${HPF_LOCKED:-}" ]; then
+  exec 8>"$HPF/update.lock"
+  flock -w 300 8 || { echo "An update is still running — try again in a few minutes."; exit 1; }
+  export HPF_LOCKED=1
+fi
+
 git -C "$HPF/app" pull -q --ff-only
 echo "code: $(git -C "$HPF/app" log -1 --format=%h)"
 

@@ -66,6 +66,9 @@ jobs:
       - name: The server scripts parse
         working-directory: server
         run: for f in *.sh; do sh -n "$f"; done
+      - name: Automatic updates — installs, refuses and goes back as it should
+        working-directory: server
+        run: sh auto-update_test.sh
 
   # All of the API's own tests, with every database call also made on MariaDB
   # and compared (supabase/functions/api/mariadb_mirror.ts). The tests decide

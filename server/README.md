@@ -51,11 +51,27 @@ on the trial end). `sh ~/hpf/app/server/update-pages.sh` fetches newer pages;
 `git -C ~/hpf/app pull` then `kill $(cat ~/hpf/api.pid)` newer API code
 (cron starts it again within a minute).
 
+## Automatic updates
+
+`sh ~/hpf/app/server/auto-update.sh on you@example.org` switches them on (`off`,
+`status` and `now` do what they say). Four times an hour the server looks at
+the `mariadb` branch and installs a new version once its tests and its pages
+build have passed on GitHub: the API first, then the pages (the trial, and the
+site itself after the switch). If the new API doesn't answer, the version
+before comes back. The address gets an email for each update and each problem.
+
+A version that changes `mariadb/schema.sql` is never installed by itself: make
+the change to the database first, then `auto-update.sh database-done`.
+
+Whoever can push to the `mariadb` branch can now change this server: keep
+two-step sign-in on for every GitHub account with write access.
+
 ## Files here
 
 - `setup.sh` — the one-time setup above (safe to run again).
 - `copy.sh` — copies the data and files from Supabase (only reads Supabase).
 - `update-pages.sh` — puts the newest server pages in `trial` (or, at the switch, `live`).
+- `auto-update.sh` — the automatic updates above; `auto-update_test.sh` tests it.
 - `run-api.sh` — starts the API if it isn't answering; cron, every minute.
 - `jobs.sh` — the two hourly jobs. `backup.sh` — the nightly backup.
 - `crontab.txt` — the cron lines. `htaccess.txt` — `public_html/hpf/.htaccess`.

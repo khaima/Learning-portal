@@ -18,12 +18,15 @@ esac
 work=$(mktemp -d); trap 'rm -rf "$work"' EXIT
 git clone -q --depth 1 --branch server-pages "$REPO" "$work/pages"
 [ -f "$work/pages/index.html" ] && [ -f "$work/pages/BUILD" ] || { echo "the pages branch looks wrong — nothing changed"; exit 1; }
+# auto-update.sh says which version it checked: never another one.
+[ -z "${HPF_PAGES_EXPECT:-}" ] || [ "$(cat "$work/pages/BUILD")" = "$HPF_PAGES_EXPECT" ] || { echo "the pages branch holds another version — nothing changed"; exit 1; }
 rm -rf "$work/pages/.git"
 mkdir -p "$dest"
 stamp=$(date +%Y%m%d-%H%M%S)
 if [ -n "$(ls -A "$dest" 2>/dev/null)" ]; then
-  tar -czf "$HPF/pages-before-$stamp.tar.gz" -C "$dest" --exclude=./hpf --exclude=./trial .
-  echo "kept what was there: ~/hpf/pages-before-$stamp.tar.gz"
+  kept="${HPF_PAGES_BACKUP:-$HPF/pages-before-$stamp.tar.gz}"
+  tar -czf "$kept" -C "$dest" --exclude=./hpf --exclude=./trial .
+  echo "kept what was there: $kept"
 fi
 # Copy over what's there (other files of the site stay), new files first, pages last.
 cd "$work/pages"
