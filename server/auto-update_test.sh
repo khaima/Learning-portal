@@ -5,9 +5,14 @@
 set -u
 here=$(cd "$(dirname "$0")" && pwd)
 T=$(mktemp -d)
+PORT_API=${HPF_TEST_PORT:-18787}; PORT_GH=$((PORT_API + 1))
+# run-api.sh starts an update at certain minutes: here the minute is the test's, never the real one.
+mkdir "$T/bin"; echo 07 >"$T/minute"; real_date=$(command -v date)
+printf '#!/bin/sh\n[ "$1" = +%%M ] && exec cat "%s"\nexec "%s" "$@"\n' "$T/minute" "$real_date" >"$T/bin/date"; chmod 755 "$T/bin/date"
+PATH="$T/bin:$PATH"; export PATH
 export HPF_HOME="$T/hpf" HPF_SITE="$T/site" HPF_REPO="$T/origin" HPF_START_WAIT=8
 export DENO="${DENO:-$(command -v deno)}"
-export HPF_GITHUB_API="http://127.0.0.1:18788"
+export HPF_GITHUB_API="http://127.0.0.1:$PORT_GH"
 export GIT_AUTHOR_NAME=t GIT_AUTHOR_EMAIL=t@example.test GIT_COMMITTER_NAME=t GIT_COMMITTER_EMAIL=t@example.test
 fails=0; mock=""
 cleanup() { kill "$(cat "$HPF_HOME/api.pid" 2>/dev/null)" $mock 2>/dev/null; sleep 1; rm -rf "$T"; }
@@ -15,7 +20,7 @@ trap cleanup EXIT
 check() { # <what> <expected> <actual>
   if [ "$2" = "$3" ]; then echo "ok   $1"; else echo "FAIL $1: expected '$2', got '$3'"; fails=$((fails + 1)); fi
 }
-api() { curl -s -m 5 http://127.0.0.1:18787/version; }
+api() { curl -s -m 5 "http://127.0.0.1:$PORT_API/version"; }
 mails() { grep -c '^Subject:' "$T/mail" 2>/dev/null || true; }
 update() { sh "$HPF_HOME/app/server/auto-update.sh" "${1:-run}" >"$T/out" 2>&1; }
 head_() { git -C "$HPF_HOME/app" rev-parse HEAD; }
@@ -23,7 +28,7 @@ head_() { git -C "$HPF_HOME/app" rev-parse HEAD; }
 api_code() { # <version>
   cat >"$T/origin/supabase/functions/api/index.ts" <<TS
 import http from "node:http";
-http.createServer((q, r) => r.end("$1")).listen(18787, "127.0.0.1");
+http.createServer((q, r) => r.end("$1")).listen($PORT_API, "127.0.0.1");
 TS
 }
 # publish <version>: commits what's in origin and builds its pages. Sets $sha.
@@ -48,15 +53,15 @@ cp "$here"/*.sh "$T/origin/server/"
 for f in mariadb local_auth local_storage; do echo "export {};" >"$T/origin/supabase/functions/api/$f.ts"; done
 echo "one" >"$T/origin/mariadb/schema.sql"; echo "{}" >"$T/origin/mariadb/deno.lock"
 printf '#!/bin/sh\ncat >>"%s"\n' "$T/mail" >"$T/sendmail"; chmod 755 "$T/sendmail"
-printf "PORT='18787'\nHPF_FILES_DIR='%s'\nMAIL_FROM='portal@example.test'\nMAIL_SENDMAIL='%s'\n" "$HPF_HOME/files" "$T/sendmail" >"$HPF_HOME/env"
+printf "PORT='$PORT_API'\nHPF_FILES_DIR='%s'\nMAIL_FROM='portal@example.test'\nMAIL_SENDMAIL='%s'\n" "$HPF_HOME/files" "$T/sendmail" >"$HPF_HOME/env"
 git init -q -b mariadb "$T/origin"
 api_code v1; publish v1
 git clone -q --branch mariadb "$T/origin" "$HPF_HOME/app"
 sh "$here/update-pages.sh" trial >/dev/null
 sh "$HPF_HOME/app/server/run-api.sh"
-cat >"$T/mock.ts" <<'TS'
+cat >"$T/mock.ts" <<TS
 import http from "node:http"; import fs from "node:fs"; import process from "node:process";
-http.createServer((_q, r) => r.end(fs.readFileSync(process.env.RUNS))).listen(18788, "127.0.0.1");
+http.createServer((_q, r) => r.end(fs.readFileSync(process.env.RUNS))).listen($PORT_GH, "127.0.0.1");
 TS
 RUNS="$T/runs.json" "$DENO" run --allow-all "$T/mock.ts" & mock=$!
 sleep 3
@@ -84,9 +89,16 @@ echo nonsense >"$T/runs.json"; update; check "GitHub's answer unreadable: waits"
 echo "changed" >"$HPF_HOME/app/mariadb/deno.lock" # as the copy tool may
 github completed success; update; check "passed when run again: installed" v3 "$(api)"
 
+# ---- by itself, when cron runs run-api.sh at the right minute ----
+api_code v3b; publish v3b
+sh "$HPF_HOME/app/server/run-api.sh"; sleep 3; check "cron at another minute: no update" v3 "$(api)"
+echo 33 >"$T/minute"; sh "$HPF_HOME/app/server/run-api.sh"; echo 07 >"$T/minute"
+n=0; while [ "$(cat "$HPF_HOME/installed")" != "$sha" ] && [ "$n" -lt 40 ]; do sleep 1; n=$((n + 1)); done
+check "cron at minute 33: updated by itself" v3b "$(api)"
+
 # ---- the database's structure needs a person ----
 echo two >"$T/origin/mariadb/schema.sql"; api_code v4; publish v4
-update; check "schema change: not installed" v3 "$(api)"
+update; check "schema change: not installed" v3b "$(api)"
 update database-done; check "database-done: installed" v4 "$(api)"
 
 # ---- goes back ----
