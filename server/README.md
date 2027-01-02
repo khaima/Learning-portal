@@ -72,6 +72,7 @@ two-step sign-in on for every GitHub account with write access.
 - `copy.sh` — copies the data and files from Supabase (only reads Supabase).
 - `update-pages.sh` — puts the newest server pages in `trial` (or, at the switch, `live`).
 - `auto-update.sh` — the automatic updates above; `auto-update_test.sh` tests it.
+- `set-airtable.sh` — asks for a read-only Airtable token, checks it and connects the portal here to Airtable.
 - `run-api.sh` — starts the API if it isn't answering; cron, every minute.
 - `jobs.sh` — the two hourly jobs. `backup.sh` — the nightly backup.
 - `crontab.txt` — the cron lines. `htaccess.txt` — `public_html/hpf/.htaccess`.
