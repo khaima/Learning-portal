@@ -335,6 +335,9 @@ export function staffMaySee(f: FieldInfo): boolean {
   if (STAFF_ROLE.test(name) && f.type !== "checkbox" && !NUMBER.has(f.type)) return false;
   return STAFF_LIST.has(f.type) || NUMBER.has(f.type) || f.type === "date" || f.type === "dateTime" || STAFF_TOPIC.test(name.trim());
 }
+/** Forms kept to M&E's own page: the feedback and complaints log and its follow-up (FRM). With so few
+    records, even totals could say who a complaint is about (2 January 2027). */
+export const STAFF_HIDDEN = /^\W*FRM(?![a-z])/i;
 /** A table for the Staff dashboard: only the fields above, as totals, with no record shown. */
 export function staffTable(table: TableInfo, records: AirtableRecord[], truncated: boolean, country: string | null) {
   const picked = filterRecords(table, records, { country });

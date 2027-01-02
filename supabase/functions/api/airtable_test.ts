@@ -226,7 +226,8 @@ Deno.test("the Staff dashboard's Airtable forms: totals only, never a name, a co
     fN: "Secret Person", fC: country, fS: i % 2 ? "Completed" : "Ongoing", fK: "Narok", fA: 100 * i, ...(i === 1 ? { fR: 777 } : {}), fD: "2026-05-02", fP: 254700000000 + i,
     fE: "secret@x.org", fO: "Secret Officer", fT: "Secret Teacher", fB: "Secret Sender", fU: { id: "u", name: "Secret Owner" }, fX: "Secret remark", fM: "Secret Manager", fG: "Secret Donor" } });
   const records = [rec(1, "Kenya"), rec(2, "Kenya"), rec(3, "Kenya"), rec(4, "Nepal")];
-  const tables = [{ id: "tblAAAAAAAAAAAAAA", name: "Trainings", primaryFieldId: "fN", fields }, { id: "tblBBBBBBBBBBBBBB", name: "Old trainings(zzzz)", primaryFieldId: "fN", fields }];
+  const tables = [{ id: "tblAAAAAAAAAAAAAA", name: "Trainings", primaryFieldId: "fN", fields }, { id: "tblBBBBBBBBBBBBBB", name: "Old trainings(zzzz)", primaryFieldId: "fN", fields },
+    { id: "tblFFFFFFFFFFFFFF", name: "FRM Feedback Log 💬", primaryFieldId: "fN", fields }, { id: "tblGGGGGGGGGGGGGG", name: "FRM_Response Actions", primaryFieldId: "fN", fields }];
   const QEP_BASE = "appJZZxgNUEbh2Oi9", REG_BASE = "appKrszB9B9sZ7Kbs", OTHER = "appZZZZZZZZZZZZZZ";
   const real = globalThis.fetch;
   Deno.env.set("AIRTABLE_TOKEN", "pat_staff_test");
@@ -246,6 +247,11 @@ Deno.test("the Staff dashboard's Airtable forms: totals only, never a name, a co
     assertEquals(list.projects.find((p: any) => p.code === "REG").tables.length, 2, "the registries the programmes share");
     assertEquals(list.projects.some((p: any) => p.code === "HR"), false, "no other base");
     assertEquals(list.unread, []);
+    for (const id of ["tblFFFFFFFFFFFFFF", "tblGGGGGGGGGGGGGG"]) {
+      assert(!JSON.stringify(list).includes(id), "the feedback and complaints forms aren't offered");
+      assertEquals((await call("GET", `/staff/dashboard/airtable/${REG_BASE}/${id}`, "tok_field_officer")).status, 404, "nor opened by address");
+      assertEquals((await call("GET", `/me/airtable/${REG_BASE}/${id}`, "tok_me")).status, 200, "M&E still has them");
+    }
 
     const at = (q = "", tok = "tok_field_officer") => call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblAAAAAAAAAAAAAA${q}`, tok);
     const both = await at("?country=both");
