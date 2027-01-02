@@ -65,7 +65,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, isCountryCandidate, listBases, nameLinkedRecords, overview, PROJECTS, projectsFrom, staffMaySee, staffTable, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, isCountryCandidate, listBases, nameLinkedRecords, overview, PROJECTS, projectsFrom, STAFF_HIDDEN, staffMaySee, staffTable, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8591,9 +8591,9 @@ app.get("/staff/dashboard/airtable", requirePermission("programme.dashboard.view
       .map((p) => ({
         code: p.code, name: p.name, kpis: p.kpis, baseId: p.baseId, baseName: p.baseName, indicators: p.indicators,
         // Every form there is, those kept for the record marked archived.
-        tables: p.tables.map((t) => ({ id: t.id, name: t.name, group: t.group, archived: t.archived })),
+        tables: p.tables.filter((t) => !STAFF_HIDDEN.test(t.name)).map((t) => ({ id: t.id, name: t.name, group: t.group, archived: t.archived })),
         // As the page of 2 January 2027 reads them, for those still open.
-        forms: p.tables.filter((t) => !t.archived).map((t) => ({ base: p.baseId, id: t.id, name: t.name, group: t.group })),
+        forms: p.tables.filter((t) => !t.archived && !STAFF_HIDDEN.test(t.name)).map((t) => ({ base: p.baseId, id: t.id, name: t.name, group: t.group })),
       }));
     const ind = programme === "QEP" ? await indicators(token, "QEP", country) : null;
     return c.json({ configured: true, programme, country, projects, indicators: ind?.indicators ?? [], unread: all.unread.filter((b) => PROJECTS.some((p) => p.baseId === b.id)).map((b) => b.name) });
@@ -8611,7 +8611,7 @@ app.get("/staff/dashboard/airtable/:baseId/:tableId", requirePermission("program
   try {
     const bases = (await listBases(token)).filter((b) => b.id === baseId);
     const tables = bases.length ? await baseSchema(token, baseId) : [];
-    const offered = projectsFrom(bases, { [baseId]: tables }).some((p) => staffOffers(p.code) && p.tables.some((t) => t.id === tableId));
+    const offered = projectsFrom(bases, { [baseId]: tables }).some((p) => staffOffers(p.code) && p.tables.some((t) => t.id === tableId && !STAFF_HIDDEN.test(t.name)));
     const table = tables.find((t) => t.id === tableId);
     if (!offered || !table) return c.json({ error: "That form isn't on the Staff dashboard." }, 404);
     const { records, truncated } = await tableRecords(token, baseId, tableId);

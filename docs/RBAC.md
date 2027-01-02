@@ -747,7 +747,8 @@ separation-of-duties test in `scope_test.ts`, and the per-role menu test in
   its graphs, all or the ones picked. Kobo's and the portal's own figures
   are on their own pages; a Kobo survey shows here once Airtable holds it.
   `GET /staff/dashboard/airtable/:baseId/:tableId` gives one form of a
-  programme or a shared registry as totals only, never of another base:
+  programme or a shared registry as totals only, never of another base nor the
+  feedback and complaints forms (FRM, `STAFF_HIDDEN`):
   `staffMaySee` (`airtable.ts`) leaves out names, contact and identity
   details, who did or sent something, free text, links and files, and no
   record is sent. M&E's own Airtable page still shows everything.
