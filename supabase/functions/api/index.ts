@@ -65,7 +65,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, listBases, nameLinkedRecords, overview, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, isCountryCandidate, listBases, nameLinkedRecords, overview, projectsFrom, staffMaySee, staffTable, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -8516,6 +8516,8 @@ const staffProgramme = (c: any): ProgrammeCode | "ALL" => {
   const v = String(c.req.query("programme") ?? "").toUpperCase();
   return isProgramme(v) ? v : "ALL";
 };
+/** Whose Airtable forms the page offers: the programmes' and the shared registries, not any other base the token sees. */
+const staffOffers = (code: string) => isProgramme(code) || code === "REG";
 const staffCountry = (c: any): "Kenya" | "Nepal" | null => {
   const v = String(c.req.query("country") ?? "Kenya");
   return v === "Nepal" ? "Nepal" : v === "Kenya" ? "Kenya" : null;
@@ -8543,6 +8545,10 @@ app.get("/staff/dashboard", requirePermission("programme.dashboard.view"), async
         totalSubmissions: kobo.totalSubmissions, counted: kobo.counted, needsReview: kobo.needsReview,
         schoolsCovered: kobo.schoolsCovered, byStatus: kobo.byStatus, byMonth: kobo.byMonth, byCounty: kobo.byCounty,
         forms: (kobo.forms || []).map((f: Record<string, unknown>) => ({ title: f.title, submissions: f.submissions, counted: f.counted })),
+        // One survey at a time, for the page's survey picker: the same totals.
+        surveys: (kobo.forms || []).map((f: Record<string, unknown>, i: number) => ({
+          title: f.title, totalSubmissions: f.submissions, counted: f.counted, needsReview: f.needsReview, ...kobo.surveys[i],
+        })),
       },
     },
   };
@@ -8581,9 +8587,33 @@ app.get("/staff/dashboard/airtable", requirePermission("programme.dashboard.view
   try {
     const all = await overview(token);
     const projects = all.projects.filter((p) => programme === "ALL" || p.code === programme)
-      .map((p) => ({ code: p.code, name: p.name, kpis: p.kpis }));
+      .map((p) => ({
+        code: p.code, name: p.name, kpis: p.kpis,
+        // The forms to pick from: a programme's own tables in use, and the registries they share.
+        forms: staffOffers(p.code) ? p.tables.filter((t) => !t.archived).map((t) => ({ base: p.baseId, id: t.id, name: t.name, group: t.group })) : [],
+      }));
     const ind = programme === "QEP" ? await indicators(token, "QEP", country) : null;
     return c.json({ configured: true, programme, country, projects, indicators: ind?.indicators ?? [] });
+  } catch (e) { return airtableFailed(c, e); }
+});
+/* One Airtable form of a programme, picked on the Staff dashboard: its
+   totals as charts, for the country picked. Only what every HPF staff
+   member may see (airtable.ts staffTable): no names, contacts, free text or
+   records — those stay with M&E's own Airtable page. */
+app.get("/staff/dashboard/airtable/:baseId/:tableId", requirePermission("programme.dashboard.view"), async (c) => {
+  const baseId = c.req.param("baseId"), tableId = c.req.param("tableId");
+  if (!BASE_ID.test(baseId) || !TABLE_ID.test(tableId)) return c.json({ error: "That isn't an Airtable form." }, 400);
+  const token = airtableToken();
+  if (!token) return c.json({ configured: false });
+  try {
+    const bases = (await listBases(token)).filter((b) => b.id === baseId);
+    const tables = bases.length ? await baseSchema(token, baseId) : [];
+    const offered = projectsFrom(bases, { [baseId]: tables }).some((p) => staffOffers(p.code) && p.tables.some((t) => t.id === tableId && !t.archived));
+    const table = tables.find((t) => t.id === tableId);
+    if (!offered || !table) return c.json({ error: "That form isn't on the Staff dashboard." }, 404);
+    const { records, truncated } = await tableRecords(token, baseId, tableId);
+    const named = await nameLinkedRecords(token, baseId, table, tables, records, fetch, (f) => staffMaySee(f) || isCountryCandidate(f));
+    return c.json({ configured: true, ...staffTable(table, named, truncated, staffCountry(c)) });
   } catch (e) { return airtableFailed(c, e); }
 });
 

@@ -743,5 +743,13 @@ separation-of-duties test in `scope_test.ts`, and the per-role menu test in
   both). `GET /staff/dashboard/airtable` adds each programme's Airtable
   headline figures and, for QEP, its indicators: aggregates only.
 - Each source in a part of its own (January 2027): Airtable, then
-  KoboToolbox, then the portal, with buttons to jump to each. No chart mixes
-  two sources; M&E's Programme impact keeps its combined charts.
+  KoboToolbox, then the portal, with buttons to show all or one. No chart
+  mixes two sources; M&E's Programme impact keeps its combined charts.
+- Each source has a tick-list: everything, or any one or several of its
+  forms (Airtable, KoboToolbox) or kinds of data (the portal), for the
+  programme picked. Airtable forms open, and load, one by one.
+  `GET /staff/dashboard/airtable/:baseId/:tableId` gives one form of a
+  programme or a shared registry (not archived) as totals only:
+  `staffMaySee` (`airtable.ts`) leaves out names, contact and identity
+  details, who did or sent something, free text, links and files, and no
+  record is sent. M&E's own Airtable page still shows everything.

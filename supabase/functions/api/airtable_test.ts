@@ -215,6 +215,57 @@ Deno.test("Airtable: without the token the routes say so, and only M&E may ask",
   for (const tok of ["tok_admin", "tok_education_team", "tok_teacher"]) assertEquals((await call("GET", "/me/airtable", tok)).status, 403, tok);
 });
 
+Deno.test("the Staff dashboard's Airtable forms: totals only, never a name, a contact or a record; a programme's own forms in use", async () => {
+  const fields = [
+    F("fN", "Name", "singleLineText"), F("fC", "Country", "singleSelect"), F("fS", "Training status", "singleSelect"), F("fK", "County", "singleLineText"),
+    F("fA", "Amount", "currency"), F("fR", "Rare amount", "number"), F("fD", "Training date", "date"), F("fP", "Phone number", "number"), F("fE", "Contact email", "email"),
+    F("fO", "Field Officer", "singleSelect"), F("fT", "Teacher", "singleSelect"), F("fB", "Submitted_by", "singleSelect"), F("fU", "Owner of this", "singleCollaborator"),
+    F("fX", "Remarks", "singleLineText"), F("fM", "Programme manager", "singleLineText"), F("fG", "Donor", "singleSelect"),
+  ];
+  const rec = (i: number, country: string) => ({ id: `rec${i}`, createdTime: "2026-05-01T00:00:00Z", fields: {
+    fN: "Secret Person", fC: country, fS: i % 2 ? "Completed" : "Ongoing", fK: "Narok", fA: 100 * i, ...(i === 1 ? { fR: 777 } : {}), fD: "2026-05-02", fP: 254700000000 + i,
+    fE: "secret@x.org", fO: "Secret Officer", fT: "Secret Teacher", fB: "Secret Sender", fU: { id: "u", name: "Secret Owner" }, fX: "Secret remark", fM: "Secret Manager", fG: "Secret Donor" } });
+  const records = [rec(1, "Kenya"), rec(2, "Kenya"), rec(3, "Kenya"), rec(4, "Nepal")];
+  const tables = [{ id: "tblAAAAAAAAAAAAAA", name: "Trainings", primaryFieldId: "fN", fields }, { id: "tblBBBBBBBBBBBBBB", name: "Old trainings(zzzz)", primaryFieldId: "fN", fields }];
+  const QEP_BASE = "appJZZxgNUEbh2Oi9", REG_BASE = "appKrszB9B9sZ7Kbs", OTHER = "appZZZZZZZZZZZZZZ";
+  const real = globalThis.fetch;
+  Deno.env.set("AIRTABLE_TOKEN", "pat_staff_test");
+  clearAirtableCache();
+  globalThis.fetch = ((url: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(url));
+    if (u.hostname !== "api.airtable.com") return real(url, init);
+    assertEquals(init?.method ?? "GET", "GET", "only read");
+    const body = u.pathname.endsWith("/meta/bases") ? { bases: [{ id: QEP_BASE, name: "QEP", permissionLevel: "read" }, { id: OTHER, name: "HR", permissionLevel: "read" }, { id: REG_BASE, name: "Base 0", permissionLevel: "read" }] }
+      : u.pathname.endsWith("/tables") ? { tables } : { records };
+    return Promise.resolve(new Response(JSON.stringify(body), { status: 200 }));
+  }) as typeof fetch;
+  try {
+    freshWorld();
+    const list = (await call("GET", "/staff/dashboard/airtable", "tok_field_officer")).json;
+    assertEquals(list.projects.find((p: any) => p.code === "QEP").forms, [{ base: QEP_BASE, id: "tblAAAAAAAAAAAAAA", name: "Trainings", group: null }], "the archived one isn't offered");
+    assertEquals(list.projects.find((p: any) => p.code === "REG").forms.length, 1, "the registries the programmes share");
+    assertEquals(list.projects.find((p: any) => p.code === "HR").forms, [], "no other base");
+
+    const at = (q = "", tok = "tok_field_officer") => call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblAAAAAAAAAAAAAA${q}`, tok);
+    const both = await at("?country=both");
+    assertEquals(both.status, 200, JSON.stringify(both.json));
+    assertEquals([both.json.records, both.json.fields.map((f: any) => f.name)], [4, ["Country", "Training status", "County", "Amount", "Training date"]]);
+    const kenya = (await at("?country=Kenya")).json;
+    assertEquals([kenya.records, kenya.fields.find((f: any) => f.name === "Amount").number.sum], [3, 600]);
+    for (const text of [JSON.stringify(both.json), JSON.stringify(kenya)]) {
+      for (const no of ["Secret", "secret@", "2547", "777", "preview"]) assert(!text.includes(no), no);
+    }
+    assertEquals((await call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblBBBBBBBBBBBBBB`, "tok_me")).status, 404, "archived");
+    assertEquals((await call("GET", `/staff/dashboard/airtable/${OTHER}/tblAAAAAAAAAAAAAA`, "tok_me")).status, 404, "another base");
+    assertEquals((await call("GET", "/staff/dashboard/airtable/nope/tblAAAAAAAAAAAAAA", "tok_me")).status, 400);
+    for (const tok of ["tok_teacher", "tok_school_leader"]) assertEquals((await at("", tok)).status, 403, tok);
+  } finally {
+    globalThis.fetch = real;
+    Deno.env.delete("AIRTABLE_TOKEN");
+    clearAirtableCache();
+  }
+});
+
 Deno.test("Airtable: a programme's indicators, as its monitoring dashboard shows them", async () => {
   const fields: TableInfo["fields"] = [F("f1", "Session ID", "formula"), F("f2", "School ID", "multipleRecordLinks"), F("f3", "Country", "multipleLookupValues"),
     { ...F("f4", "Gender", "singleSelect"), choices: ["Male", "Female"] }, { ...F("f5", "Training status", "singleSelect"), choices: ["Completed", "Ongoing"] },
