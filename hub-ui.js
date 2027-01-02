@@ -121,7 +121,7 @@ function countiesByWork(schools) {
   return [...by.entries()].map(([county, c]) => ({ county, rate: (c.in / c.set) * 100, set: c.set })).sort((a, b) => b.rate - a.rate);
 }
 
-function highlightsHtml(imp, r) {
+function highlightsHtml(imp, r, { kobo: withKobo = true } = {}) {
   hlSeq = 0;
   const items = [];
   const t = r?.targets;
@@ -140,7 +140,7 @@ function highlightsHtml(imp, r) {
   const au = imp.executive?.activeUsers;
   if (au) items.push(highlight(ICONS.people, "Using the portal", num(au.total), `${num(au.learners)} learners and ${num(au.staff)} staff, ${au.window || "recently"}`));
   const kobo = imp.fieldOps?.kobo;
-  if (kobo?.totalSubmissions) items.push(highlight(ICONS.survey, "Kobo submissions counted", num(kobo.counted), kobo.needsReview ? `${num(kobo.needsReview)} waiting for review` : "none waiting for review"));
+  if (withKobo && kobo?.totalSubmissions) items.push(highlight(ICONS.survey, "Kobo submissions counted", num(kobo.counted), kobo.needsReview ? `${num(kobo.needsReview)} waiting for review` : "none waiting for review"));
   return `<ul class="hub-hls">${items.join("")}</ul>`;
 }
 
@@ -160,11 +160,32 @@ function schoolsTable(rows, opts) {
   </table></div>${list.length > top.length ? `<p class="chart-note">The 10 with the highest average mark, of ${num(list.length)} schools with learners.</p>` : ""}`;
 }
 
-/** The whole page, from GET /me/hub (or GET /staff/dashboard). opts: { canOpen, via, sections? }:
+/** Kobo's surveys, form by form and county by county (counted ones; none of their answers). */
+function koboCards(K, opts) {
+  const forms = barList((K.forms || []).filter((f) => f.submissions).map((f) => ({ label: f.title, value: f.counted ?? 0, note: `${num(f.submissions)} sent` })),
+    { noun: "counted submissions", sort: true, top: 8, empty: "No Kobo submissions yet." });
+  const counties = ringOrBars((K.byCounty || []).map((x) => ({ label: x.label, value: x.value })), { noun: "submissions", title: "Kobo submissions by county" });
+  return card("Kobo surveys", `${num(K.counted)} of ${num(K.totalSubmissions)} submissions counted · ${num(K.schoolsCovered)} schools`, forms, { span: 8, page: "survey-results", label: "Survey results", tone: 3, opts })
+    + card("Kobo submissions by county", "Counted submissions; one naming no portal county shows as \u201c(no county)\u201d", counties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts });
+}
+
+/** KoboToolbox on its own (the Staff dashboard): its totals, month by month, by survey and by county. */
+export function koboHtml(d, opts) {
+  const K = d.impact?.fieldOps?.kobo || {};
+  const tile = (label, value, sub, tone) => `<div class="hub-kpi" style="--tone:var(--hub-${tone})">${kpiCard({ label, value: num(value), sub: esc(sub) })}</div>`;
+  const months = lineChart(monthPoints(K.byMonth || []), { noun: "submissions", title: "Kobo submissions, month by month", height: 150, empty: "No Kobo submissions in the last 12 months." });
+  return `<div class="hub"><div class="stat-row hub-kpis is-four">${tile("Submissions sent", K.totalSubmissions, "Every survey form received", 3)}${
+    tile("Counted", K.counted, "Used in the figures", 1)}${tile("Waiting for review", K.needsReview, "Not counted yet", 4)}${tile("Schools covered", K.schoolsCovered, "With a counted submission", 5)}</div>
+  <div class="hub-grid">${card("Kobo submissions, month by month", "Survey forms sent from the field", months, { span: 12, period: LAST_12, page: "field-operations", label: "Field operations", tone: 3, opts })}${koboCards(K, opts)}</div></div>`;
+}
+
+/** The whole page, from GET /me/hub (or GET /staff/dashboard). opts: { canOpen, via, sections?, kobo? }:
     sections, when given, keeps only those parts (results, field, kobo, learning, teachers,
-    resources, schools, findings): a programme's own, on the Staff dashboard. */
+    resources, schools, findings): a programme's own, on the Staff dashboard.
+    kobo: false leaves every Kobo chart and figure out — there they have a part of their own (koboHtml). */
 export function hubHtml(d, opts) {
-  const show = (k) => !opts.sections || opts.sections.includes(k);
+  const withKobo = opts.kobo !== false;
+  const show = (k) => (k !== "kobo" || withKobo) && (!opts.sections || opts.sections.includes(k));
   const imp = d.impact || {};
   const r = d.results && !d.results.error ? d.results : null;
   const L = imp.learning || {}, T = imp.teachers || {}, F = imp.fieldOps || {}, R = imp.resources || {};
@@ -180,8 +201,8 @@ export function hubHtml(d, opts) {
 
   // Row 1: field work month by month · results this term and last · learners by county.
   // Visits and Kobo submissions are counted differently: two charts on the same months, each its own scale.
-  const fieldWork = `<div class="hub-multi"><p class="hub-multi-label"><i class="key-sw" aria-hidden="true"></i>Field visits</p>${
-    columnChart(monthPoints(F.visitsByMonth || []), { noun: "visits", title: "Field visits, month by month", time: true, height: 118, empty: "No field visits in the last 12 months." })}
+  const visitMonths = (height) => columnChart(monthPoints(F.visitsByMonth || []), { noun: "visits", title: "Field visits, month by month", time: true, height, empty: "No field visits in the last 12 months." });
+  const fieldWork = !withKobo ? visitMonths(200) : `<div class="hub-multi"><p class="hub-multi-label"><i class="key-sw" aria-hidden="true"></i>Field visits</p>${visitMonths(118)}
     <div class="hub-multi-2" style="--chart-1:var(--hub-3)"><p class="hub-multi-label"><i class="key-sw" aria-hidden="true"></i>Kobo submissions</p>${
     lineChart(monthPoints(F.kobo?.byMonth || []), { noun: "submissions", title: "Kobo submissions, month by month", height: 84, empty: "No Kobo submissions in the last 12 months." })}</div></div>`;
   const moving = (r?.kpis || []).filter((k) => MOVES.includes(k.key));
@@ -218,25 +239,18 @@ export function hubHtml(d, opts) {
     avg: c.rate != null && L.results?.averagePercent != null ? { x: c.rate, y: L.results.averagePercent } : null, title: "Schools by work handed in and average mark",
     empty: "No school has both work handed in and marked yet." });
 
-  // Kobo: the surveys' submissions, form by form and county by county (counted ones; none of their answers).
-  const K = F.kobo || {};
-  const koboForms = barList((K.forms || []).filter((f) => f.submissions).map((f) => ({ label: f.title, value: f.counted ?? 0, note: `${num(f.submissions)} sent` })),
-    { noun: "counted submissions", sort: true, top: 8, empty: "No Kobo submissions yet." });
-  const koboCounties = ringOrBars((K.byCounty || []).map((x) => ({ label: x.label, value: x.value })), { noun: "submissions", title: "Kobo submissions by county" });
-
   const findings = show("findings") ? insightsPanel(d.insights, { title: "What the figures say", max: 5, canOpen: opts.canOpen, via: opts.via, quiet: false }) : "";
 
   return `<div class="hub">${head}${kpis}
   <div class="hub-grid">
-    ${!show("field") ? "" : card("Field work, month by month", "Visits to schools, and the Kobo submissions sent", fieldWork, { span: 5, period: LAST_12, page: "field-operations", label: "Field operations", tone: 1, opts })}
+    ${!show("field") ? "" : card("Field work, month by month", withKobo ? "Visits to schools, and the Kobo submissions sent" : "Visits to schools", fieldWork, { span: 5, period: LAST_12, page: "field-operations", label: "Field operations", tone: 1, opts })}
     ${!show("results") ? "" : card("Results this term and last", targets.length ? "Same point of each term · line: share of the approved target" : "Same point of each term", results, { span: 4, period: term, page: "me-dashboard", label: "Indicators", tone: 1, opts })}
     ${!show("learning") ? "" : card("Learners by county", `${num(imp.reach?.summary?.schoolsReached)} schools reached`, counties, { span: 3, period: "On roll now", page: "reach", label: "Reach", opts })}
-    ${!show("results") ? "" : card("Highlights", "The best of each, from the same figures", highlightsHtml(imp, r), { span: 12, period: term, opts })}
+    ${!show("results") ? "" : card("Highlights", "The best of each, from the same figures", highlightsHtml(imp, r, { kobo: withKobo }), { span: 12, period: term, opts })}
     ${!show("learning") ? "" : card("Average mark by subject", "Marked classwork; the line is all subjects", subjects, { span: 6, period: "", page: "learning", label: "Learning", tone: 6, opts })}
     ${!show("teachers") ? "" : card("Teachers trained by county", "Share of active teachers at a training session", trained, { span: 6, page: "teacher-development", label: "Teacher development", tone: 3, opts })}
     ${!show("resources") ? "" : card("Most-opened resources", "Library resources by how often they were opened", resources, { span: 4, page: "digital-resources", label: "Learner resources", tone: 7, opts })}
-    ${!show("kobo") ? "" : card("Kobo surveys", `${num(K.counted)} of ${num(K.totalSubmissions)} submissions counted · ${num(K.schoolsCovered)} schools`, koboForms, { span: 8, page: "survey-results", label: "Survey results", tone: 3, opts })}
-    ${!show("kobo") ? "" : card("Kobo submissions by county", "Counted submissions; one naming no portal county shows as \u201c(no county)\u201d", koboCounties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts })}
+    ${!show("kobo") ? "" : koboCards(F.kobo || {}, opts)}
     ${!show("field") ? "" : card("Field visits by type", `${num(F.visits?.visits)} visits by ${num(F.visits?.officersReporting)} field officers`, visitTypes, { span: 4, page: "field-operations", label: "Field operations", opts })}
     ${!show("learning") ? "" : card("Work set", `${num(c.assigned)} pieces of work set to learners`, work, { span: 4, page: "learning", label: "Learning", opts })}
     ${!show("schools") ? "" : card("Schools by work handed in and average mark", "Each dot a school; dashed: all schools", spread, { span: 5, period: term, page: "school-profiles", label: "Schools", tone: 6, opts })}
