@@ -65,7 +65,7 @@ import { PWNED_MESSAGE, timesPwned } from "./pwned.ts";
 import { environment, report, type Report, routePattern, scrub, telemetryOn } from "./telemetry.ts";
 import { RELEASE } from "./release.ts";
 import { airtableAutomations } from "./airtable_automations.ts";
-import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, isCountryCandidate, listBases, nameLinkedRecords, overview, projectsFrom, staffMaySee, staffTable, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
+import { AirtableError, airtableToken, BASE_ID, baseSchema, describeTables, filterRecords, indicators, isCountryCandidate, listBases, nameLinkedRecords, overview, PROJECTS, projectsFrom, staffMaySee, staffTable, summarizeTable, TABLE_ID, tableRecords } from "./airtable.ts";
 import {
   achievement, cleanSourceConfig, type Computed, koboInScope, koboMeasure, periodRange, PORTAL_METRICS,
   type Scope as MeScope, targetFor, UNITS as ME_UNITS,
@@ -392,16 +392,17 @@ function pickOfficerRef(row: Record<string, unknown>, field: string): string | n
   return key && String(row[key]).trim() ? String(row[key]).trim() : null;
 }
 
-/* Every submission for one survey. Kobo returns at most 30,000 rows per
-   request and signals more only through `next`, so read page by page. */
+/* Every submission for one survey. Kobo caps a page (1,000 rows, whatever
+   limit is asked for) and signals more only through `next`, so each page
+   starts after the rows actually received. */
 const KOBO_PAGE_SIZE = 5000;
 async function koboAllSubmissions(cfg: KoboConfig, assetUid: string): Promise<Record<string, unknown>[]> {
   const rows: Record<string, unknown>[] = [];
   const base = `/api/v2/assets/${encodeURIComponent(assetUid)}/data/?format=json&limit=${KOBO_PAGE_SIZE}`;
-  for (let start = 0; ; start += KOBO_PAGE_SIZE) {
-    const page = await koboJson(cfg, `${base}&start=${start}`);
+  for (;;) {
+    const page = await koboJson(cfg, `${base}&start=${rows.length}`);
     const batch: Record<string, unknown>[] = page.results ?? [];
-    rows.push(...batch);
+    for (const r of batch) rows.push(r);
     if (!page.next || !batch.length) return rows;
   }
 }
@@ -8516,7 +8517,7 @@ const staffProgramme = (c: any): ProgrammeCode | "ALL" => {
   const v = String(c.req.query("programme") ?? "").toUpperCase();
   return isProgramme(v) ? v : "ALL";
 };
-/** Whose Airtable forms the page offers: the programmes' and the shared registries, not any other base the token sees. */
+/** Whose Airtable forms the page shows: the programmes' and the registries they share, not any other base the token can open (HR, finance…). */
 const staffOffers = (code: string) => isProgramme(code) || code === "REG";
 const staffCountry = (c: any): "Kenya" | "Nepal" | null => {
   const v = String(c.req.query("country") ?? "Kenya");
@@ -8586,17 +8587,19 @@ app.get("/staff/dashboard/airtable", requirePermission("programme.dashboard.view
   if (!token) return c.json({ configured: false, programme, country, projects: [], indicators: [] });
   try {
     const all = await overview(token);
-    const projects = all.projects.filter((p) => programme === "ALL" || p.code === programme)
+    const projects = all.projects.filter((p) => (programme === "ALL" ? staffOffers(p.code) : p.code === programme))
       .map((p) => ({
-        code: p.code, name: p.name, kpis: p.kpis,
-        // The forms to pick from: a programme's own tables in use, and the registries they share.
-        forms: staffOffers(p.code) ? p.tables.filter((t) => !t.archived).map((t) => ({ base: p.baseId, id: t.id, name: t.name, group: t.group })) : [],
+        code: p.code, name: p.name, kpis: p.kpis, baseId: p.baseId, baseName: p.baseName, indicators: p.indicators,
+        // Every form there is, those kept for the record marked archived.
+        tables: p.tables.map((t) => ({ id: t.id, name: t.name, group: t.group, archived: t.archived })),
+        // As the page of 2 January 2027 reads them, for those still open.
+        forms: p.tables.filter((t) => !t.archived).map((t) => ({ base: p.baseId, id: t.id, name: t.name, group: t.group })),
       }));
     const ind = programme === "QEP" ? await indicators(token, "QEP", country) : null;
-    return c.json({ configured: true, programme, country, projects, indicators: ind?.indicators ?? [] });
+    return c.json({ configured: true, programme, country, projects, indicators: ind?.indicators ?? [], unread: all.unread.filter((b) => PROJECTS.some((p) => p.baseId === b.id)).map((b) => b.name) });
   } catch (e) { return airtableFailed(c, e); }
 });
-/* One Airtable form of a programme, picked on the Staff dashboard: its
+/* One Airtable form, picked on the Staff dashboard: its
    totals as charts, for the country picked. Only what every HPF staff
    member may see (airtable.ts staffTable): no names, contacts, free text or
    records — those stay with M&E's own Airtable page. */
@@ -8608,7 +8611,7 @@ app.get("/staff/dashboard/airtable/:baseId/:tableId", requirePermission("program
   try {
     const bases = (await listBases(token)).filter((b) => b.id === baseId);
     const tables = bases.length ? await baseSchema(token, baseId) : [];
-    const offered = projectsFrom(bases, { [baseId]: tables }).some((p) => staffOffers(p.code) && p.tables.some((t) => t.id === tableId && !t.archived));
+    const offered = projectsFrom(bases, { [baseId]: tables }).some((p) => staffOffers(p.code) && p.tables.some((t) => t.id === tableId));
     const table = tables.find((t) => t.id === tableId);
     if (!offered || !table) return c.json({ error: "That form isn't on the Staff dashboard." }, 404);
     const { records, truncated } = await tableRecords(token, baseId, tableId);

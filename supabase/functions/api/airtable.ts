@@ -505,9 +505,10 @@ export function projectsFrom(bases: BaseInfo[], schemas: Record<string, TableInf
 export async function overview(token: string, f: Fetch = fetch) {
   const bases = await listBases(token, f);
   const schemas: Record<string, TableInfo[]> = {};
+  const unread: BaseInfo[] = []; // bases the token names but can't open: said, not dropped in silence
   for (const b of bases) {
     try { schemas[b.id] = await baseSchema(token, b.id, f); }
-    catch (e) { if (e instanceof AirtableError && e.status === 429) throw e; }
+    catch (e) { if (e instanceof AirtableError && e.status === 429) throw e; unread.push(b); }
   }
   const projects = projectsFrom(bases, schemas);
   const byBase = new Map<string, typeof projects>();
@@ -527,7 +528,7 @@ export async function overview(token: string, f: Fetch = fetch) {
       }
     }
   }));
-  return { countries: COUNTRIES, projects: projects.map((p) => ({ ...p, kpis: kpis[p.code] ?? [], indicators: INDICATORS.filter((i) => i.project === p.code).length })) };
+  return { countries: COUNTRIES, unread: unread.map((b) => ({ id: b.id, name: b.name })), projects: projects.map((p) => ({ ...p, kpis: kpis[p.code] ?? [], indicators: INDICATORS.filter((i) => i.project === p.code).length })) };
 }
 
 /* ---- indicators: a programme's results framework, section by section ----

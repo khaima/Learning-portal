@@ -1,195 +1,157 @@
 /* ============================================================
-   HPF Digital Learning Portal — the Staff dashboard (view only).
+   HPF Digital Learning Portal — the Staff dashboard
+   (every HPF staff role: navigation.js "staff-dashboard").
 
-   For every HPF staff role (programme.dashboard.view): results from the
-   portal itself, KoboToolbox and Airtable, for the whole programme, as
-   totals and charts — no names, no records, nothing to change.
+   Every picture comes from Airtable, laid out as M&E's Airtable
+   dashboard (airtable-automations-ui.js, whose charts these are): a
+   country, then a project.
+     Overview    each programme's headline figures, Kenya beside Nepal
+     A project   its figures, then every survey and form in its base with
+                 its graphs, one under another; the chips keep any one or
+                 several. Old forms are tucked away until picked. QEP also
+                 has its indicator dashboard.
 
-   Two picks at the top, remembered on this device:
-     Programme  All, QEP, Infrastructure, MEP or SDP. Only that
-                programme's charts show (programmes.ts says which portal
-                and Kobo activities belong to which programme).
-     Country    Kenya (first), Nepal, or both. The portal and Kobo hold
-                Kenya's records; Airtable holds both countries'.
-   Then each source in a part of its own, never mixed in one chart:
-     Airtable      airtable-automations-ui.js, GET /staff/dashboard/airtable
-     KoboToolbox   hub-ui.js koboHtml, GET /staff/dashboard
-     The portal    hub-ui.js hubHtml without Kobo, the same read
-   Airtable loads on its own: it takes a few seconds the first time.
+   View only, and totals only (airtable.ts staffTable): no names,
+   contacts, written answers or records; those stay on M&E's page.
+   GET /staff/dashboard/airtable and …/airtable/:base/:table.
 
-   The buttons show every source or one of them. Each source has a
-   tick-list for the programme picked: everything, or any one or several of
-   its forms (Airtable, KoboToolbox) or kinds of data (the portal).
-     Airtable      every form is listed under the headline figures and read
-                   when it's opened (GET /staff/dashboard/airtable/:base/:table)
-     KoboToolbox   every survey together, or each one picked (fieldOps.kobo.surveys)
-     The portal    the parts of the same read (sections)
+   A form is read when it comes near the screen, one at a time: Airtable
+   takes only a few requests a second. The picks are remembered on this
+   device. Loaded when the page opens (console.js, field.js).
    ============================================================ */
 import { apiGet } from "./api.js";
-import { esc, emptyState, errorState, friendlyError, skeletonDashboard } from "./util.js";
+import { emptyState, errorState, esc, friendlyError, skeletonDashboard } from "./util.js";
 
-const PROGRAMMES = [["ALL", "All programmes"], ["QEP", "Quality Education (QEP)"], ["INF", "Infrastructure (INF)"],
-  ["MEP", "Micro-Enterprise (MEP)"], ["SDP", "Skills Development (SDP)"]];
-const COUNTRIES = [["Kenya", "Kenya"], ["Nepal", "Nepal"], ["both", "Kenya and Nepal"]];
 const STORE = "hpf.staffDashboard";
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } };
-const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode: not remembered */ } };
-/* The three sources, in the order they're shown. */
-const SOURCES = [["air", "Airtable", "Programme records kept in Airtable"], ["kobo", "KoboToolbox", "Survey forms sent from the field"],
-  ["portal", "Learning portal", "What schools, teachers, learners and field officers do on the portal"]];
-/* The portal's kinds of data, as its tick-list names them (hub-ui.js sections). */
-const PORTAL_DATA = [["results", "Term results and targets"], ["field", "Field visits"], ["learning", "Learners, work and marks"], ["teachers", "Teacher training"],
-  ["resources", "Learner resources"], ["schools", "Schools"], ["findings", "What the figures say"]];
-
-/** A source's tick-list: everything, or any of its items. groups: [{ label, options: [[value, text]] }]. */
-function tickList(key, { all, noun, groups, picked }) {
-  const some = groups.filter((g) => g.options.length);
-  const total = some.reduce((t, g) => t + g.options.length, 0);
-  if (!total) return "";
-  const box = (v, t) => `<label class="sd-tick"><input type="checkbox" value="${esc(v)}"${(v ? picked.has(v) : !picked.size) ? " checked" : ""}><span>${esc(t)}</span></label>`;
-  return `<fieldset class="sd-list" data-sd-list="${key}"><legend>Choose ${esc(noun)} <span class="sd-count">${picked.size ? `${picked.size} of ${total} chosen` : `all ${total}`}</span></legend>
-    <div class="sd-ticks">${box("", all)}</div>
-    <div class="sd-scroll">${some.map((g) => `${g.label && some.length > 1 ? `<p class="sd-group">${esc(g.label)}</p>` : ""}<div class="sd-ticks">${g.options.map(([v, t]) => box(v, t)).join("")}</div>`).join("")}</div></fieldset>`;
-}
-const labelOf = (list, v) => list.find(([k]) => k === v)?.[1] || v;
-
-const select = (id, label, list, value) => `<label class="sd-pick" for="${id}"><span>${esc(label)}</span>
-  <select id="${id}" class="inline-select">${list.map(([v, t]) => `<option value="${esc(v)}"${v === value ? " selected" : ""}>${esc(t)}</option>`).join("")}</select></label>`;
+const save = (s) => { try { localStorage.setItem(STORE, JSON.stringify(s)); } catch { /* private mode: not remembered */ } };
+const COUNTRIES = [["", "All countries"], ["Kenya", "Kenya"], ["Nepal", "Nepal"]];
 
 let run = 0;
-/** Draws the dashboard into el. opts: { query: { county, school }, canOpen, via, metaEl } */
-export function renderStaffDashboard(el, { query = {}, canOpen = () => false, via = "staff-dashboard", metaEl = null } = {}) {
+/** Draws the dashboard into el; metaEl says what's shown. */
+export function renderStaffDashboard(el, { metaEl = null } = {}) {
   const saved = load();
-  const picks = {
-    programme: PROGRAMMES.some(([k]) => k === saved.programme) ? saved.programme : "ALL",
-    country: COUNTRIES.some(([k]) => k === saved.country) ? saved.country : "Kenya",
-    source: SOURCES.some(([k]) => k === saved.source) ? saved.source : "",
+  const state = { country: COUNTRIES.some(([k]) => k === saved.country) ? saved.country : "", project: String(saved.project || "overview"), view: saved.view === "indicators" ? "indicators" : "surveys" };
+  const only = new Map(); // project → the forms picked (none: every one in use)
+  const got = new Map();  // each form's figures, read once per country
+  let data = null, ui = null, watch = null;
+
+  el.innerHTML = `<div class="at-viz sd"><div id="sdFilters"></div><p class="sd-note">Live from Airtable. View only: totals and charts, with no names or individual records.</p><div id="sdView">${skeletonDashboard({ cards: 4, charts: 4 })}</div></div>`;
+  const filters = el.querySelector("#sdFilters"), view = el.querySelector("#sdView");
+  const project = () => data?.projects.find((p) => p.code === state.project) || null;
+  const picked = (p) => only.get(p.code) || only.set(p.code, new Set()).get(p.code);
+
+  const seg = (items, attr, cur, label) => `<div class="at-seg" role="group" aria-label="${esc(label)}">${items.map(([id, text, title]) =>
+    `<button type="button" class="at-seg-btn" data-sd-${attr}="${esc(id)}" aria-pressed="${id === cur}"${title ? ` title="${esc(title)}"` : ""}>${esc(text)}</button>`).join("")}</div>`;
+  const drawFilters = () => {
+    filters.innerHTML = `<div class="at-filters"><div class="at-filter-row"><span class="at-filter-label">Country</span>${seg(COUNTRIES, "country", state.country, "Country")}</div>
+      <div class="at-filter-row"><span class="at-filter-label">Project</span>${seg([["overview", "Overview"], ...(data?.projects || []).map((p) => [p.code, p.code === "REG" ? "Registries" : p.code, p.name])], "project", state.project, "Project")}</div></div>`;
+    if (metaEl) metaEl.textContent = [state.country || "Kenya and Nepal", project()?.name || "Overview"].join(" · ");
   };
-  // What's ticked in each source's list; nothing ticked is everything.
-  const chosen = { air: new Set(), kobo: new Set(), portal: new Set() };
-  const redraw = { air: () => {}, kobo: () => {}, portal: () => {} };
-  el.innerHTML = `<div class="sd-top">
-      <div class="sd-picks">${select("sdProgramme", "Programme", PROGRAMMES, picks.programme)}${select("sdCountry", "Country", COUNTRIES, picks.country)}</div>
-      <p class="hub-period">View only: totals and charts from the portal, KoboToolbox and Airtable. No names or individual records.</p>
-      <div class="sd-jump" role="group" aria-label="Show">${[["", "All sources"], ...SOURCES].map(([k, t]) => `<button type="button" class="btn btn-outline q-small" data-sd-source="${k}" aria-pressed="${k === picks.source}">${esc(t)}</button>`).join("")}</div>
-    </div>
-    ${SOURCES.map(([k, t, about]) => `<section class="sd-source" id="sdSource-${k}" aria-labelledby="sdHead-${k}">
-      <div class="sd-head"><h3 class="sd-h" id="sdHead-${k}">${esc(t)}</h3><p>${esc(about)}</p></div><div class="sd-pickbox" id="sdPick-${k}"></div><div class="sd-${k}"></div></section>`).join("")}`;
-  const air = el.querySelector(".sd-air"), kobo = el.querySelector(".sd-kobo"), portal = el.querySelector(".sd-portal");
-  /** Draws a source's list, forgetting picks that aren't in it (another programme's). */
-  const list = (key, o) => {
-    const known = new Set(o.groups.flatMap((g) => g.options.map(([v]) => v)));
-    for (const v of chosen[key]) if (!known.has(v)) chosen[key].delete(v);
-    el.querySelector(`#sdPick-${key}`).innerHTML = tickList(key, { ...o, picked: chosen[key] });
+
+  /** The forms, each in a box filled with its graphs as it comes near the screen. */
+  const drawForms = (p) => {
+    const mine = ++run, box = view.querySelector("#sdForms"), set = picked(p);
+    watch?.disconnect();
+    const shown = p.tables.filter((t) => (set.size ? set.has(t.id) : !t.archived));
+    view.querySelectorAll("[data-sd-form]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sdForm ? set.has(b.dataset.sdForm) : !set.size)));
+    view.querySelector("#sdCount").textContent = set.size ? `${shown.length} chosen` : `all ${shown.length}`;
+    box.innerHTML = shown.length ? shown.map((t) => `<section class="sd-survey" data-table="${esc(t.id)}" aria-label="${esc(t.name)}"><div class="panel"><div class="panel-head"><h2>${esc(t.name)}</h2></div>${skeletonDashboard({ cards: 1, charts: 2 })}</div></section>`).join("")
+      : `<div class="panel">${emptyState("This project has no forms in use in Airtable.", "Its old forms, if any, can be picked above.")}</div>`;
+    let queue = Promise.resolve();
+    const show = async (s) => {
+      if (mine !== run || !s.isConnected) return;
+      const key = `${p.baseId}/${s.dataset.table}/${state.country}`;
+      try {
+        if (!got.has(key)) got.set(key, await apiGet(`/staff/dashboard/airtable/${encodeURIComponent(p.baseId)}/${encodeURIComponent(s.dataset.table)}?country=${state.country || "both"}`));
+        if (mine === run) s.innerHTML = ui.staffFormHtml(got.get(key), state.country);
+      } catch (err) {
+        if (mine !== run) return;
+        const name = p.tables.find((t) => t.id === s.dataset.table)?.name || "";
+        s.innerHTML = `<div class="panel"><div class="panel-head"><h2>${esc(name)}</h2></div><div></div></div>`;
+        s.querySelector(".panel > div:last-child").innerHTML = errorState(friendlyError(err, "Couldn't read this form just now."), () => show(s));
+      }
+    };
+    watch = new IntersectionObserver((seen) => {
+      for (const e of seen) if (e.isIntersecting) { watch.unobserve(e.target); queue = queue.then(() => show(e.target)); }
+    }, { rootMargin: "900px 0px" });
+    box.querySelectorAll(".sd-survey").forEach((s) => watch.observe(s));
   };
-  const showSource = () => {
-    for (const [k] of SOURCES) el.querySelector(`#sdSource-${k}`).hidden = !!picks.source && picks.source !== k;
-    el.querySelectorAll("[data-sd-source]").forEach((b) => b.setAttribute("aria-pressed", String(b.dataset.sdSource === picks.source)));
+
+  const drawIndicators = async (p) => {
+    const mine = ++run, box = view.querySelector("#sdForms");
+    watch?.disconnect();
+    box.innerHTML = skeletonDashboard({ cards: 3, charts: 3 });
+    try {
+      const d = await apiGet(`/staff/dashboard/airtable?programme=${encodeURIComponent(p.code)}&country=${state.country || "both"}`);
+      if (mine === run) box.innerHTML = ui.indicatorsHtml(d, state.country);
+    } catch (err) { if (mine === run) box.innerHTML = errorState(friendlyError(err, "Couldn't work out the indicators just now."), () => drawIndicators(p)); }
   };
 
   const draw = () => {
-    const mine = ++run;
-    for (const [k] of SOURCES) { el.querySelector(`#sdPick-${k}`).innerHTML = ""; redraw[k] = () => {}; }
-    const qs = new URLSearchParams(Object.entries({ ...query, programme: picks.programme, country: picks.country }).filter(([, v]) => v)).toString();
-    if (metaEl) metaEl.textContent = `${labelOf(PROGRAMMES, picks.programme)} · ${labelOf(COUNTRIES, picks.country)}`;
-    air.innerHTML = skeletonDashboard({ cards: 3, charts: 2 });
-    kobo.innerHTML = skeletonDashboard({ cards: 4, charts: 2 });
-    portal.innerHTML = skeletonDashboard({ cards: 4, charts: 4 });
-
-    Promise.all([apiGet(`/staff/dashboard?${qs}`), import("./hub-ui.js")]).then(([d, ui]) => {
-      if (mine !== run) return;
-      if (metaEl) metaEl.textContent = `${labelOf(PROGRAMMES, picks.programme)} · ${labelOf(COUNTRIES, picks.country)} · ${d.scope?.label || ""}`;
-      const none = (title, text) => `<div class="panel">${emptyState(title, text)}</div>`;
-      const kenyaOnly = "Pick Kenya, or Kenya and Nepal, to see them. Airtable has Nepal's figures.";
-      const what = picks.programme === "ALL" ? "" : " for this programme";
-      const K = d.impact?.fieldOps?.kobo;
-      const surveys = K?.surveys || [];
-      // A survey is kept by its title, so it stays ticked when the programme or country changes.
-      list("kobo", { all: "All forms together", noun: "Kobo forms", groups: [{ options: surveys.map((x) => [x.title, x.title]) }] });
-      redraw.kobo = () => {
-        const some = surveys.map((x, i) => [x, i]).filter(([x]) => chosen.kobo.has(x.title));
-        kobo.innerHTML = !d.impact ? none("KoboToolbox holds Kenya's records only.", kenyaOnly)
-          : some.length ? some.map(([x, i]) => `<section class="sd-one"><h4>${esc(x.title)}</h4>${x.totalSubmissions ? ui.koboHtml(d, { canOpen, via, survey: i })
-            : none("No submissions for this form yet.", "They show here once it sends some.")}</section>`).join("")
-            : !K?.totalSubmissions ? none(`No Kobo submissions${what} yet.`, "They show here once its forms send some.") : ui.koboHtml(d, { canOpen, via });
-      };
-      const has = d.impact ? PORTAL_DATA.filter(([k]) => d.sections.includes(k)) : [];
-      list("portal", { all: "All the portal's data", noun: "portal data", groups: [{ options: has }] });
-      redraw.portal = () => {
-        portal.innerHTML = !d.impact ? none("The portal holds Kenya's records only.", kenyaOnly)
-          : !has.length ? none("The portal keeps no records for this programme.", "Its figures come from Airtable and KoboToolbox.")
-            : ui.hubHtml(d, { canOpen, via, sections: chosen.portal.size ? [...chosen.portal] : d.sections, kobo: false });
-      };
-      redraw.kobo();
-      redraw.portal();
-    }).catch((err) => {
-      if (mine !== run) return;
-      kobo.innerHTML = errorState(friendlyError(err, "Couldn't load Kobo's figures."), draw);
-      portal.innerHTML = errorState(friendlyError(err, "Couldn't load the portal's figures."), draw);
-    });
-
-    Promise.all([apiGet(`/staff/dashboard/airtable?${qs}`), import("./airtable-automations-ui.js")]).then(([d, ui]) => {
-      if (mine !== run) return;
-      const forms = (d.projects || []).flatMap((p) => (p.forms || []).map((t) => ({ value: `${t.base}/${t.id}`, name: t.name, of: [p.name, t.group].filter(Boolean).join(" · ") })));
-      const groups = [...new Set(forms.map((f) => f.of))].map((label) => ({ label, options: forms.filter((f) => f.of === label).map((f) => [f.value, f.name]) }));
-      list("air", { all: "All forms", noun: "Airtable forms", groups });
-      const got = new Map(); // each form is read once, until the programme or country changes
-      const openForm = async (box) => {
-        const body = box.querySelector(".sd-form-body"), v = box.dataset.sdForm;
-        if (box.dataset.state === "loading" || box.dataset.state === "done") return;
-        box.dataset.state = "loading";
-        body.innerHTML = skeletonDashboard({ cards: 2, charts: 2 });
-        try {
-          if (!got.has(v)) got.set(v, await apiGet(`/staff/dashboard/airtable/${v.split("/").map(encodeURIComponent).join("/")}?country=${encodeURIComponent(picks.country)}`));
-          body.innerHTML = ui.staffFormHtml(got.get(v), d.country || "", { title: false });
-          box.dataset.state = "done";
-        } catch (err) {
-          box.dataset.state = "";
-          body.innerHTML = errorState(friendlyError(err, "Couldn't read this form just now."), () => openForm(box));
-        }
-      };
-      redraw.air = async () => {
-        const some = forms.filter((f) => chosen.air.has(f.value));
-        const shown = some.length ? some : forms;
-        air.innerHTML = `${some.length ? "" : ui.staffAirtableHtml(d)}${shown.length ? `${some.length ? "" : `<h4 class="sd-forms-h">Every form (${shown.length}): open one to see its figures</h4>`}
-          <div class="sd-forms">${shown.map((f) => `<details class="sd-formbox" data-sd-form="${esc(f.value)}"${some.length ? " open" : ""}><summary><b>${esc(f.name)}</b><span>${esc(f.of)}</span></summary><div class="sd-form-body"></div></details>`).join("")}</div>` : ""}`;
-        const boxes = [...air.querySelectorAll(".sd-formbox")];
-        boxes.forEach((b) => b.addEventListener("toggle", () => { if (b.open && !some.length) openForm(b); }));
-        // Ticked forms are read one after another: Airtable takes only a few requests a second.
-        if (some.length) for (const b of boxes) { if (!b.isConnected || mine !== run) return; await openForm(b); }
-      };
-      redraw.air();
-    }).catch((err) => {
-      if (mine !== run) return;
-      air.innerHTML = errorState(friendlyError(err, "Couldn't read Airtable just now."), draw);
-    });
+    save(state);
+    drawFilters();
+    const p = project();
+    if (!p) {
+      run++;
+      watch?.disconnect();
+      view.innerHTML = `${(data.unread || []).length ? `<p class="sd-note" role="status">Airtable wouldn't open ${esc(data.unread.join(", "))}, so its forms aren't shown.</p>` : ""}${ui.overviewHtml(data, state.country)}`;
+      return;
+    }
+    const chip = (t) => `<button type="button" class="at-chip" data-sd-form="${esc(t.id)}" aria-pressed="false">${esc(t.name)}</button>`;
+    const live = p.tables.filter((t) => !t.archived), old = p.tables.filter((t) => t.archived);
+    const groups = [...new Set(live.map((t) => t.group))];
+    const indicators = p.indicators && state.view === "indicators";
+    view.innerHTML = `${ui.projectHead(p, state.country, p.indicators ? seg([["surveys", "Surveys and forms"], ["indicators", "Indicator dashboard"]], "view", state.view, "Show") : "", indicators ? "" : `
+        <h3 class="chart-subhead">Surveys and forms <span class="hint-inline" id="sdCount" aria-live="polite"></span></h3>
+        <div class="at-tables"><button type="button" class="at-chip" data-sd-form="" aria-pressed="true">All surveys</button>${groups.length > 1 ? "" : live.map(chip).join("")}</div>
+        ${groups.length > 1 ? groups.map((g) => `<p class="at-group">${esc(g || "Other forms")}</p><div class="at-tables">${live.filter((t) => t.group === g).map(chip).join("")}</div>`).join("") : ""}
+        ${old.length ? `<details class="at-archived"><summary>${esc(`Old forms (${old.length})`)}</summary><div class="at-tables">${old.map(chip).join("")}</div></details>` : ""}`)}
+      <div id="sdForms"${ui.hue(p.code)}></div>`;
+    if (indicators) drawIndicators(p); else drawForms(p);
   };
 
-  el.querySelector("#sdProgramme").addEventListener("change", (e) => { picks.programme = e.target.value; save(picks); draw(); });
-  el.querySelector("#sdCountry").addEventListener("change", (e) => { picks.country = e.target.value; save(picks); draw(); });
-  el.querySelector(".sd-jump").addEventListener("click", (e) => {
-    const b = e.target.closest("[data-sd-source]");
-    if (!b) return;
-    picks.source = b.dataset.sdSource;
-    save(picks);
-    showSource();
+  // On the page just drawn, not on el, which is drawn into again and again.
+  el.firstElementChild.addEventListener("click", (e) => {
+    const b = e.target.closest("[data-sd-country],[data-sd-project],[data-sd-view],[data-sd-form],[data-project],[data-open],[data-ind-jump]");
+    if (!b || !data) return;
+    e.stopPropagation();
+    const { sdCountry, sdProject, sdView, sdForm, project: open, open: figure, indJump } = b.dataset;
+    if (indJump != null) { view.querySelector(`#atInd${indJump}`)?.scrollIntoView({ behavior: "smooth", block: "start" }); return; }
+    if (sdForm != null) {
+      const p = project(), set = picked(p);
+      if (!sdForm) set.clear(); else if (!set.delete(sdForm)) set.add(sdForm);
+      drawForms(p);
+      return;
+    }
+    const again = sdCountry != null ? `[data-sd-country="${sdCountry}"]` : sdView ? `[data-sd-view="${sdView}"]` : "";
+    if (sdCountry != null) state.country = sdCountry;
+    else if (sdView) state.view = sdView;
+    else if (figure) { // a headline figure opens its form
+      const at = figure.indexOf("|");
+      state.project = figure.slice(0, at);
+      state.view = "surveys";
+      only.set(state.project, new Set([figure.slice(at + 1)]));
+    } else state.project = sdProject ?? open;
+    draw();
+    (again ? el.querySelector(again) : [...filters.querySelectorAll("[data-sd-project]")].find((x) => x.dataset.sdProject === state.project))?.focus({ preventScroll: true });
+    if (figure) view.querySelector("#sdForms")?.scrollIntoView({ behavior: "smooth", block: "start" });
+    else if (open) el.scrollIntoView({ behavior: "smooth", block: "start" });
   });
-  // On the lists themselves, which are drawn afresh: the page around them is drawn into again and again.
-  el.querySelectorAll(".sd-pickbox").forEach((b) => b.addEventListener("change", (e) => {
-    const field = e.target.closest("[data-sd-list]");
-    if (!field) return;
-    const key = field.dataset.sdList, set = chosen[key], v = e.target.value;
-    if (!v) set.clear(); else if (e.target.checked) set.add(v); else set.delete(v);
-    const boxes = [...field.querySelectorAll("input")];
-    boxes.forEach((b) => { b.checked = b.value ? set.has(b.value) : !set.size; });
-    field.querySelector(".sd-count").textContent = set.size ? `${set.size} of ${boxes.length - 1} chosen` : `all ${boxes.length - 1}`;
-    redraw[key]();
-  }));
-  // An indicator's chip scrolls to it (the M&E Airtable page's own handler isn't here).
-  air.addEventListener("click", (e) => {
-    const b = e.target.closest("[data-ind-jump]");
-    if (b) air.querySelector(`#atInd${b.dataset.indJump}`)?.scrollIntoView({ behavior: "smooth", block: "start" });
-  });
-  showSource();
-  draw();
+
+  const start = async () => {
+    const mine = ++run;
+    try {
+      const [d, m] = await Promise.all([apiGet("/staff/dashboard/airtable?country=both"), import("./airtable-automations-ui.js")]);
+      if (mine !== run) return;
+      if (!d.configured) { view.innerHTML = `<div class="panel">${emptyState("Airtable isn't connected yet.", "An administrator adds the AIRTABLE_TOKEN secret once; M&E's Airtable page says how.")}</div>`; return; }
+      data = d; ui = m;
+      if (!project()) state.project = "overview";
+      draw();
+    } catch (err) {
+      if (mine === run) view.innerHTML = errorState(friendlyError(err, "Couldn't read Airtable just now."), () => { view.innerHTML = skeletonDashboard({ cards: 4, charts: 4 }); start(); });
+    }
+  };
+  drawFilters();
+  start();
 }

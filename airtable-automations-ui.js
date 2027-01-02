@@ -43,7 +43,7 @@ const BY_COUNTRY = [{ label: "Kenya", colour: KE }, { label: "Nepal", colour: NP
 const COUNTRY_SERIES = [{ label: "Kenya" }, { label: "Nepal" }];
 const HUE = { QEP: "var(--at-qep)", INF: "var(--at-inf)", MEP: "var(--at-mep)", SDP: "var(--at-sdp)", REG: "var(--at-reg)" };
 /** A programme's accent, carried down to every chart inside it. */
-const hue = (code) => ` style="--chart-1:${HUE[code] || "var(--at-reg)"};--at-hue:${HUE[code] || "var(--at-reg)"}"`;
+export const hue = (code) => ` style="--chart-1:${HUE[code] || "var(--at-reg)"};--at-hue:${HUE[code] || "var(--at-reg)"}"`;
 const n = (v) => Number(v || 0).toLocaleString();
 const day = (iso) => new Date(`${iso}T00:00:00Z`).toLocaleDateString([], { day: "numeric", month: "short", year: "numeric", timeZone: "UTC" });
 const month = (ym) => new Date(`${ym}-01T00:00:00Z`).toLocaleDateString([], { month: "short", year: "numeric", timeZone: "UTC" });
@@ -351,7 +351,7 @@ function breakdown(k, c) {
   return card(title, columnChart(vals.map((v, i) => ({ label: v.label, value: valueIn(v, k, c), colour: step(i, vals.length) })), { noun: k.noun, title }));
 }
 
-function overviewHtml(data, c) {
+export function overviewHtml(data, c) {
   const projects = data.projects;
   if (!projects.length) return `<div class="panel">${emptyState("The token can't read any programme's base yet.")}</div>`;
   const figures = projects.flatMap((p) => p.kpis.filter((k) => k.hasCountry).map((k) => ({ p, k })));
@@ -647,7 +647,7 @@ function indTile(g, ind) {
     : g.kind === "sum" && g.of ? `across ${many(g.of, ind.noun)}` : "";
   return tile(g.label, value, sub);
 }
-function indicatorsHtml(d, c) {
+export function indicatorsHtml(d, c) {
   const list = d.indicators || [];
   const shown = list.filter((i) => i.records > 0), none = list.filter((i) => !i.records);
   if (!shown.length) return `<div class="panel">${emptyState(c ? `Nothing recorded in ${c} for these indicators yet.` : "Nothing recorded for these indicators yet.")}</div>`;
@@ -662,50 +662,32 @@ function indicatorsHtml(d, c) {
   return `<div class="panel at-ind-top">${nav}${none.length ? `<p class="at-note">${esc(`Nothing recorded${c ? ` in ${c}` : ""} yet for ${listed(none.map((i) => `${i.code} ${i.title}`))}.`)}</p>` : ""}</div>${sections}`;
 }
 
-/* ---- the Staff dashboard's Airtable part (GET /staff/dashboard/airtable; staff-ui.js) ----
-   View only: the same figures, breakdowns and indicator charts as above, as plain tiles
-   (nothing opens a table), for the programme and country picked there. */
-function staticTile(k, c, split, label) {
-  const v = valueIn(split, k, c);
-  const sub = !k.hasCountry ? `${k.table.name} · every country (no country field)`
-    : c ? k.table.name : `Kenya ${n(split.Kenya)} · Nepal ${n(split.Nepal)}`;
-  return `<div class="stat-tile at-kpi"><div class="s-label"><span class="s-title">${esc(label)}</span></div>
-    <div class="s-num">${esc(n(v))}</div><div class="s-sub">${esc(sub)}</div>${!c && k.hasCountry ? miniSplit(split.Kenya, split.Nepal) : ""}</div>`;
-}
-export function staffAirtableHtml(d) {
-  if (!d.configured) {
-    return `<div class="panel">${emptyState("Airtable isn't connected yet.", "An administrator adds the AIRTABLE_TOKEN secret once; M&E's Airtable page says how.")}</div>`;
-  }
-  const c = d.country || "";
-  const where = c || "Kenya and Nepal";
-  const ps = (d.projects || []).filter((p) => p.kpis?.length);
-  const cards = ps.map((p) => {
-    const tiles = p.kpis.flatMap((k) => [staticTile(k, c, k.records, k.label),
-      k.sum ? staticTile(k, c, k.sum, k.sum.label) : "", k.distinct ? staticTile(k, c, k.distinct, k.distinct.label) : ""]).join("");
-    const by = p.kpis.find((k) => k.by);
-    return `<section class="panel at-proj-card" aria-label="${esc(p.name)}"${hue(p.code)}>
-      <div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2></div>
-      <p class="chart-meta">${esc(`Airtable · ${where}`)}</p>
-      <div class="stat-row at-kpis">${tiles}</div>${by ? breakdown(by, c) : ""}</section>`;
-  }).join("");
-  const inds = (d.indicators || []).length ? `<div class="sd-ind"${hue("QEP")}>${indicatorsHtml(d, c)}</div>` : "";
-  return `<div class="at-viz">${cards ? `<div class="at-proj-grid">${cards}</div>`
-    : `<div class="panel">${emptyState(`No Airtable figures for this programme in ${where} yet.`)}</div>`}${inds}</div>`;
+/* ---- the Staff dashboard (staff-ui.js) ----
+   M&E's pictures for every HPF staff role: view only, totals only. */
+
+/** A project's head on the Staff dashboard: its figures, each opening its form, then `more`. */
+export function projectHead(p, c, switcher, more) {
+  const by = p.kpis.find((k) => k.by), live = p.tables.filter((t) => !t.archived).length;
+  return `<div class="panel at-proj-card"${hue(p.code)}><div class="panel-head"><h2><span class="at-code">${esc(p.code)}</span>${esc(p.name)}</h2>
+      <span class="chart-meta" style="margin:0">${esc(`${n(live)} ${live === 1 ? "form" : "forms"} in ${p.baseName} · ${c || "Kenya and Nepal"}`)}</span></div>${switcher}
+    ${p.kpis.length ? `<div class="stat-row at-kpis">${kpiTiles(p, c)}</div>` : ""}${by ? `<div class="body-grid">${breakdown(by, c)}</div>` : ""}${more}</div>`;
 }
 
-/** One form picked on the Staff dashboard (GET /staff/dashboard/airtable/:base/:table): its totals
+/** One form on the Staff dashboard (GET /staff/dashboard/airtable/:base/:table): its totals
     and a chart per question, as M&E's page draws them, with nothing to click and no records. */
-export function staffFormHtml(t, country = "", { title = true } = {}) {
+export function staffFormHtml(t, country = "") {
   const c = t.country?.picked || "", cf = t.country?.field, counts = t.country?.counts || { Kenya: 0, Nepal: 0 };
   const subj = subjectOf(t.table.name);
   const rank = (f) => ({ choice: 0, number: 1, date: 2 })[f.kind] ?? 3;
-  const charts = [...t.fields].filter((f) => f.id !== cf?.id && f.filled).sort((a, b) => rank(a) - rank(b) || b.filled - a.filled).map((f) => fieldCard(f, t, c, true)).filter(Boolean);
-  return `<div class="at-viz"><div class="panel"><div class="panel-head">${title ? `<h2>${esc(t.table.name)}</h2>` : ""}<span class="chart-meta" style="margin:0">${esc(cf ? c || "Kenya and Nepal" : "Every country")}</span></div>
+  const drawn = t.fields.filter((f) => f.id !== cf?.id && f.filled).sort((a, b) => rank(a) - rank(b) || b.filled - a.filled);
+  const rare = (f) => t.records >= 10 && f.filled / t.records < 0.1;
+  const draw = (list) => list.map((f) => fieldCard(f, t, c, true)).filter(Boolean);
+  const charts = draw(drawn.filter((f) => !rare(f))), rareCharts = draw(drawn.filter(rare));
+  return `<div class="at-viz"><div class="panel"><div class="panel-head"><h2>${esc(t.table.name)}</h2><span class="chart-meta" style="margin:0">${esc(cf ? c || "Kenya and Nepal" : "Every country")}</span></div>
     ${!cf && country ? `<p class="at-note">This form has no country field, so it shows every record, not only ${esc(country)}.</p>` : ""}
     <div class="stat-row">${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : c && cf ? `in ${c}` : "in this form")}${cf && !c ? `<div class="stat-tile"><div class="s-label"><span class="s-title">Kenya · Nepal</span></div>
       <div class="s-num">${esc(`${n(counts.Kenya)} · ${n(counts.Nepal)}`)}</div><div class="s-sub">records</div>${miniSplit(counts.Kenya, counts.Nepal)}</div>` : ""}</div>
-    ${!t.records ? emptyState("No records in this form for this country yet.") : `<div class="body-grid">${card("Records added by month", monthsChart(t.added, { noun: "records", title: "Records added by month" }, sayMonths(t.added, subj)))}${charts.join("")}</div>
-    <p class="chart-note">Totals only. Names, contacts, written answers and single records are left out.</p>`}</div></div>`;
+    ${!t.records ? emptyState("No records in this form for this country yet.") : `<div class="body-grid">${card("Records added by month", monthsChart(t.added, { noun: "records", title: "Records added by month" }, sayMonths(t.added, subj)))}${charts.join("")}</div>${rareCharts.length ? `<details class="at-rare"><summary>${esc(`Rarely filled in (${rareCharts.length} ${rareCharts.length === 1 ? "question" : "questions"}, under 10% of records)`)}</summary><div class="body-grid">${rareCharts.join("")}</div></details>` : ""}`}</div></div>`;
 }
 
 /* ---- the page ---- */
