@@ -742,3 +742,6 @@ separation-of-duties test in `scope_test.ts`, and the per-role menu test in
   each portal and Kobo activity) and a Country pick (Kenya first, Nepal,
   both). `GET /staff/dashboard/airtable` adds each programme's Airtable
   headline figures and, for QEP, its indicators: aggregates only.
+- Each source in a part of its own (January 2027): Airtable, then
+  KoboToolbox, then the portal, with buttons to jump to each. No chart mixes
+  two sources; M&E's Programme impact keeps its combined charts.

@@ -11,9 +11,11 @@
                 and Kobo activities belong to which programme).
      Country    Kenya (first), Nepal, or both. The portal and Kobo hold
                 Kenya's records; Airtable holds both countries'.
-   Then the portal's and Kobo's charts (hub-ui.js, GET /staff/dashboard)
-   and Airtable's (airtable-automations-ui.js, GET /staff/dashboard/airtable),
-   each loading on its own: Airtable takes a few seconds the first time.
+   Then each source in a part of its own, never mixed in one chart:
+     Airtable      airtable-automations-ui.js, GET /staff/dashboard/airtable
+     KoboToolbox   hub-ui.js koboHtml, GET /staff/dashboard
+     The portal    hub-ui.js hubHtml without Kobo, the same read
+   Airtable loads on its own: it takes a few seconds the first time.
    ============================================================ */
 import { apiGet } from "./api.js";
 import { esc, emptyState, errorState, friendlyError, skeletonDashboard } from "./util.js";
@@ -24,6 +26,9 @@ const COUNTRIES = [["Kenya", "Kenya"], ["Nepal", "Nepal"], ["both", "Kenya and N
 const STORE = "hpf.staffDashboard";
 const load = () => { try { return JSON.parse(localStorage.getItem(STORE) || "{}") || {}; } catch { return {}; } };
 const save = (p) => { try { localStorage.setItem(STORE, JSON.stringify(p)); } catch { /* private mode: not remembered */ } };
+/* The three sources, in the order they're shown. */
+const SOURCES = [["air", "Airtable", "Programme records kept in Airtable"], ["kobo", "KoboToolbox", "Survey forms sent from the field"],
+  ["portal", "Learning portal", "What schools, teachers, learners and field officers do on the portal"]];
 const labelOf = (list, v) => list.find(([k]) => k === v)?.[1] || v;
 
 const select = (id, label, list, value) => `<label class="sd-pick" for="${id}"><span>${esc(label)}</span>
@@ -40,26 +45,35 @@ export function renderStaffDashboard(el, { query = {}, canOpen = () => false, vi
   el.innerHTML = `<div class="sd-top">
       <div class="sd-picks">${select("sdProgramme", "Programme", PROGRAMMES, picks.programme)}${select("sdCountry", "Country", COUNTRIES, picks.country)}</div>
       <p class="hub-period">View only: totals and charts from the portal, KoboToolbox and Airtable. No names or individual records.</p>
+      <div class="sd-jump" role="group" aria-label="Go to a source">${SOURCES.map(([k, t]) => `<button type="button" class="btn btn-outline q-small" data-sd-jump="${k}">${esc(t)}</button>`).join("")}</div>
     </div>
-    <h3 class="sd-h">From the portal and KoboToolbox</h3><div class="sd-portal"></div>
-    <h3 class="sd-h">From Airtable</h3><div class="sd-air"></div>`;
-  const portal = el.querySelector(".sd-portal"), air = el.querySelector(".sd-air");
+    ${SOURCES.map(([k, t, about]) => `<section class="sd-source" id="sdSource-${k}" aria-labelledby="sdHead-${k}">
+      <div class="sd-head"><h3 class="sd-h" id="sdHead-${k}" tabindex="-1">${esc(t)}</h3><p>${esc(about)}</p></div><div class="sd-${k}"></div></section>`).join("")}`;
+  const air = el.querySelector(".sd-air"), kobo = el.querySelector(".sd-kobo"), portal = el.querySelector(".sd-portal");
 
   const draw = () => {
     const mine = ++run;
     const qs = new URLSearchParams(Object.entries({ ...query, programme: picks.programme, country: picks.country }).filter(([, v]) => v)).toString();
     if (metaEl) metaEl.textContent = `${labelOf(PROGRAMMES, picks.programme)} · ${labelOf(COUNTRIES, picks.country)}`;
-    portal.innerHTML = skeletonDashboard({ cards: 4, charts: 4 });
     air.innerHTML = skeletonDashboard({ cards: 3, charts: 2 });
+    kobo.innerHTML = skeletonDashboard({ cards: 4, charts: 2 });
+    portal.innerHTML = skeletonDashboard({ cards: 4, charts: 4 });
 
     Promise.all([apiGet(`/staff/dashboard?${qs}`), import("./hub-ui.js")]).then(([d, ui]) => {
       if (mine !== run) return;
       if (metaEl) metaEl.textContent = `${labelOf(PROGRAMMES, picks.programme)} · ${labelOf(COUNTRIES, picks.country)} · ${d.scope?.label || ""}`;
-      portal.innerHTML = !d.impact
-        ? `<div class="panel">${emptyState("The portal and KoboToolbox hold Kenya's records only.", "Pick Kenya, or Kenya and Nepal, to see them; Airtable's figures for Nepal are below.")}</div>`
-        : ui.hubHtml(d, { canOpen, via, sections: d.sections });
+      const none = (title, text) => `<div class="panel">${emptyState(title, text)}</div>`;
+      const kenyaOnly = "Pick Kenya, or Kenya and Nepal, to see them; Airtable's figures for Nepal are above.";
+      const what = picks.programme === "ALL" ? "" : " for this programme";
+      kobo.innerHTML = !d.impact ? none("KoboToolbox holds Kenya's records only.", kenyaOnly)
+        : !d.impact.fieldOps?.kobo?.totalSubmissions ? none(`No Kobo submissions${what} yet.`, "They show here once its surveys send some.")
+          : ui.koboHtml(d, { canOpen, via });
+      portal.innerHTML = !d.impact ? none("The portal holds Kenya's records only.", kenyaOnly)
+        : !d.sections.some((s) => s !== "kobo") ? none("The portal keeps no records for this programme.", "Its figures come from Airtable and KoboToolbox, above.")
+          : ui.hubHtml(d, { canOpen, via, sections: d.sections, kobo: false });
     }).catch((err) => {
       if (mine !== run) return;
+      kobo.innerHTML = errorState(friendlyError(err, "Couldn't load Kobo's figures."), draw);
       portal.innerHTML = errorState(friendlyError(err, "Couldn't load the portal's figures."), draw);
     });
 
@@ -74,6 +88,12 @@ export function renderStaffDashboard(el, { query = {}, canOpen = () => false, vi
 
   el.querySelector("#sdProgramme").addEventListener("change", (e) => { picks.programme = e.target.value; save(picks); draw(); });
   el.querySelector("#sdCountry").addEventListener("change", (e) => { picks.country = e.target.value; save(picks); draw(); });
+  el.querySelector(".sd-jump").addEventListener("click", (e) => {
+    const k = e.target.closest("[data-sd-jump]")?.dataset.sdJump;
+    if (!k) return;
+    el.querySelector(`#sdSource-${k}`).scrollIntoView({ behavior: "smooth", block: "start" });
+    el.querySelector(`#sdHead-${k}`).focus({ preventScroll: true });
+  });
   // An indicator's chip scrolls to it (the M&E Airtable page's own handler isn't here).
   air.addEventListener("click", (e) => {
     const b = e.target.closest("[data-ind-jump]");
