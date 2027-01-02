@@ -742,14 +742,12 @@ separation-of-duties test in `scope_test.ts`, and the per-role menu test in
   each portal and Kobo activity) and a Country pick (Kenya first, Nepal,
   both). `GET /staff/dashboard/airtable` adds each programme's Airtable
   headline figures and, for QEP, its indicators: aggregates only.
-- Each source in a part of its own (January 2027): Airtable, then
-  KoboToolbox, then the portal, with buttons to show all or one. No chart
-  mixes two sources; M&E's Programme impact keeps its combined charts.
-- Each source has a tick-list: everything, or any one or several of its
-  forms (Airtable, KoboToolbox) or kinds of data (the portal), for the
-  programme picked. Airtable forms open, and load, one by one.
+- Every picture from **Airtable** (January 2027), laid out as M&E's
+  Airtable page: a country, a project, then every form in its base with
+  its graphs, all or the ones picked. Kobo's and the portal's own figures
+  are on their own pages; a Kobo survey shows here once Airtable holds it.
   `GET /staff/dashboard/airtable/:baseId/:tableId` gives one form of a
-  programme or a shared registry (not archived) as totals only:
+  programme or a shared registry as totals only, never of another base:
   `staffMaySee` (`airtable.ts`) leaves out names, contact and identity
   details, who did or sent something, free text, links and files, and no
   record is sent. M&E's own Airtable page still shows everything.

@@ -1,4 +1,4 @@
-// The Staff dashboard's parts (hub-ui.js): Kobo on its own, and the portal without it. Run with `npm test`.
+// The Staff dashboard's pictures (airtable-automations-ui.js), and that Programme impact keeps Kobo's. Run with `npm test`.
 import { after, test } from "node:test";
 import assert from "node:assert/strict";
 import { createServer } from "vite";
@@ -18,7 +18,7 @@ globalThis.localStorage = { getItem: () => null, setItem() {}, removeItem() {} }
 // Loaded through Vite: config.js reads the settings the build puts in.
 const vite = await createServer({ server: { middlewareMode: true, hmr: false, ws: false, watch: null }, appType: "custom", logLevel: "error" });
 after(() => vite.close());
-const { hubHtml, koboHtml } = await vite.ssrLoadModule("/hub-ui.js");
+const { hubHtml } = await vite.ssrLoadModule("/hub-ui.js");
 
 const D = {
   scope: { label: "Whole programme" },
@@ -34,26 +34,15 @@ const D = {
 };
 const opts = { canOpen: () => false, via: "staff-dashboard" };
 
-test("staff dashboard: the portal's part has none of Kobo's charts or figures", () => {
-  const html = hubHtml(D, { ...opts, kobo: false });
-  assert.doesNotMatch(html, /kobo/i);
-  assert.match(html, /Field work, month by month/);
-  assert.match(html, /Field visits by type/);
-});
-
-test("staff dashboard: Kobo's part has its totals, months, surveys and counties, and nothing of the portal's", () => {
-  const html = koboHtml(D, opts);
-  for (const s of ["731", "642", "89", "17", "Kobo submissions, month by month", "Kobo surveys", "Kobo submissions by county", "Narok"]) assert.ok(html.includes(s), s);
-  for (const s of ["Field visits", "Learners by county", "Average mark", "Coaching"]) assert.ok(!html.includes(s), s);
-  assert.ok(!html.includes("<observation>"), "a survey's title is text, never markup");
-});
-
-test("staff dashboard: one Kobo form on its own", () => {
-  const d = structuredClone(D);
-  d.impact.fieldOps.kobo.surveys = [{ title: "School <facilities>", totalSubmissions: 55, counted: 44, needsReview: 11, schoolsCovered: 6, byMonth: [{ label: "2026-12", value: 44 }], byCounty: [{ label: "Kilifi", value: 44 }] }];
-  const html = koboHtml(d, { ...opts, survey: 0 });
-  for (const s of ["55", "44", "11", "Kilifi", "School &lt;facilities&gt;"]) assert.ok(html.includes(s), s);
-  for (const s of ["731", "Narok", "Classroom"]) assert.ok(!html.includes(s), `another form's: ${s}`);
+test("staff dashboard: a project's figures open its forms; its name is shown as text", async () => {
+  const { projectHead, overviewHtml } = await vite.ssrLoadModule("/airtable-automations-ui.js");
+  const p = { code: "QEP", name: "Quality <b>", baseName: "QEP", indicators: 2, tables: [{ id: "t1", name: "Trainings", archived: false }, { id: "t2", name: "Old", archived: true }],
+    kpis: [{ label: "Teachers", noun: "teachers", hasCountry: true, table: { id: "t1", name: "Trainings" }, records: { total: 178, Kenya: 58, Nepal: 120 } }] };
+  const html = projectHead(p, "Kenya", "", "");
+  assert.match(html, /data-open="QEP\|t1"/);
+  assert.ok(html.includes("1 form in QEP · Kenya"));
+  assert.ok(!html.includes("Quality <b>"));
+  assert.match(overviewHtml({ projects: [p] }, ""), /Kenya and Nepal, side by side/);
 });
 
 test("staff dashboard: one Airtable form: a chart per question, nothing to click", async () => {
@@ -62,7 +51,7 @@ test("staff dashboard: one Airtable form: a chart per question, nothing to click
   const ranked = { ...choice, id: "f2", name: "County", choices: { values: ["A", "B", "C", "D", "E", "F", "G"].map((label, i) => ({ label, value: 9 - i })), other: 0, distinct: 7 } };
   const html = staffFormHtml({ table: { id: "t", name: "Trainings <1>" }, records: 9, truncated: false, cap: 3000, added: [{ label: "2026-05", value: 9 }], fields: [choice, ranked],
     country: { picked: "Kenya", field: { id: "c", name: "Country" }, counts: { Kenya: 9, Nepal: 2, neither: 0 }, of: 11 } }, "Kenya");
-  for (const s of ["Trainings &lt;1&gt;", "Completed", "Ongoing", "Totals only"]) assert.ok(html.includes(s), s);
+  for (const s of ["Trainings &lt;1&gt;", "Completed", "Ongoing"]) assert.ok(html.includes(s), s);
   assert.doesNotMatch(html, /data-at-value|data-drill|show only these|<button/);
 });
 

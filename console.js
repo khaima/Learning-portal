@@ -515,14 +515,13 @@ async function main() {
     }
   }
 
-  /* The Staff dashboard (staff-ui.js) for every HPF staff role: the portal's, Kobo's
-     and Airtable's results by programme and country, view only, under the county
-     and school above. */
+  /* The Staff dashboard (staff-ui.js) for every HPF staff role: every survey's
+     graphs from Airtable, by country and project, view only. */
   async function renderStaffDashboard() {
     if (!canOpen("staff-dashboard")) return;
     try {
       const ui = await staffUi();
-      ui.renderStaffDashboard($("#sdBody"), { query: { county: gf.county, school: gf.school }, canOpen, via: "staff-dashboard", metaEl: $("#sdMeta") });
+      ui.renderStaffDashboard($("#sdBody"), { metaEl: $("#sdMeta") });
     } catch (err) {
       $("#sdBody").innerHTML = errorState(friendlyError(err, "Couldn't open the Staff dashboard."), renderStaffDashboard);
     }

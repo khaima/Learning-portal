@@ -20,8 +20,7 @@ import { assert, assertEquals } from "jsr:@std/assert@1";
 import { localDay } from "./notifications.ts";
 
 import {
-  Row, Db, fakeAdmin, STAFF, ROLES, R, ALL, NON_ACTIVE, CRON_SECRET, SCHOOL, SCHOOL_B, idOf, USERS, freshWorld, call, tokenFor, SCHOOL_C, twoCounties, assign, app, __setAdminClientForTests, __setMailerForTests, __setPwnedCheckForTests, LEAKED_PASSWORDS,
-} from "./test_world.ts";
+  Row, Db, fakeAdmin, STAFF, ROLES, R, ALL, NON_ACTIVE, CRON_SECRET, SCHOOL, SCHOOL_B, idOf, USERS, freshWorld, call, tokenFor, SCHOOL_C, twoCounties, assign, app, __setAdminClientForTests, __setMailerForTests, __setPwnedCheckForTests, LEAKED_PASSWORDS } from "./test_world.ts";
 
 /* ------------------------------------------------------------ the expected access table
    Hand-written spec. `who` = the roles that must get PAST authorization. */
@@ -1366,6 +1365,24 @@ function connectKobo(db: Db, secret?: string) {
 import { createHash as createHashForTest0 } from "node:crypto";
 const createHashForTest = (s: string) => createHashForTest0("sha256").update(s).digest("hex");
 const recByKobo = (db: Db, id: number) => db.kobo_records.find((r) => r.kobo_id === id)!;
+
+Deno.test("Kobo sync: every submission is read, though Kobo sends at most 1,000 a page", async () => {
+  const db = freshWorld();
+  connectKobo(db);
+  const rows = Array.from({ length: 2500 }, (_, i) => kRow(i + 1));
+  const real = globalThis.fetch;
+  globalThis.fetch = ((input: string | URL | Request, init?: RequestInit) => {
+    const u = new URL(String(input instanceof Request ? input.url : input));
+    if (u.hostname !== "kobo.test") return real(input, init);
+    if (!u.pathname.includes("/data/")) return Promise.resolve(new Response(JSON.stringify(KOBO_ASSET)));
+    const at = Number(u.searchParams.get("start") ?? 0);
+    return Promise.resolve(new Response(JSON.stringify({ count: rows.length, next: at + 1000 < rows.length ? "more" : null, results: rows.slice(at, at + 1000) })));
+  }) as typeof fetch;
+  try {
+    await call("POST", "/kobo/sync", "tok_super_admin", {});
+    assertEquals(new Set(db.kobo_records.map((r: Row) => r.kobo_id)).size, 2500);
+  } finally { globalThis.fetch = real; }
+});
 
 Deno.test("Kobo token: saved to Vault, never in the table, and used from there", async () => {
   const db = freshWorld();

@@ -242,9 +242,10 @@ Deno.test("the Staff dashboard's Airtable forms: totals only, never a name, a co
   try {
     freshWorld();
     const list = (await call("GET", "/staff/dashboard/airtable", "tok_field_officer")).json;
-    assertEquals(list.projects.find((p: any) => p.code === "QEP").forms, [{ base: QEP_BASE, id: "tblAAAAAAAAAAAAAA", name: "Trainings", group: null }], "the archived one isn't offered");
-    assertEquals(list.projects.find((p: any) => p.code === "REG").forms.length, 1, "the registries the programmes share");
-    assertEquals(list.projects.find((p: any) => p.code === "HR").forms, [], "no other base");
+    assertEquals(list.projects.find((p: any) => p.code === "QEP").tables, [{ id: "tblAAAAAAAAAAAAAA", name: "Trainings", group: null, archived: false }, { id: "tblBBBBBBBBBBBBBB", name: "Old trainings(zzzz)", group: null, archived: true }], "every form, the old one marked");
+    assertEquals(list.projects.find((p: any) => p.code === "REG").tables.length, 2, "the registries the programmes share");
+    assertEquals(list.projects.some((p: any) => p.code === "HR"), false, "no other base");
+    assertEquals(list.unread, []);
 
     const at = (q = "", tok = "tok_field_officer") => call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblAAAAAAAAAAAAAA${q}`, tok);
     const both = await at("?country=both");
@@ -255,8 +256,10 @@ Deno.test("the Staff dashboard's Airtable forms: totals only, never a name, a co
     for (const text of [JSON.stringify(both.json), JSON.stringify(kenya)]) {
       for (const no of ["Secret", "secret@", "2547", "777", "preview"]) assert(!text.includes(no), no);
     }
-    assertEquals((await call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblBBBBBBBBBBBBBB`, "tok_me")).status, 404, "archived");
+    assertEquals((await call("GET", `/staff/dashboard/airtable/${QEP_BASE}/tblBBBBBBBBBBBBBB`, "tok_me")).status, 200, "an old form opens too");
     assertEquals((await call("GET", `/staff/dashboard/airtable/${OTHER}/tblAAAAAAAAAAAAAA`, "tok_me")).status, 404, "another base");
+    assertEquals((await call("GET", `/staff/dashboard/airtable/${OTHER}/tblCCCCCCCCCCCCCC`, "tok_me")).status, 404, "no such form");
+    assertEquals((await call("GET", "/staff/dashboard/airtable/appYYYYYYYYYYYYYY/tblAAAAAAAAAAAAAA", "tok_me")).status, 404, "a base not shared");
     assertEquals((await call("GET", "/staff/dashboard/airtable/nope/tblAAAAAAAAAAAAAA", "tok_me")).status, 400);
     for (const tok of ["tok_teacher", "tok_school_leader"]) assertEquals((await at("", tok)).status, 403, tok);
   } finally {

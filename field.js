@@ -22,10 +22,10 @@ const RETURN_MS = 5 * 60_000;
 const { waiting } = sync;
 // The school profile and teachers pages (admin-ui.js) load when first opened.
 const adminUi = () => import("./admin-ui.js");
-/* The Staff dashboard (staff-ui.js): results from the portal, Kobo and Airtable by
-   programme and country, view only. Its cards' links lead to console pages, not here. */
+/* The Staff dashboard (staff-ui.js): every survey's graphs from
+   Airtable, by country and project, view only. */
 function renderStaffDashboard() {
-  import("./staff-ui.js").then((m) => m.renderStaffDashboard($("#sdBody"), { canOpen: () => false, metaEl: $("#sdMeta") }))
+  import("./staff-ui.js").then((m) => m.renderStaffDashboard($("#sdBody"), { metaEl: $("#sdMeta") }))
     .catch(pageFailed($("#sdBody")));
 }
 // "Try again" opens the same page again (nav.js redraws it on hashchange).
