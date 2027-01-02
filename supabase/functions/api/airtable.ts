@@ -316,6 +316,35 @@ export function summarizeTable(table: TableInfo, records: AirtableRecord[], trun
   };
 }
 
+/* ---- what every HPF staff member may see of a table (the Staff dashboard) ----
+   Totals only. Kept: amounts, dates, and choices made from a set list, plus
+   places, terms and subjects however they're written. Never: names, contact
+   or identity details, who did or sent something, free text, links, files,
+   or any record. A field is left out unless it clearly belongs. */
+const STAFF_LIST = new Set(["singleSelect", "multipleSelects", "checkbox"]);
+const STAFF_TOPIC = /^(sub-?\s?)?(county|country|region|district|province|municipality|ward|term|year|quarter|month|grade|subject|learning area|programme|program)\b/i;
+const STAFF_PERSON = /\b(names?|officers?|enumerators?|trainers?|facilitators?|coach|mentors?|owners?|assign(ed|ee)s?|responsible|contacts?|interviewers?|respondents?|signatures?|next of kin|guardian|(submitted|filled|created|modified|collected|recorded|completed|approved|reviewed|verified|visited|conducted|observed|done) by|person|donors?)\b/i;
+const STAFF_IDENTITY = /\b(id|ids|phone|mobile|tel|telephone|whatsapp|e-?mail|address|gps|latitude|longitude|passport|birth|dob|account|m-?pesa|salary|comments?|notes?)\b/i;
+/** A list or topic named for one person ("Head teacher", "Programme manager"): its values are people. */
+const STAFF_ROLE = /\b(teacher|learner|student|pupil|leader|manager|staff|supervisor|coordinator|director|champion|head|principal|member|participant)\s*$/i;
+/** May HPF staff outside M&E see this field's totals? */
+export function staffMaySee(f: FieldInfo): boolean {
+  const name = f.name.replace(/_+/g, " ");
+  if (PRIVATE.has(f.type) || f.type === "multipleAttachments" || /Collaborators?$|^(createdBy|lastModifiedBy)$/.test(f.type)) return false;
+  if (STAFF_IDENTITY.test(name) || STAFF_PERSON.test(name)) return false;
+  if (STAFF_ROLE.test(name) && f.type !== "checkbox" && !NUMBER.has(f.type)) return false;
+  return STAFF_LIST.has(f.type) || NUMBER.has(f.type) || f.type === "date" || f.type === "dateTime" || STAFF_TOPIC.test(name.trim());
+}
+/** A table for the Staff dashboard: only the fields above, as totals, with no record shown. */
+export function staffTable(table: TableInfo, records: AirtableRecord[], truncated: boolean, country: string | null) {
+  const picked = filterRecords(table, records, { country });
+  const open: TableInfo = { ...table, fields: table.fields.filter(staffMaySee) };
+  const { preview: _rows, fields, ...rest } = summarizeTable(open, picked.records, truncated, { splitBy: picked.country.picked ? null : picked.countryField });
+  // An amount given by one or two records would be those records' own figure.
+  const shown = fields.filter((f) => f.kind === "choice" || f.kind === "date" || (f.kind === "number" && f.filled >= 3));
+  return { ...rest, fields: shown, country: picked.country };
+}
+
 /** How a base is built: its tables, how many fields each has, and the kinds of field. */
 export function describeTables(tables: TableInfo[]) {
   const types = new Map<string, number>();

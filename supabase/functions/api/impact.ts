@@ -362,6 +362,15 @@ export function buildImpact(d: ImpactInput, f: IntelligenceFilter = {}, now = ne
       ...intel.dataCollection.kobo,
       byMonth: last12.map((m) => ({ label: m, value: kobo.filter((r) => month(r.submitted_at) === m).length })),
       byCounty: tally(kobo, (r) => r.county || "(no county)"),
+      // The same, survey by survey (in the order of `forms`): the Staff dashboard's survey picker.
+      surveys: d.koboForms.filter((k) => k.active !== false).map((k) => {
+        const mine = kobo.filter((r) => r.kobo_form_id === k.id);
+        return {
+          schoolsCovered: new Set(mine.map((r) => r.school_id).filter(Boolean)).size,
+          byMonth: last12.map((m) => ({ label: m, value: mine.filter((r) => month(r.submitted_at) === m).length })),
+          byCounty: tally(mine, (r) => r.county || "(no county)"),
+        };
+      }),
     },
   };
 

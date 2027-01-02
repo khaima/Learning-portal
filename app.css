@@ -3179,6 +3179,26 @@ button.side-menu-link{ width:100%; border:0; background:none; font:inherit; colo
 .sd-source{ margin-top:1.6rem; padding-top:1.2rem; border-top:2px solid var(--line); scroll-margin-top:1rem; }
 .sd-head{ margin:0 0 .8rem; }
 .sd-h{ margin:0; font-size:var(--text-lg); font-weight:700; color:var(--ink); }
-.sd-h:focus:not(:focus-visible){ outline:none; }
+.sd-jump [aria-pressed="true"]{ background:var(--action); border-color:var(--action); color:#fff; }
+.sd-pickbox:not(:empty){ margin:0 0 1rem; }
+.sd-list{ margin:0; padding:.7rem .9rem .8rem; border:1px solid var(--line); border-radius:var(--radius-md); min-width:0; }
+.sd-list legend{ padding:0 .4rem; font-size:var(--text-sm); font-weight:600; color:var(--ink); }
+.sd-count{ font-weight:400; color:var(--ink-soft); }
+.sd-scroll{ max-height:17rem; overflow-y:auto; }
+.sd-group{ margin:.7rem 0 .2rem; font-size:var(--text-xs); font-weight:700; color:var(--ink-soft); }
+.sd-ticks{ display:grid; grid-template-columns:repeat(auto-fill,minmax(min(15rem,100%),1fr)); gap:.1rem .9rem; }
+.sd-tick{ display:flex; align-items:flex-start; gap:.5rem; padding:.35rem 0; font-size:var(--text-sm); color:var(--ink); cursor:pointer; min-width:0; }
+.sd-tick input{ flex:none; width:1.05rem; height:1.05rem; margin:.1rem 0 0; accent-color:var(--action); }
+.sd-tick span{ min-width:0; overflow-wrap:anywhere; }
+.sd-one + .sd-one{ margin-top:1.6rem; }
+.sd-one h4, .sd-forms-h{ margin:0 0 .7rem; font-size:var(--text-section); color:var(--ink); }
+.sd-forms-h{ margin-top:1.4rem; }
+.sd-formbox{ border:1px solid var(--line); border-radius:var(--radius-md); margin:0 0 .6rem; }
+.sd-formbox > summary{ display:flex; flex-wrap:wrap; gap:.2rem .8rem; align-items:baseline; padding:.75rem .9rem; cursor:pointer; color:var(--ink); }
+.sd-formbox > summary::before{ content:"▸"; color:var(--ink-soft); }
+.sd-formbox[open] > summary::before{ content:"▾"; }
+.sd-formbox > summary b{ overflow-wrap:anywhere; }
+.sd-formbox > summary span{ font-size:var(--text-sm); color:var(--ink-soft); }
+.sd-form-body:not(:empty){ padding:0 .6rem .6rem; }
 .sd-head p{ margin:.15rem 0 0; font-size:var(--text-sm); color:var(--ink-soft); }
 .sd-air .at-proj-grid{ margin-bottom:1rem; }

@@ -320,7 +320,8 @@ export function buildIntelligence(d: IntelligenceInput, f: IntelligenceFilter = 
         return {
           title: k.title, submissions: mine.length, counted: mine.filter((r) => koboCounts(r.status, r.review)).length,
           invalid: mine.filter((r) => r.status === "invalid").length, duplicate: mine.filter((r) => r.status === "duplicate").length,
-          rejected: mine.filter((r) => r.status === "rejected").length, syncedAt: k.synced_at ?? null, syncError: k.last_sync_error ?? null,
+          rejected: mine.filter((r) => r.status === "rejected").length,
+          needsReview: mine.filter((r) => (r.status === "invalid" || r.status === "duplicate") && !r.review).length, syncedAt: k.synced_at ?? null, syncError: k.last_sync_error ?? null,
           officersDone: new Set(koboSubs.filter((s) => s.kobo_form_id === k.id && officerIds.has(s.officer_id)).map((s) => s.officer_id)).size,
         };
       }),

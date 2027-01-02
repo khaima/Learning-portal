@@ -164,19 +164,25 @@ function schoolsTable(rows, opts) {
 function koboCards(K, opts) {
   const forms = barList((K.forms || []).filter((f) => f.submissions).map((f) => ({ label: f.title, value: f.counted ?? 0, note: `${num(f.submissions)} sent` })),
     { noun: "counted submissions", sort: true, top: 8, empty: "No Kobo submissions yet." });
-  const counties = ringOrBars((K.byCounty || []).map((x) => ({ label: x.label, value: x.value })), { noun: "submissions", title: "Kobo submissions by county" });
   return card("Kobo surveys", `${num(K.counted)} of ${num(K.totalSubmissions)} submissions counted · ${num(K.schoolsCovered)} schools`, forms, { span: 8, page: "survey-results", label: "Survey results", tone: 3, opts })
-    + card("Kobo submissions by county", "Counted submissions; one naming no portal county shows as \u201c(no county)\u201d", counties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts });
+    + koboCounties(K, opts);
+}
+function koboCounties(K, opts) {
+  const counties = ringOrBars((K.byCounty || []).map((x) => ({ label: x.label, value: x.value })), { noun: "submissions", title: "Kobo submissions by county" });
+  return card("Kobo submissions by county", "Counted submissions; one naming no portal county shows as \u201c(no county)\u201d", counties, { span: 4, page: "field-operations", label: "Field operations", tone: 5, opts });
 }
 
-/** KoboToolbox on its own (the Staff dashboard): its totals, month by month, by survey and by county. */
+/** KoboToolbox on its own (the Staff dashboard): its totals, month by month, by survey and by county.
+    opts.survey: one survey's alone, by its place in the list (fieldOps.kobo.surveys). */
 export function koboHtml(d, opts) {
-  const K = d.impact?.fieldOps?.kobo || {};
+  const all = d.impact?.fieldOps?.kobo || {};
+  const one = opts.survey == null ? null : all.surveys?.[opts.survey];
+  const K = one || all;
   const tile = (label, value, sub, tone) => `<div class="hub-kpi" style="--tone:var(--hub-${tone})">${kpiCard({ label, value: num(value), sub: esc(sub) })}</div>`;
   const months = lineChart(monthPoints(K.byMonth || []), { noun: "submissions", title: "Kobo submissions, month by month", height: 150, empty: "No Kobo submissions in the last 12 months." });
-  return `<div class="hub"><div class="stat-row hub-kpis is-four">${tile("Submissions sent", K.totalSubmissions, "Every survey form received", 3)}${
+  return `<div class="hub"><div class="stat-row hub-kpis is-four">${tile("Submissions sent", K.totalSubmissions, one ? "For this survey" : "Every survey form received", 3)}${
     tile("Counted", K.counted, "Used in the figures", 1)}${tile("Waiting for review", K.needsReview, "Not counted yet", 4)}${tile("Schools covered", K.schoolsCovered, "With a counted submission", 5)}</div>
-  <div class="hub-grid">${card("Kobo submissions, month by month", "Survey forms sent from the field", months, { span: 12, period: LAST_12, page: "field-operations", label: "Field operations", tone: 3, opts })}${koboCards(K, opts)}</div></div>`;
+  <div class="hub-grid">${card("Kobo submissions, month by month", esc(one ? one.title : "Survey forms sent from the field"), months, { span: one ? 8 : 12, period: LAST_12, page: "field-operations", label: "Field operations", tone: 3, opts })}${one ? koboCounties(K, opts) : koboCards(K, opts)}</div></div>`;
 }
 
 /** The whole page, from GET /me/hub (or GET /staff/dashboard). opts: { canOpen, via, sections?, kobo? }:

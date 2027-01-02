@@ -420,7 +420,8 @@ const chipsFor = (f) => `<p class="at-chips-label">Show only:</p><div class="at-
 /** A total only means something for amounts and counts, not for ratings or percentages. */
 const adds = (f) => !["percent", "rating"].includes(f.type) && !/%|percent|rate|score|rating|average|avg/i.test(f.name);
 
-function fieldCard(f, t, c) {
+function fieldCard(f, t, c, viewOnly = false) {
+  const chips = (x) => (viewOnly ? "" : chipsFor(x));
   const records = t.records;
   const subj = subjectOf(t.table.name);
   const title = titleFor(f, subj);
@@ -440,28 +441,28 @@ function fieldCard(f, t, c) {
     // A month name on an axis is written short ("Sep 2026"); the tooltip keeps it whole.
     const shortLabel = (label) => (calendar && /^[a-z]/i.test(label.trim()) && !/^q\d/i.test(label.trim())
       ? label.trim().replace(/^([a-z]{3})[a-z.]*/i, "$1") : label);
-    const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, label: shortLabel(v.label), full: v.label, drill: { atField: f.id, atValue: v.label } }));
+    const rows = (scale ? inOrder(f, f.choices.values) : f.choices.values).map((v) => ({ ...v, label: shortLabel(v.label), full: v.label, ...(viewOnly ? {} : { drill: { atField: f.id, atValue: v.label } }) }));
     const split = !c && k <= 8 && f.split?.some((r) => r.Kenya || r.Nepal);
     const say = sayChoice(f, subj, { split, scale, calendar, records });
     if (split) {
       const both = scale ? inOrder(f, f.split) : f.split;
       return card(title, `${why("Grouped bars", say)}${
-        groupedBars(both.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${title}, Kenya beside Nepal`, colours: [KE, NP] })}${chipsFor(f)}${other}`);
+        groupedBars(both.map((r) => ({ label: r.label, values: [r.Kenya, r.Nepal] })), COUNTRY_SERIES, { noun: "records", title: `${title}, Kenya beside Nepal`, colours: [KE, NP] })}${chips(f)}${other}`);
     }
     // A few answers that make one whole: a pie, each slice its own colour, counts and shares beside it.
     if (!f.multi && !scale && k >= 2 && k <= 5 && !f.choices.other) {
       return card(title, `${why("Pie", say)}${
-        donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title })}${chipsFor(f)}`);
+        donut(f.choices.values.map((v, i) => ({ label: v.label, value: v.value, colour: catOf(f, v.label, i) })), { noun: "records", title })}${chips(f)}`);
     }
     if (scale && k <= 12) {
       return card(title, `${why("Columns in order", say)}${
         columnChart(rows.map((r, i) => ({ ...r, colour: calendar ? CAT[quarterOf(r.full)] : step(i, rows.length) })),
-          { noun: "records", title, drill: true, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
+          { noun: "records", title, drill: !viewOnly, key: calendar && rows.length > 4 ? QUARTERS.map((q, i) => ({ label: q, colour: CAT[i] })) : [] })}${other}`);
     }
     return card(title, `${why(k > 12 ? "Top 10, ranked" : "Ranked bars", say)}${
       barList(k <= CAT.length && !f.choices.other ? rows.map((r, i) => ({ ...r, colour: catOf(f, r.full, i) }))
         : [...rows].sort((a, b) => b.value - a.value).map((r, i, all) => ({ ...r, colour: step(all.length - 1 - Math.min(i, all.length - 1), all.length) })),
-      { noun: "records", sort: true, top: 10, shareOf: f.filled, act: "show only these records", empty: "Nothing filled in yet." })}${other}`);
+      { noun: "records", sort: true, top: 10, shareOf: f.filled, ...(viewOnly ? {} : { act: "show only these records" }), empty: "Nothing filled in yet." })}${other}`);
   }
   if (f.kind === "number") {
     const s = f.number;
@@ -690,6 +691,21 @@ export function staffAirtableHtml(d) {
   const inds = (d.indicators || []).length ? `<div class="sd-ind"${hue("QEP")}>${indicatorsHtml(d, c)}</div>` : "";
   return `<div class="at-viz">${cards ? `<div class="at-proj-grid">${cards}</div>`
     : `<div class="panel">${emptyState(`No Airtable figures for this programme in ${where} yet.`)}</div>`}${inds}</div>`;
+}
+
+/** One form picked on the Staff dashboard (GET /staff/dashboard/airtable/:base/:table): its totals
+    and a chart per question, as M&E's page draws them, with nothing to click and no records. */
+export function staffFormHtml(t, country = "", { title = true } = {}) {
+  const c = t.country?.picked || "", cf = t.country?.field, counts = t.country?.counts || { Kenya: 0, Nepal: 0 };
+  const subj = subjectOf(t.table.name);
+  const rank = (f) => ({ choice: 0, number: 1, date: 2 })[f.kind] ?? 3;
+  const charts = [...t.fields].filter((f) => f.id !== cf?.id && f.filled).sort((a, b) => rank(a) - rank(b) || b.filled - a.filled).map((f) => fieldCard(f, t, c, true)).filter(Boolean);
+  return `<div class="at-viz"><div class="panel"><div class="panel-head">${title ? `<h2>${esc(t.table.name)}</h2>` : ""}<span class="chart-meta" style="margin:0">${esc(cf ? c || "Kenya and Nepal" : "Every country")}</span></div>
+    ${!cf && country ? `<p class="at-note">This form has no country field, so it shows every record, not only ${esc(country)}.</p>` : ""}
+    <div class="stat-row">${tile("Records", t.records, t.truncated ? `the first ${n(t.cap)} read` : c && cf ? `in ${c}` : "in this form")}${cf && !c ? `<div class="stat-tile"><div class="s-label"><span class="s-title">Kenya · Nepal</span></div>
+      <div class="s-num">${esc(`${n(counts.Kenya)} · ${n(counts.Nepal)}`)}</div><div class="s-sub">records</div>${miniSplit(counts.Kenya, counts.Nepal)}</div>` : ""}</div>
+    ${!t.records ? emptyState("No records in this form for this country yet.") : `<div class="body-grid">${card("Records added by month", monthsChart(t.added, { noun: "records", title: "Records added by month" }, sayMonths(t.added, subj)))}${charts.join("")}</div>
+    <p class="chart-note">Totals only. Names, contacts, written answers and single records are left out.</p>`}</div></div>`;
 }
 
 /* ---- the page ---- */

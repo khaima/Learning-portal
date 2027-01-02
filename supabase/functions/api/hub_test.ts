@@ -80,6 +80,11 @@ Deno.test("the programme dashboard: every HPF staff role, the whole programme, t
     for (const name of ["Kid One", "Kid B", "Second Teacher", "Teacher B", "Head B", "@test.org"]) assert(!text.includes(name), `${tok}: ${name}`);
     assert(!("dataCollection" in d.impact), "no data-quality lists");
     for (const f of d.impact.fieldOps.kobo.forms) assertEquals(Object.keys(f).sort(), ["counted", "submissions", "title"]);
+    // Survey by survey, for the picker: the same totals, adding up to the whole.
+    const k = d.impact.fieldOps.kobo;
+    assertEquals(k.surveys.map((s: Row) => s.title), k.forms.map((f: Row) => f.title));
+    for (const s of k.surveys) assertEquals(Object.keys(s).sort(), ["byCounty", "byMonth", "counted", "needsReview", "schoolsCovered", "title", "totalSubmissions"]);
+    for (const key of ["totalSubmissions", "counted", "needsReview"]) assertEquals(k.surveys.reduce((t: number, s: Row) => t + Number(s[key]), 0), k[key], key);
   }
   const meru = (await call("GET", "/staff/dashboard?county=Meru", "tok_field_officer")).json;
   assertEquals([meru.scope.label, meru.impact.executive.schools], ["Meru County", 1]);
